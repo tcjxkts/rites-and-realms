@@ -1,10 +1,11 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body {
-  width: 100%; height: 100%; overflow: hidden;
+  width: 100%; height: 100%; height: 100dvh; overflow: hidden;
   background: var(--paper-edge); color: var(--ink-primary);
   font-family: var(--serif);
   writing-mode: horizontal-tb;
   user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .liquid-glass, .glass-panel {
@@ -1225,4 +1226,15 @@ html, body {
 .capture-opt-btn.danger:hover { border-color: rgba(168, 56, 46, 0.6); background: rgba(255, 246, 244, 0.96); }
 .capture-opt-btn .co-hd { font-size: 13px; font-weight: 700; color: var(--ink-primary); }
 .capture-opt-btn .co-ds { font-size: 11px; color: var(--ink-secondary); margin-top: 3px; line-height: 1.45; }
+
+/* iPad / Safari Safe Areas & Narrow Viewport Layout */
+#top-bar { top: max(10px, env(safe-area-inset-top)); }
+#command-pill { bottom: max(14px, calc(env(safe-area-inset-bottom) + 10px)); }
+#zoom-ctrl, #lens-bar { bottom: max(12px, calc(env(safe-area-inset-bottom) + 8px)); }
+@media (max-width: 1024px) {
+  #top-bar { gap: 4px 5px; left: 8px; right: 8px; }
+  .glass-island { padding: 3px 6px; gap: 4px; }
+  .map-overlay-tl { top: 96px; left: 8px; }
+  #event-feed { top: 96px; right: 8px; }
+}
 

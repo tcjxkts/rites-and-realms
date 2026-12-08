@@ -2,6 +2,18 @@ window.LGZ = window.LGZ || {};
 
 (function() {
   'use strict';
+  if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+    CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+      const rad = Math.min(Array.isArray(r) ? (r[0] || 0) : (r || 0), Math.abs(w) * 0.5, Math.abs(h) * 0.5);
+      this.moveTo(x + rad, y);
+      this.arcTo(x + w, y, x + w, y + h, rad);
+      this.arcTo(x + w, y + h, x, y + h, rad);
+      this.arcTo(x, y + h, x, y, rad);
+      this.arcTo(x, y, x + w, y, rad);
+      this.closePath();
+      return this;
+    };
+  }
   const T = LGZ.TOKENS;
 
   function drawFactionIsoPrism(ctx, cx, cy, rw, rh, h, pal) {

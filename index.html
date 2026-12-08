@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>列國輿圖 · Rites &amp; Realms</title>
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/main.css">
@@ -17,7 +17,7 @@
   <div id="launch-hero">
     <div class="hero-seal">列國<br>輿圖</div>
     <h1 class="hero-title">列 國 輿 圖</h1>
-    <div class="hero-en">RITES &amp; REALMS <span class="hero-ver">v1.0</span></div>
+    <div class="hero-en">RITES &amp; REALMS <span class="hero-ver">v1.0.1</span></div>
     <p class="hero-tagline">禮樂興替，列國爭衡——於水墨輿圖間運籌天下大勢</p>
     <div class="hero-actions">
       <button class="hero-btn primary" id="btn-hero-new">展開新局</button>
@@ -34,7 +34,7 @@
         <div class="seal-mark">列國<br>輿圖</div>
         <div class="brand-title">
           <h1>列 國 輿 圖</h1>
-          <p>RITES &amp; REALMS · v1.0</p>
+          <p>RITES &amp; REALMS · v1.0.1</p>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -63,8 +63,8 @@
           <div class="setup-label"><span class="setup-title">輿圖規模</span><span class="setup-hint">總據點數</span></div>
           <div class="pill-row" id="opt-size">
             <button class="opt-btn" data-val="36">36 據點</button>
-            <button class="opt-btn active" data-val="64">64 據點</button>
-            <button class="opt-btn" data-val="96">96 據點</button>
+            <button class="opt-btn" data-val="64">64 據點</button>
+            <button class="opt-btn active" data-val="96">96 據點</button>
           </div>
         </div>
 
@@ -74,10 +74,10 @@
             <button class="opt-btn" data-val="2">2 國</button>
             <button class="opt-btn" data-val="3">3 國</button>
             <button class="opt-btn" data-val="4">4 國</button>
-            <button class="opt-btn active" data-val="5">5 國</button>
+            <button class="opt-btn" data-val="5">5 國</button>
             <button class="opt-btn" data-val="6">6 國</button>
             <button class="opt-btn" data-val="7">7 國</button>
-            <button class="opt-btn" data-val="8">8 國</button>
+            <button class="opt-btn active" data-val="8">8 國</button>
           </div>
         </div>
 
@@ -91,10 +91,10 @@
         </div>
 
         <div class="setup-group">
-          <div class="setup-label"><span class="setup-title">天下開發</span><span class="setup-hint" id="era-hint">約 40% 荒蕪</span></div>
+          <div class="setup-label"><span class="setup-title">天下開發</span><span class="setup-hint" id="era-hint">約 70% 荒蕪</span></div>
           <div class="pill-row" id="opt-era">
-            <button class="opt-btn" data-val="archaic">初闢</button>
-            <button class="opt-btn active" data-val="medieval">分封</button>
+            <button class="opt-btn active" data-val="archaic">初闢</button>
+            <button class="opt-btn" data-val="medieval">分封</button>
             <button class="opt-btn" data-val="prosperous">鼎盛</button>
           </div>
         </div>
@@ -105,11 +105,11 @@
         </div>
 
         <div class="setup-group">
-          <div class="setup-label"><span class="setup-title">輿圖迷霧</span><span class="setup-hint" id="fog-hint">全圖無遮蔽</span></div>
+          <div class="setup-label"><span class="setup-title">輿圖迷霧</span><span class="setup-hint" id="fog-hint">未探雲海、探過永記地貌</span></div>
           <div class="pill-row" id="opt-fog">
-            <button class="opt-btn active" data-val="open">全圖明朗</button>
+            <button class="opt-btn" data-val="open">全圖明朗</button>
             <button class="opt-btn" data-val="classic">古典輿圖</button>
-            <button class="opt-btn" data-val="explore">未知探索</button>
+            <button class="opt-btn active" data-val="explore">未知探索</button>
           </div>
         </div>
 

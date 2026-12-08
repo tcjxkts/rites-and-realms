@@ -119,6 +119,7 @@ LGZ.Sound = {
         }
       };
       window.addEventListener('pointerdown', wake, { passive: true });
+      window.addEventListener('touchend', wake, { passive: true });
       window.addEventListener('keydown', wake, { passive: true });
       window.addEventListener('focus', wake, { passive: true });
       document.addEventListener('visibilitychange', () => {

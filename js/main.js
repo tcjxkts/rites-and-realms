@@ -12,11 +12,11 @@ window.LGZ = window.LGZ || {};
 
   const cfg = {
     scenario: 'standard',
-    size: 64,
-    nations: 5,
+    size: 96,
+    nations: 8,
     startCities: 1,
-    era: 'medieval',
-    fog: 'open',
+    era: 'archaic',
+    fog: 'explore',
     aiDifficulty: 'standard',
     luckyNations: 'random',
     customNation: ''
@@ -4934,7 +4934,8 @@ window.LGZ = window.LGZ || {};
     const btnGiftClose = document.getElementById('btn-gift-close');
     if (btnGiftClose) btnGiftClose.addEventListener('click', () => { closeModalById('gift-modal'); });
 
-    // Top-Bar Instrumentation: Hover summary + Click detailed ledger
+    // Top-Bar Instrumentation: Hover summary + Click detailed ledger (plus touch tap toggle for Ritual Law!)
+    let pinnedTopbarKind = null;
     [
       ['pill-grain', 'grain', true],
       ['pill-gold', 'gold', true],
@@ -4944,14 +4945,45 @@ window.LGZ = window.LGZ || {};
       const el = document.getElementById(elId);
       if (!el) return;
       el.addEventListener('mouseenter', () => { if (state.running) showTopbarHover(kind, el); });
-      el.addEventListener('mouseleave', () => { hideTopbarHover(); });
-      if (clickable) {
-        el.addEventListener('click', () => {
-          if (!state.running) return;
-          Sound.click();
-          hideTopbarHover();
+      el.addEventListener('mouseleave', () => { if (pinnedTopbarKind !== kind) hideTopbarHover(); });
+      el.addEventListener('click', (ev) => {
+        if (!state.running) return;
+        ev.stopPropagation();
+        Sound.click();
+        if (clickable) {
+          pinnedTopbarKind = null;
+          hideTopbarHover(true);
           openLedgerModal(kind);
-        });
+        } else {
+          if (pinnedTopbarKind === kind) {
+            pinnedTopbarKind = null;
+            hideTopbarHover(true);
+          } else {
+            pinnedTopbarKind = kind;
+            showTopbarHover(kind, el);
+          }
+        }
+      });
+    });
+    document.addEventListener('click', (e) => {
+      if (pinnedTopbarKind && (!e.target || !e.target.closest || !e.target.closest('#btn-pillar-info'))) {
+        pinnedTopbarKind = null;
+        hideTopbarHover(true);
+      }
+      // Touch-friendly tap-to-show for .trait-pill on iPad / tablets
+      const tp = e.target && e.target.closest ? e.target.closest('.trait-pill') : null;
+      const tipEl = document.getElementById('trait-tooltip');
+      if (tp && tp.dataset.tdesc && tipEl) {
+        tipEl.innerHTML = `<div class="tt-hd"><span>${tp.dataset.tname}</span><span class="ctx-badge">${tp.dataset.tcat}</span></div><div>${tp.dataset.tdesc}</div><div class="tt-st">${tp.dataset.tstate}</div>`;
+        tipEl.classList.remove('hidden');
+        const r = tp.getBoundingClientRect();
+        const tw = tipEl.offsetWidth || 210, th = tipEl.offsetHeight || 68;
+        const lx = Math.max(8, Math.min(window.innerWidth - tw - 10, r.left));
+        const ly = (r.bottom + th + 12 < window.innerHeight) ? (r.bottom + 8) : Math.max(8, r.top - th - 8);
+        tipEl.style.left = lx + 'px';
+        tipEl.style.top = ly + 'px';
+      } else if (tipEl && !tipEl.classList.contains('hidden')) {
+        tipEl.classList.add('hidden');
       }
     });
     document.addEventListener('click', (e) => {
@@ -5163,22 +5195,54 @@ window.LGZ = window.LGZ || {};
     document.getElementById('btn-zoom-in').addEventListener('click', () => { state.cam.zoom = Math.min(2.1, state.cam.zoom * 1.18); });
     document.getElementById('btn-zoom-out').addEventListener('click', () => { state.cam.zoom = Math.max(0.45, state.cam.zoom / 1.18); });
 
-    // Canvas Mouse & Wheel Interactions
+    // Canvas Mouse, Wheel & Multi-Touch Pinch-to-Zoom Interactions
     const canvas = document.getElementById('map-canvas');
     const tooltip = document.getElementById('map-tooltip');
+    const activePointers = new Map();
+    let pinchDist = null;
+    let wasPinching = false;
 
     canvas.addEventListener('pointerdown', (e) => {
       if (e.button === 2) return; // Right-click handled in contextmenu
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      canvas.setPointerCapture(e.pointerId);
       state.camTarget = null;
+      if (activePointers.size === 2) {
+        const pts = [...activePointers.values()];
+        pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        state.drag.active = false;
+        state.drag.moved = true;
+        wasPinching = true;
+        return;
+      }
+      wasPinching = false;
       state.drag.active = true; state.drag.moved = false;
       state.drag.sx = e.clientX; state.drag.sy = e.clientY;
       state.drag.lastX = e.clientX; state.drag.lastY = e.clientY;
       state.cam.vx = 0; state.cam.vy = 0;
-      canvas.setPointerCapture(e.pointerId);
     });
 
     canvas.addEventListener('pointermove', (e) => {
       const rect = canvas.getBoundingClientRect();
+      if (activePointers.has(e.pointerId)) {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if (activePointers.size === 2) {
+        const pts = [...activePointers.values()];
+        const newDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (pinchDist && pinchDist > 10 && newDist > 10) {
+          const midSx = (pts[0].x + pts[1].x) * 0.5 - rect.left;
+          const midSy = (pts[0].y + pts[1].y) * 0.5 - rect.top;
+          const before = screenToWorld(midSx, midSy);
+          state.cam.zoom = Math.max(0.45, Math.min(2.1, state.cam.zoom * (newDist / pinchDist)));
+          const after = screenToWorld(midSx, midSy);
+          state.cam.x += before.x - after.x; state.cam.y += before.y - after.y;
+          clampCamera();
+        }
+        pinchDist = newDist;
+        tooltip.classList.remove('show');
+        return;
+      }
       const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
       if (state.drag.active) {
         const dx = e.clientX - state.drag.lastX, dy = e.clientY - state.drag.lastY;
@@ -5212,12 +5276,14 @@ window.LGZ = window.LGZ || {};
       state.hoveredNodeId = hit ? hit.id : null;
 
       if (hit && !state.ctxPopover) {
+        const vis = getNodeVisibility(hit);
+        const isClear = (vis === 'clear');
         const owner = hit.ownerId >= 0 ? state.nations[hit.ownerId].name : (hit.ownerId === -2 ? '地方城邦' : '荒野');
         let famNote = '';
         if (hit.isFamous) famNote = ` · ★${LGZ.FAMOUS_TYPES[hit.famousType || 'agri'].name}`;
         else if (hit.isFamousRuin) famNote = ` · ★${LGZ.FAMOUS_TYPES[hit.famousType || 'agri'].name}遺址`;
         let lensExtra = '';
-        if (hit.level > 0 && state.mapLens !== 'terrain') {
+        if (isClear && hit.level > 0 && state.mapLens !== 'terrain') {
           const y = Eco.getCityYields(state, hit);
           if (state.mapLens === 'agri') lensExtra = ` · 產糧 +${y.grainPerMonth !== undefined ? y.grainPerMonth : y.grainPerMin}/月`;
           else if (state.mapLens === 'trade') lensExtra = ` · 產金 +${y.goldPerMonth !== undefined ? y.goldPerMonth : y.goldPerMin}/月（商路 ${y.tradeLinks}）`;
@@ -5228,7 +5294,8 @@ window.LGZ = window.LGZ || {};
             lensExtra = ` · 疆域共 ${cnt} 城`;
           }
         }
-        tooltip.innerHTML = `<strong>${LGZ.getDisplayName(hit)}</strong><div class="tt-sub">${owner} · ${hit.biomeName}${hit.level > 0 && state.mapLens === 'terrain' ? ` · 人口 ${Math.floor(hit.pop)}` : ''}${famNote}${lensExtra}</div>`;
+        const popPart = (isClear && hit.level > 0 && state.mapLens === 'terrain') ? ` · 人口 ${Math.floor(hit.pop)}` : (!isClear && hit.level > 0 ? ' · 無即時視野' : '');
+        tooltip.innerHTML = `<strong>${LGZ.getDisplayName(hit)}</strong><div class="tt-sub">${owner} · ${hit.biomeName}${popPart}${famNote}${lensExtra}</div>`;
         tooltip.style.left = (sx + 14) + 'px';
         tooltip.style.top = (sy - 12) + 'px';
         tooltip.classList.add('show');
@@ -5237,14 +5304,21 @@ window.LGZ = window.LGZ || {};
       }
     });
 
-    canvas.addEventListener('pointerup', (e) => {
-      if (!state.drag.active) return;
-      state.drag.active = false;
-      if (!state.drag.moved) {
-        const rect = canvas.getBoundingClientRect();
-        handleMapClick(e.clientX - rect.left, e.clientY - rect.top, e.shiftKey);
+    const endPointer = (e) => {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) pinchDist = null;
+      if (activePointers.size === 0) {
+        const shouldClick = state.drag.active && !state.drag.moved && !wasPinching;
+        state.drag.active = false;
+        wasPinching = false;
+        if (shouldClick) {
+          const rect = canvas.getBoundingClientRect();
+          handleMapClick(e.clientX - rect.left, e.clientY - rect.top, e.shiftKey);
+        }
       }
-    });
+    };
+    canvas.addEventListener('pointerup', endPointer);
+    canvas.addEventListener('pointercancel', endPointer);
 
     canvas.addEventListener('contextmenu', (e) => {
       e.preventDefault();
