@@ -19,11 +19,11 @@ LGZ.TOKENS = {
 // Unified Node Scale (-5..-1 Barren Wilderness <-> 1..4 City / Pass)
 // Durations are in Game Days (1x = 1 game-day/sec)
 LGZ.LEVEL_META = {
-  '-5': { title: '荒蕪五級', short: '荒五', slots: 0, popCap: 0, isWild: true, clearCost: 1600, clearTime: 90 },
-  '-4': { title: '荒蕪四級', short: '荒四', slots: 0, popCap: 0, isWild: true, clearCost: 1080, clearTime: 75 },
-  '-3': { title: '荒蕪三級', short: '荒三', slots: 0, popCap: 0, isWild: true, clearCost: 720,  clearTime: 65 },
-  '-2': { title: '荒蕪二級', short: '荒二', slots: 0, popCap: 0, isWild: true, clearCost: 460,  clearTime: 60 },
-  '-1': { title: '荒蕪一級', short: '荒一', slots: 0, popCap: 0, isWild: true, clearCost: 280,  clearTime: 60 },
+  '-5': { title: '荒蕪五級', short: '荒五', slots: 0, popCap: 0, isWild: true, clearCost: 1500, clearTime: 105 },
+  '-4': { title: '荒蕪四級', short: '荒四', slots: 0, popCap: 0, isWild: true, clearCost: 1050, clearTime: 90 },
+  '-3': { title: '荒蕪三級', short: '荒三', slots: 0, popCap: 0, isWild: true, clearCost: 700,  clearTime: 75 },
+  '-2': { title: '荒蕪二級', short: '荒二', slots: 0, popCap: 0, isWild: true, clearCost: 450,  clearTime: 60 },
+  '-1': { title: '荒蕪一級', short: '荒一', slots: 0, popCap: 0, isWild: true, clearCost: 250,  clearTime: 45 },
   '1':  { title: '邑', short: '邑', slots: 2, popCap: 1000, upReq: 850,  upCost: 220, upTime: 60, isWild: false },
   '2':  { title: '城', short: '城', slots: 3, popCap: 2500, upReq: 2000, upCost: 320, upTime: 75, isWild: false },
   '3':  { title: '郡', short: '郡', slots: 4, popCap: 5000, upReq: 4200, upCost: 560, upTime: 90, isWild: false },
@@ -43,28 +43,33 @@ LGZ.ROUTE_META = {
 LGZ.BUILDINGS = {
   farm:     { name: '農田', short: '農', route: 'agri',  desc: '提升全國糧產與耕作基礎', baseCost: 110, baseTime: 60, maxCity: 4, maxPass: 0 },
   granary:  { name: '糧倉', short: '倉', route: 'agri',  desc: '提升城內存糧與國糧上限', baseCost: 120, baseTime: 60, maxCity: 4, maxPass: 5 },
-  housing:  { name: '民居', short: '居', route: 'civic', desc: '每級人口上限 +250 並加速回復', baseCost: 100, baseTime: 55, maxCity: 4, maxPass: 0 },
+  housing:  { name: '民居', short: '居', route: 'civic', desc: '每級人口上限 +250 並加速回復', baseCost: 100, baseTime: 45, maxCity: 4, maxPass: 0 },
   market:   { name: '市集', short: '市', route: 'civic', desc: '產出國庫稅收並開通商旅', baseCost: 130, baseTime: 60, maxCity: 4, maxPass: 0 },
-  academy:  { name: '學宮', short: '學', route: 'edu',   desc: '本城全設施 +5%/級、滋養禮法與修補聲譽、軍團經驗 +4%/級', baseCost: 160, baseTime: 65, maxCity: 4, maxPass: 0 },
+  academy:  { name: '學宮', short: '學', route: 'edu',   desc: '本城全設施 +5%/級、滋養禮法與修補聲譽、軍團經驗 +4%/級', baseCost: 160, baseTime: 60, maxCity: 4, maxPass: 0 },
   defense:  { name: '城防', short: '防', route: 'mil',   desc: '強化城牆耐久與守軍箭樓', baseCost: 140, baseTime: 60, maxCity: 4, maxPass: 5 },
-  barracks: { name: '軍營', short: '營', route: 'mil',   desc: '解鎖徵召/擴編/補員，每級整訓補員 +15% 與操練', baseCost: 150, baseTime: 65, maxCity: 4, maxPass: 5 },
-  embassy:  { name: '禮賓館', short: '賓', route: 'civic', desc: '國都專屬額外格：每級增派 1 名使節', baseCost: 180, baseTime: 70, maxCity: 3, maxPass: 0, capitalOnly: true }
+  barracks: { name: '軍營', short: '營', route: 'mil',   desc: '解鎖徵召/擴編/補員，每級整訓補員 +15% 與操練', baseCost: 150, baseTime: 60, maxCity: 4, maxPass: 5 },
+  embassy:  { name: '禮賓館', short: '賓', route: 'civic', desc: '國都專屬額外格：每級增派 1 名使節', baseCost: 180, baseTime: 75, maxCity: 3, maxPass: 0, capitalOnly: true }
 };
 
-// 4 Base Military Unit Types
+// 4 Base Military Unit Types (250 men = 1 營)
 LGZ.UNITS = {
-  inf:   { name: '步兵', short: '步', role: '前排扛線', goldCost: 0.32, grainUpkeep: 0.0024, speed: 34, atk: 1.0,  hp: 1.4 },
-  arc:   { name: '弓兵', short: '弓', role: '齊射輸出', goldCost: 0.48, grainUpkeep: 0.0032, speed: 34, atk: 1.45, hp: 0.72 },
-  cav:   { name: '騎兵', short: '騎', role: '衝鋒破陣', goldCost: 0.88, grainUpkeep: 0.0056, speed: 52, atk: 1.75, hp: 1.15 },
-  siege: { name: '攻城', short: '械', role: '重砲轟城', goldCost: 1.10, grainUpkeep: 0.0048, speed: 20, atk: 3.4,  hp: 0.85, troopMiss: 0.68 }
+  inf:   { name: '步兵', short: '步', role: '持盾扛線・克弓械', goldCost: 0.32, grainUpkeep: 0.0024, goldPerCamp: 5, speed: 34, atk: 1.0,  hp: 1.4 },
+  arc:   { name: '弓兵', short: '弓', role: '無傷齊射・克戰車', goldCost: 0.48, grainUpkeep: 0.0032, goldPerCamp: 5, speed: 34, atk: 1.45, hp: 0.72 },
+  cav:   { name: '戰車', short: '車', role: '重車衝陣・克步兵', goldCost: 0.88, grainUpkeep: 0.0056, goldPerCamp: 8, speed: 46, atk: 1.75, hp: 1.15 },
+  siege: { name: '攻城', short: '械', role: '重砲轟垣・克城防', goldCost: 0.60, grainUpkeep: 0.0032, goldPerCamp: 8, speed: 22, atk: 1.50, hp: 0.80 }
+};
+LGZ.BARBARIAN_CAV = { name: '胡騎', short: '胡', role: '馬弓游射・野戰強勢', goldCost: 0.88, grainUpkeep: 0.0056, goldPerCamp: 8, speed: 55, atk: 1.55, hp: 1.05 };
+LGZ.getUnitMeta = function(key, isBarbarian) {
+  if (key === 'cav' && isBarbarian) return LGZ.BARBARIAN_CAV;
+  return LGZ.UNITS[key] || LGZ.UNITS.inf;
 };
 
 LGZ.CAPITAL_BONUS = { grainPct: 0.20, goldPct: 0.20, popCapPct: 0.15, popRatePct: 0.20 };
 LGZ.FAMOUS_TYPES = {
-  agri:  { id: 'agri',  name: '沃野名城', tag: '農', shortDesc: '該城糧產 +30%（保底 +20/月）· 城防 +15', grainPct: 0.30, grainFlat: 20, defFlat: 15 },
-  trade: { id: 'trade', name: '通衢名城', tag: '商', shortDesc: '該城金錢 +30%（保底 +16/月）· 城防 +15', goldPct: 0.30, goldFlat: 16, defFlat: 15 },
-  pop:   { id: 'pop',   name: '聚庶名城', tag: '口', shortDesc: '該城人口上限 +30% · 回復 +35% · 城防 +15', popCapPct: 0.30, popRatePct: 0.35, defFlat: 15 },
-  fort:  { id: 'fort',  name: '雄鎮名城', tag: '防', shortDesc: '該城城防耐久 +35%（保底 +45）· 圍城耗糧 -25%', defPct: 0.35, defFlat: 45, siegeDrainMul: 0.75 }
+  agri:  { id: 'agri',  name: '沃野名城', bldgName: '沃野名田', tag: '農', shortDesc: '該城糧產 +30%（保底 +20/月）· 城防 +15', grainPct: 0.30, grainFlat: 20, defFlat: 15 },
+  trade: { id: 'trade', name: '通衢名城', bldgName: '通衢商埠', tag: '商', shortDesc: '該城金錢 +30%（保底 +16/月）· 城防 +15', goldPct: 0.30, goldFlat: 16, defFlat: 15 },
+  pop:   { id: 'pop',   name: '聚庶名城', bldgName: '聚庶大坊', tag: '口', shortDesc: '該城人口上限 +30% · 回復 +35% · 城防 +15', popCapPct: 0.30, popRatePct: 0.35, defFlat: 15 },
+  fort:  { id: 'fort',  name: '雄鎮名城', bldgName: '雄鎮壁壘', tag: '防', shortDesc: '該城城防耐久 +35%（保底 +45）· 圍城耗糧 -25%', defPct: 0.35, defFlat: 45, siegeDrainMul: 0.75 }
 };
 
 LGZ.LEGION_RULES = {
@@ -75,10 +80,10 @@ LGZ.LEGION_RULES = {
 };
 
 LGZ.UNIT_PRESETS = [
-  { id: 'balanced', name: '均衡陣', ratios: { inf: 50, arc: 25, cav: 20, siege: 5 } },
-  { id: 'shield',   name: '步弓守', ratios: { inf: 60, arc: 35, cav: 5,  siege: 0 } },
-  { id: 'cavalry',  name: '輕騎突', ratios: { inf: 30, arc: 15, cav: 55, siege: 0 } },
-  { id: 'siege',    name: '攻城陣', ratios: { inf: 50, arc: 20, cav: 10, siege: 20 } }
+  { id: 'inf2',      name: '二步守陣', camps: { inf: 2, arc: 0, cav: 0, siege: 0 } },
+  { id: 'inf_arc',   name: '步弓協同', camps: { inf: 1, arc: 1, cav: 0, siege: 0 } },
+  { id: 'inf_cav',   name: '步車衝陣', camps: { inf: 1, arc: 0, cav: 1, siege: 0 } },
+  { id: 'inf_siege', name: '步械攻城', camps: { inf: 1, arc: 0, cav: 0, siege: 1 } }
 ];
 
 LGZ.LEGION_NAMES = [
@@ -189,26 +194,51 @@ LGZ.getRitualQualitative = function(val) {
   };
 };
 
-// 公室用度三檔（隨國力成長的君王宮廷開銷）
+// 公室五等爵位（隨領土城數自動晉階：男 → 子 → 伯 → 侯 → 公）
 LGZ.COURT_TIERS = {
-  frugal: {
-    id: 'frugal', name: '簡樸治國', short: '簡樸',
-    goldFlat: 8, goldPct: 0.05, grainFlat: 10, grainPct: 0.03,
-    summitBonus: -2, repPerMonth: -0.15,
-    desc: '宮室節儉、用度最省，然會盟威儀略顯寒微。'
-  },
-  standard: {
-    id: 'standard', name: '中禮合度', short: '中禮',
-    goldFlat: 15, goldPct: 0.12, grainFlat: 20, grainPct: 0.06,
+  nan: {
+    id: 'nan', rankChar: '男', name: '男爵之制', short: '男', minCities: 1, maxCities: 2,
+    goldFlat: 6, goldPct: 0.04, grainFlat: 8, grainPct: 0.02,
     summitBonus: 0, repPerMonth: 0,
-    desc: '依諸侯常制供奉公室，收支平穩、不失國體。'
+    desc: '1～2 城。宮室儉約，用度最輕。'
   },
-  grand: {
-    id: 'grand', name: '盛儀彰德', short: '盛儀',
-    goldFlat: 25, goldPct: 0.22, grainFlat: 35, grainPct: 0.12,
-    summitBonus: 4, repPerMonth: 0.35,
-    desc: '車服宮室極盡威儀，耗費頗鉅，然聲譽日隆且會盟深得天子青眼。'
+  zi: {
+    id: 'zi', rankChar: '子', name: '子爵之制', short: '子', minCities: 3, maxCities: 4,
+    goldFlat: 10, goldPct: 0.07, grainFlat: 14, grainPct: 0.04,
+    summitBonus: 1, repPerMonth: 0.05,
+    desc: '3～4 城。初具宗廟儀制，朝饗微添體面。'
+  },
+  bo: {
+    id: 'bo', rankChar: '伯', name: '伯爵之制', short: '伯', minCities: 5, maxCities: 7,
+    goldFlat: 15, goldPct: 0.10, grainFlat: 20, grainPct: 0.06,
+    summitBonus: 2, repPerMonth: 0.12,
+    desc: '5～7 城。方鎮有聲，聲譽漸積、朝饗得賞。'
+  },
+  hou: {
+    id: 'hou', rankChar: '侯', name: '侯爵之制', short: '侯', minCities: 8, maxCities: 12,
+    goldFlat: 22, goldPct: 0.15, grainFlat: 28, grainPct: 0.09,
+    summitBonus: 3, repPerMonth: 0.22,
+    desc: '8～12 城。大邦威儀，車服隆盛、列國敬憚。'
+  },
+  gong: {
+    id: 'gong', rankChar: '公', name: '公爵之制', short: '公', minCities: 13, maxCities: 999,
+    goldFlat: 30, goldPct: 0.20, grainFlat: 40, grainPct: 0.12,
+    summitBonus: 5, repPerMonth: 0.35,
+    desc: '13 城以上。上公盛儀，聲譽日隆且朝饗深得天子青眼。'
   }
+};
+LGZ.getAutoCourtTier = function(cityCount) {
+  if (cityCount >= 13) return 'gong';
+  if (cityCount >= 8) return 'hou';
+  if (cityCount >= 5) return 'bo';
+  if (cityCount >= 3) return 'zi';
+  return 'nan';
+};
+LGZ.getMonarchTitle = function(state, nat) {
+  if (!nat) return '國君';
+  if (nat.isSuzerain) return `${nat.dynasty || ''}天子`;
+  if (nat.isBarbarian) return '大單于';
+  return `${nat.char}國國君`;
 };
 
 LGZ.getWorldRankHint = function(rank, total, kind) {
@@ -265,7 +295,7 @@ LGZ.LEGION_TREES = {
     name: '銳進', color: '#a8382e',
     tiers: [
       { title: '鋒銳', desc: '全軍交鋒傷害 +10%' },
-      { title: '破陣', desc: '騎兵與攻城傷害 +18%' },
+      { title: '破陣', desc: '戰車／胡騎與攻城傷害 +18%' },
       { title: '摧枯拉朽', desc: '追加城防重擊 · 勝戰回氣奪糧' }
     ]
   },

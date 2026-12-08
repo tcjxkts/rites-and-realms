@@ -276,7 +276,8 @@ html, body {
 }
 .glass-island {
   pointer-events: auto; display: flex; align-items: center; gap: 6px;
-  padding: 5px 10px; border-radius: var(--radius-pill);
+  min-height: 36px;
+  padding: 4px 10px; border-radius: var(--radius-pill);
   background: var(--glass-bg);
   backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
   border: 1px solid var(--glass-border);
@@ -309,7 +310,7 @@ html, body {
 .pillar-bar { width: 36px; height: 4px; background: rgba(120, 106, 86, 0.22); border-radius: 2px; overflow: hidden; }
 .pillar-fill { width: 70%; height: 100%; background: #8f8575; }
 .clock-box {
-  font-size: 11.5px; color: var(--ink-primary); letter-spacing: 0.8px;
+  font-size: 11.5px; color: var(--ink-primary); letter-spacing: 0.2px;
   padding: 0 4px; white-space: nowrap; font-family: var(--mono); font-weight: 600;
 }
 
@@ -1173,7 +1174,10 @@ html, body {
 
 /* Monarch Court Tier & World Rank Hints */
 .court-tier-grid {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px;
+}
+@media (max-width: 640px) {
+  .court-tier-grid { grid-template-columns: repeat(2, 1fr); }
 }
 .court-tier-btn {
   padding: 7px 6px; border-radius: 10px; text-align: left; cursor: pointer;
@@ -1233,8 +1237,172 @@ html, body {
 #zoom-ctrl, #lens-bar { bottom: max(12px, calc(env(safe-area-inset-bottom) + 8px)); }
 @media (max-width: 1024px) {
   #top-bar { gap: 4px 5px; left: 8px; right: 8px; }
-  .glass-island { padding: 3px 6px; gap: 4px; }
+  .glass-island { min-height: 32px; padding: 3px 7px; gap: 4px; }
   .map-overlay-tl { top: 96px; left: 8px; }
   #event-feed { top: 96px; right: 8px; }
+}
+
+/* HUD Surfacing Badges */
+.hud-pip {
+  font-family: var(--mono); font-size: 9.5px; font-weight: 700;
+  padding: 1px 5px; border-radius: 99px; margin-left: 4px; line-height: 1.3;
+}
+.hud-pip.teal { background: rgba(47, 125, 91, 0.16); color: #1f5c41; border: 1px solid rgba(47, 125, 91, 0.35); }
+.hud-pip.gold { background: rgba(181, 128, 36, 0.18); color: #7a5210; border: 1px solid rgba(181, 128, 36, 0.42); }
+.hud-pip.war  { background: rgba(168, 56, 46, 0.16); color: #8c231a; border: 1px solid rgba(168, 56, 46, 0.42); }
+.hud-dot {
+  position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%;
+  background: #b58024; box-shadow: 0 0 0 2px rgba(255, 250, 240, 0.9);
+}
+
+/* Battle Viewer Modal (上圖下文) */
+.battle-viz-wrap {
+  background: linear-gradient(180deg, rgba(249, 246, 238, 0.92), rgba(240, 235, 223, 0.96));
+  border: 1px solid rgba(120, 106, 86, 0.24); border-radius: 11px;
+  padding: 6px; margin-bottom: 10px;
+}
+#battle-viz-canvas {
+  width: 100%; height: auto; display: block; border-radius: 7px;
+}
+.battle-summary-strip {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  font-size: 11px; color: var(--ink-secondary); padding: 5px 6px 2px;
+  border-top: 1px dashed rgba(120, 106, 86, 0.22); margin-top: 4px;
+}
+.battle-log-head {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 11.5px; font-weight: 700; color: var(--ink-primary); margin-bottom: 5px;
+}
+.battle-log-list {
+  max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
+  padding-right: 2px;
+}
+.battle-log-round {
+  background: rgba(255, 255, 255, 0.68); border: 1px solid rgba(120, 106, 86, 0.18);
+  border-radius: 8px; padding: 6px 9px; font-size: 11px; line-height: 1.55;
+}
+.battle-log-round .blr-hd {
+  display: flex; justify-content: space-between; font-weight: 700;
+  color: var(--ink-primary); margin-bottom: 3px; font-size: 11px;
+}
+.battle-log-round .blr-line { color: var(--ink-secondary); }
+.battle-log-round .blr-hit-atk { color: #1f5c41; font-weight: 700; }
+.battle-log-round .blr-hit-def { color: #8c231a; font-weight: 700; }
+.battle-log-round .blr-rem {
+  margin-top: 3px; padding-top: 3px; border-top: 1px dotted rgba(120, 106, 86, 0.2);
+  font-family: var(--mono); font-size: 10px; color: var(--ink-muted);
+}
+
+.route-emblem-cap {
+  background: linear-gradient(155deg, rgba(255, 248, 224, 0.95), rgba(244, 226, 174, 0.72));
+  border-color: rgba(181, 128, 36, 0.62);
+}
+.route-emblem-cap .rt-glyph { color: #8a5a18; }
+.route-emblem-famous {
+  background: linear-gradient(155deg, rgba(235, 248, 241, 0.95), rgba(212, 238, 224, 0.75));
+  border-color: rgba(47, 125, 91, 0.55);
+}
+.route-emblem-famous .rt-glyph { color: #1f5c41; }
+
+/* Top-Bar Auto Pill & Reputation Meter */
+.auto-pill {
+  font-family: var(--mono); font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px;
+  padding: 3px 8px; border-radius: 99px; cursor: pointer;
+  white-space: nowrap; flex-shrink: 0;
+  border: 1px solid rgba(120, 106, 86, 0.28);
+  background: rgba(120, 106, 86, 0.10); color: var(--ink-muted);
+  transition: all 0.16s ease;
+}
+.auto-pill:hover { border-color: rgba(47, 125, 91, 0.48); color: var(--ink-primary); }
+.auto-pill.active {
+  background: rgba(47, 125, 91, 0.18); color: #1f5c41;
+  border-color: rgba(47, 125, 91, 0.58);
+  box-shadow: 0 0 8px rgba(47, 125, 91, 0.22);
+}
+.clock-box.clickable { cursor: pointer; transition: color 0.14s; }
+.clock-box.clickable:hover { color: var(--gold); }
+.rep-bar { position: relative; }
+.rep-bar .pillar-fill { position: absolute; top: 0; bottom: 0; }
+
+/* 5-Character Governance Nav Bar (君 / 城 / 軍 / 使 / 士) */
+.gov-nav-bar {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 3px 5px; border-radius: 12px;
+}
+.gov-nav-btn {
+  width: 28px; height: 26px; border-radius: 8px; cursor: pointer;
+  font-family: var(--serif); font-size: 13px; font-weight: 700;
+  color: var(--ink-primary); background: transparent;
+  border: 1px solid transparent; transition: all 0.15s ease;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.gov-nav-btn:hover {
+  background: rgba(255, 255, 255, 0.72); border-color: rgba(120, 106, 86, 0.28);
+}
+.gov-nav-btn.alert-gold {
+  background: rgba(181, 128, 36, 0.20); color: #7a5210;
+  border-color: rgba(181, 128, 36, 0.65);
+  box-shadow: 0 0 10px rgba(181, 128, 36, 0.32);
+}
+.gov-nav-btn.alert-teal {
+  background: rgba(47, 125, 91, 0.18); color: #1f5c41;
+  border-color: rgba(47, 125, 91, 0.58);
+  box-shadow: 0 0 9px rgba(47, 125, 91, 0.26);
+}
+.gov-nav-btn.active {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(154, 118, 50, 0.52);
+  color: #5c3d0e;
+}
+.gov-pane { display: flex; flex-direction: column; gap: 8px; }
+.gov-pane.hidden { display: none !important; }
+
+/* Top-Right Decorative Nation Seal */
+.nation-seal.top-seal {
+  width: 22px; height: 22px; font-size: 11.5px; border-radius: 6px;
+  margin-right: 2px; cursor: default; pointer-events: none; flex-shrink: 0;
+}
+
+/* Left-Anchored Fixed-Height Governance Drawer (No full-screen dim, zero jump) */
+.gov-drawer {
+  margin-top: 6px;
+  width: min(490px, calc(100vw - 24px));
+  height: min(375px, calc(100dvh - 122px));
+  border-radius: 14px;
+  display: flex; flex-direction: column;
+  padding: 10px 12px;
+  pointer-events: auto;
+  z-index: 26;
+}
+.gov-drawer.hidden { display: none !important; }
+.gov-drawer-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding-bottom: 8px; margin-bottom: 8px;
+  border-bottom: 1px solid rgba(120, 106, 86, 0.18);
+  flex-shrink: 0;
+}
+.gov-drawer-body {
+  flex: 1; min-height: 0; overflow-y: auto; padding-right: 3px;
+}
+
+/* Bottom-Right Lens Color Legend Strip (Plan B) */
+#lens-legend {
+  position: absolute; right: 56px; bottom: max(50px, calc(env(safe-area-inset-bottom) + 46px));
+  z-index: 16; display: inline-flex; align-items: center; gap: 7px;
+  padding: 4px 10px; border-radius: 99px;
+  font-size: 10.5px; color: var(--ink-secondary);
+  pointer-events: none;
+}
+#lens-legend.hidden { display: none !important; }
+#lens-legend .ll-bar {
+  width: 68px; height: 7px; border-radius: 99px;
+  border: 1px solid rgba(120, 106, 86, 0.25);
+}
+
+/* Tight Top-Center Alignment for Pause Pill */
+#pause-pill { top: max(54px, calc(env(safe-area-inset-top) + 44px)); }
+@media (max-width: 1024px) {
+  .gov-drawer { height: min(365px, calc(100dvh - 156px)); }
+  #lens-legend { right: 54px; bottom: max(48px, calc(env(safe-area-inset-bottom) + 44px)); }
 }
 

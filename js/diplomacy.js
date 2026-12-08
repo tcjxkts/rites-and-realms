@@ -259,9 +259,9 @@ window.LGZ = window.LGZ || {};
       spyDecayTimer: 0
     };
     state.envoys.push(envoy);
-    addEnvoyLog(state, nationId, chosen.id, `奉命出使${targetNat.name}${envoy.mission === 'summit' ? '赴會盟' : (envoy.mission === 'peace' ? '議和' : '')}`);
+    addEnvoyLog(state, nationId, chosen.id, `奉命出使${targetNat.name}${envoy.mission === 'summit' ? '赴朝饗' : (envoy.mission === 'peace' ? '議和' : '')}`);
     if (nationId === state.playerNationId && onEvent) {
-      const mLbl = envoy.mission === 'spy' ? '暗樁諜報' : (envoy.mission === 'peace' ? '議和特使' : (envoy.mission === 'summit' ? '赴會盟' : '通商'));
+      const mLbl = envoy.mission === 'spy' ? '暗樁諜報' : (envoy.mission === 'peace' ? '議和特使' : (envoy.mission === 'summit' ? '赴朝饗' : '通商'));
       onEvent({
         title: `派遣使節前往${targetNat.name}都城（${mLbl}）`,
         severity: 'world', nodeId: nat.capitalId, nationId
@@ -413,7 +413,7 @@ window.LGZ = window.LGZ || {};
       if (score >= 0) return { accepted: true, refused: false, goldCost: 0, reason: '同意借道通行（1 年）' };
       if (score < -36) return { accepted: false, refused: true, goldCost: 0, reason: '邦交尚淺，暫不允外軍假道境內' };
       const deficit = Math.ceil(-score);
-      const goldCost = Math.round((180 + deficit * 18) * costMul);
+      const goldCost = Math.round(((180 + deficit * 18) * costMul) / 10) * 10;
       return { accepted: false, refused: false, goldCost, reason: `需獻金 ${goldCost} 方允借道 1 年（360 日）` };
     }
 
@@ -425,7 +425,7 @@ window.LGZ = window.LGZ || {};
       if (strRatio < 0.45 && rel < -60) return { accepted: false, refused: true, goldCost: 0, reason: '敵勢正盛且仇怨極深，拒不議和' };
       if (score >= 0) return { accepted: true, refused: false, goldCost: 0, reason: '同意停戰休兵（90 日）' };
       const deficit = Math.ceil(-score);
-      const goldCost = Math.round((180 + deficit * 24) * costMul);
+      const goldCost = Math.round(((180 + deficit * 24) * costMul) / 10) * 10;
       return { accepted: false, refused: false, goldCost, reason: `需賠款 ${goldCost} 金方允停戰 90 日` };
     }
 
@@ -458,7 +458,7 @@ window.LGZ = window.LGZ || {};
       if (score >= 0) return { accepted: true, refused: false, goldCost: 0, reason: '同意歃血結盟' };
       if (score < -34) return { accepted: false, refused: true, goldCost: 0, reason: '彼此互信未足，暫難以重金買通結盟' };
       const deficit = Math.ceil(-score);
-      const goldCost = Math.round((340 + deficit * 32) * costMul);
+      const goldCost = Math.round(((340 + deficit * 32) * costMul) / 10) * 10;
       return { accepted: false, refused: false, goldCost, reason: `需備聘禮 ${goldCost} 金方允結盟` };
     }
 
@@ -1328,7 +1328,7 @@ window.LGZ = window.LGZ || {};
       for (const ev of [...state.envoys]) {
         if (ev.mission === 'summit') recallEnvoy(state, ev, false);
       }
-      if (onEvent) onEvent({ title: '王都驚變，本次諸侯會盟流產，各國使節返歸', severity: 'important', nodeId: suz.capitalId, nationId: state.playerNationId });
+      if (onEvent) onEvent({ title: '王都驚變，本次王庭朝饗流產，各國使節返歸', severity: 'important', nodeId: suz.capitalId, nationId: state.playerNationId });
       return;
     }
 
@@ -1378,7 +1378,7 @@ window.LGZ = window.LGZ || {};
 
         if (onEvent && invited.includes(state.playerNationId)) {
           onEvent({
-            title: `天子頒詔召開會盟（限 ${dlDays} 日內遣使赴王都）`,
+            title: `天子設朝饗宴召列國（限 ${dlDays} 日內遣使赴王都）`,
             severity: 'important',
             nodeId: suz.capitalId,
             nationId: state.playerNationId,
@@ -1419,7 +1419,7 @@ window.LGZ = window.LGZ || {};
           }
           if (onEvent) {
             onEvent({
-              title: '諸侯使節齊聚王都，會盟正式啟幕！',
+              title: '諸侯使節齊聚王都，王庭朝饗正式啟幕！',
               severity: 'urgent',
               nodeId: suz.capitalId,
               nationId: state.playerNationId,
@@ -1525,7 +1525,7 @@ window.LGZ = window.LGZ || {};
       const sumEv = part.personId ? state.envoys.find(e => e.personId === part.personId) : null;
       const evSumBonus = (LGZ.Talents && sumEv) ? (LGZ.Talents.getEnvoyMods(state, sumEv).summitScore || 0) : 0;
       const persBonus = (suzPersMeta.bonus && suzPersMeta.bonus[part.poem.style]) || 0;
-      const courtMeta = (LGZ.COURT_TIERS && nat.courtTier && LGZ.COURT_TIERS[nat.courtTier]) || (LGZ.COURT_TIERS && LGZ.COURT_TIERS.standard);
+      const courtMeta = (LGZ.COURT_TIERS && nat.courtTier && LGZ.COURT_TIERS[nat.courtTier]) || (LGZ.COURT_TIERS && LGZ.COURT_TIERS.nan);
       const courtBonus = courtMeta ? (courtMeta.summitBonus || 0) : 0;
       const moodSwing = (suzPersKey === 'eccentric') ? (Math.random() * 14 - 7) : (Math.random() * 8 - 4);
       let score = part.poem.baseScore + acLvl * 2.0 + rep * 0.15 + evSumBonus + persBonus + courtBonus + moodSwing;
@@ -1551,13 +1551,13 @@ window.LGZ = window.LGZ || {};
         }
       }
       const remark = getEmperorRemark(suzPersKey, part.poem.style, tier);
-      if (part.personId) addEnvoyLog(state, nat.id, part.personId, `赴王都「${sm.themeName || '會盟'}」呈《${part.poem.title}》，獲評「${tier}」`);
+      if (part.personId) addEnvoyLog(state, nat.id, part.personId, `赴王都「${sm.themeName || '朝饗'}」呈《${part.poem.title}》，獲評「${tier}」`);
       verdicts.push({ nationId: nat.id, nationName: nat.name, envoyName: part.envoyName || '使節', envoySeed: part.envoySeed || 101, poemTitle: part.poem.title, poemText: part.poem.text, tier, remark, gold, grain, repDelta });
     }
 
     const ratio = sm.arrivedIds.length / Math.max(1, sm.invitedIds.length);
     const ritDelta = ratio >= 0.6 ? Math.round(3 + ratio * 3) : -Math.round(3 + (1 - ratio) * 3);
-    adjustRitualLaw(state, ritDelta, onEvent, `諸侯會盟落幕（出席 ${sm.arrivedIds.length}/${sm.invitedIds.length} 國）`);
+    adjustRitualLaw(state, ritDelta, onEvent, `王庭朝饗落幕（出席 ${sm.arrivedIds.length}/${sm.invitedIds.length} 國）`);
     sm.verdicts = verdicts;
     sm.ritualDelta = ritDelta;
 
@@ -1593,10 +1593,10 @@ window.LGZ = window.LGZ || {};
   }
 
   const GIFT_TIERS = [
-    { id: 'small_gold', name: '薄禮贈金', res: 'gold', cost: 120, baseRel: 8, desc: '遣使奉上玉帛薄禮，略表鄰邦善意。' },
-    { id: 'medium_gold', name: '厚禮贈金', res: 'gold', cost: 260, baseRel: 16, desc: '備齊車馬金幣厚禮，誠意修好邦交。' },
-    { id: 'grand_gold', name: '國寶重禮', res: 'gold', cost: 480, baseRel: 26, desc: '獻上鐘鼎重器與鉅資，震撼朝野。' },
-    { id: 'relief_grain', name: '贈糧救荒', res: 'grain', cost: 260, baseRel: 16, famineRel: 23, desc: '撥運官倉糧草濟助鄰邦；若對方倉廩告急，邦交倍增。' }
+    { id: 'small_gold', name: '薄禮贈金', res: 'gold', cost: 100, baseRel: 8, desc: '遣使奉上玉帛薄禮，略表鄰邦善意。' },
+    { id: 'medium_gold', name: '厚禮贈金', res: 'gold', cost: 250, baseRel: 16, desc: '備齊車馬金幣厚禮，誠意修好邦交。' },
+    { id: 'grand_gold', name: '國寶重禮', res: 'gold', cost: 500, baseRel: 26, desc: '獻上鐘鼎重器與鉅資，震撼朝野。' },
+    { id: 'relief_grain', name: '贈糧救荒', res: 'grain', cost: 250, baseRel: 16, famineRel: 23, desc: '撥運官倉糧草濟助鄰邦；若對方倉廩告急，邦交倍增。' }
   ];
   const GIFT_DIMINISH = [1.0, 0.65, 0.40, 0.22, 0.12];
 

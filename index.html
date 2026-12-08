@@ -17,7 +17,7 @@
   <div id="launch-hero">
     <div class="hero-seal">列國<br>輿圖</div>
     <h1 class="hero-title">列 國 輿 圖</h1>
-    <div class="hero-en">RITES &amp; REALMS <span class="hero-ver">v1.0.1</span></div>
+    <div class="hero-en">RITES &amp; REALMS <span class="hero-ver">v1.1.0</span></div>
     <p class="hero-tagline">禮樂興替，列國爭衡——於水墨輿圖間運籌天下大勢</p>
     <div class="hero-actions">
       <button class="hero-btn primary" id="btn-hero-new">展開新局</button>
@@ -34,7 +34,7 @@
         <div class="seal-mark">列國<br>輿圖</div>
         <div class="brand-title">
           <h1>列 國 輿 圖</h1>
-          <p>RITES &amp; REALMS · v1.0.1</p>
+          <p>RITES &amp; REALMS · v1.1.0</p>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -157,46 +157,45 @@
     <!-- TOP BAR: 3 FLOATING LIQUID GLASS ISLANDS -->
     <div id="top-bar">
       <div class="glass-island">
-        <div class="res-pill" id="pill-pop" title="全國人口與農耕效率">
-          <span class="lbl">人口</span><span class="val" id="val-pop">0</span><span class="sub" id="sub-pop">平收</span>
+        <div class="res-pill clickable" id="pill-pop">
+          <span class="lbl">人</span><span class="val" id="val-pop">0</span><span class="sub" id="sub-pop"></span>
         </div>
         <div class="island-sep"></div>
         <div class="res-pill clickable" id="pill-grain">
-          <span class="lbl">糧草</span><span class="val" id="val-grain">0</span><span class="sub" id="sub-grain">+0</span>
+          <span class="lbl">糧</span><span class="val" id="val-grain">0</span><span class="sub" id="sub-grain">+0</span>
         </div>
         <div class="island-sep"></div>
         <div class="res-pill clickable" id="pill-gold">
-          <span class="lbl">金錢</span><span class="val" id="val-gold">0</span><span class="sub" id="sub-gold">+0</span>
-        </div>
-        <div class="island-sep"></div>
-        <div class="res-pill clickable" id="pill-legions">
-          <span class="lbl">軍團</span><span class="val" id="val-legions">0/2</span>
+          <span class="lbl">金</span><span class="val" id="val-gold">0</span><span class="sub" id="sub-gold">+0</span>
         </div>
       </div>
 
       <div class="glass-island">
-        <div class="ter-bar-wrap" title="列國疆域比例">
-          <div class="ter-bar-lbl"><span>疆域</span><span id="ter-pct">0%</span></div>
-          <div class="ter-bar" id="ter-bar"></div>
-        </div>
-        <div class="island-sep"></div>
         <div class="pillar-dormant" id="btn-pillar-info" style="opacity:0.95;">
           <span>禮法</span>
           <div class="pillar-bar"><div class="pillar-fill" id="ritual-fill" style="width:50%;background:var(--gold);"></div><i class="pillar-tick" style="left:40%"></i><i class="pillar-tick" style="left:60%"></i><i class="pillar-tick" style="left:80%"></i></div>
-          <span id="val-ritual" style="font-family:var(--mono);font-size:10px;">50</span>
+        </div>
+        <div class="island-sep"></div>
+        <div class="clock-box clickable" id="clock-display">元年 孟春·晴</div>
+        <div class="island-sep"></div>
+        <div class="pillar-dormant clickable" id="pill-rep" style="opacity:0.95;">
+          <span>聲譽</span>
+          <div class="pillar-bar rep-bar"><div class="pillar-fill" id="rep-fill" style="left:50%;width:0%;background:var(--jade);"></div><i class="pillar-tick" style="left:50%"></i></div>
         </div>
       </div>
 
       <div class="glass-island">
-        <div class="clock-box" id="clock-display">第1年 孟春 初1 · 晴</div>
+        <div class="nation-seal top-seal" id="player-seal">秦</div>
+        <button class="auto-pill" id="btn-auto-gov-all" type="button">Auto</button>
+        <div class="island-sep"></div>
         <div class="spd-group">
-          <button class="spd-btn" data-spd="0" title="暫停 (Space)">暫停</button>
+          <button class="spd-btn" data-spd="0" title="暫停 (Space)">⏸</button>
           <button class="spd-btn active" data-spd="1">1×</button>
           <button class="spd-btn" data-spd="2">2×</button>
           <button class="spd-btn" data-spd="4">4×</button>
         </div>
-        <button class="icon-btn" id="btn-center" title="置中都城">置中</button>
-        <button class="icon-btn" id="btn-music-toggle" title="開關背景雅樂">樂</button>
+        <div class="island-sep"></div>
+        <button class="icon-btn" id="btn-music-toggle" title="背景雅樂與混音器">♪</button>
         <button class="icon-btn" id="btn-sys-menu" title="系統與存檔">選單</button>
       </div>
     </div>
@@ -208,49 +207,58 @@
       <span>已暫停 · 繼續</span>
     </button>
 
-    <!-- TOP-LEFT: NATION SEAL + COLLAPSIBLE WORLD ROSTER -->
+    <!-- TOP-LEFT: 5-CHARACTER GOVERNANCE BAR (君/城/軍/使/士) + FIXED-HEIGHT LEFT DRAWER -->
     <div class="map-overlay-tl">
       <div class="tl-row">
-        <div class="nation-badge glass-panel" id="btn-monarch-open" style="cursor:pointer;" title="點擊檢視國君與國情">
-          <div class="nation-seal" id="player-seal">秦</div>
-          <div class="nation-meta"><strong id="player-nation-name">秦國</strong></div>
-          <div class="nation-hover-card glass-panel" id="player-nation-sub">1 城 · 1 軍團</div>
+        <div class="gov-nav-bar glass-panel" id="gov-nav-bar">
+          <button class="gov-nav-btn" data-gov-tab="monarch" id="gnav-monarch" type="button">君</button>
+          <button class="gov-nav-btn" data-gov-tab="cities" id="gnav-cities" type="button">城</button>
+          <button class="gov-nav-btn" data-gov-tab="legions" id="gnav-legions" type="button">軍</button>
+          <button class="gov-nav-btn" data-gov-tab="envoys" id="gnav-envoys" type="button">使</button>
+          <button class="gov-nav-btn" data-gov-tab="talents" id="gnav-talents" type="button">士</button>
         </div>
 
-        <button class="roster-trigger glass-panel" id="btn-roster-toggle" title="展開全圖城邑與軍團清單">
-          <span id="roster-summary">城 1 · 軍 1/2</span>
-          <span class="roster-battle-pip hidden" id="roster-battle-pip">戰 0</span>
-        </button>
-        <button class="roster-trigger glass-panel" id="btn-dip-open" title="打開外交、使節與聯盟視窗">
-          <span id="dip-summary">外交 · 使 1/1</span>
-        </button>
-        <button class="roster-trigger glass-panel" id="btn-auto-gov-all" title="一鍵切換全國城邑自動治理（僅升級既有設施與已定型城邑，保留 ≥250 金）">
-          <span id="auto-gov-label">自動內政：關</span>
-        </button>
-        <button class="roster-trigger glass-panel hidden" id="btn-summit-entry" style="border-color:rgba(181,128,36,0.65);color:#7a5210;" title="進入諸侯會盟">
-          <span>★ 會盟</span>
+        <button class="roster-trigger glass-panel hidden" id="btn-summit-entry" style="border-color:rgba(181,128,36,0.65);color:#7a5210;" title="進入王庭朝饗">
+          <span>★ 朝饗</span>
         </button>
       </div>
 
-      <!-- Collapsible World Operations Roster -->
-      <div id="roster-panel" class="glass-panel hidden">
-        <div class="roster-head">
-          <div class="roster-tabs">
-            <button class="roster-tab active" data-rtab="cities">城邑</button>
-            <button class="roster-tab" data-rtab="legions">軍團</button>
-            <button class="roster-tab" data-rtab="talents">人才</button>
+      <!-- LEFT-ANCHORED FIXED-HEIGHT GOVERNANCE DRAWER (No full-screen dim, no vertical jump) -->
+      <div id="gov-modal" class="gov-drawer glass-panel hidden">
+        <div class="gov-drawer-head">
+          <div class="roster-tabs" id="gov-modal-tabs">
+            <button class="roster-tab active" data-gtab="monarch">君主</button>
+            <button class="roster-tab" data-gtab="cities">城邑</button>
+            <button class="roster-tab" data-gtab="legions">軍團</button>
+            <button class="roster-tab" data-gtab="envoys">使節</button>
+            <button class="roster-tab" data-gtab="talents">賢士</button>
           </div>
-          <button class="ctx-close" id="btn-roster-close">×</button>
+          <button class="ctx-close" id="btn-gov-close" title="收合">×</button>
         </div>
-        <div class="roster-list" id="roster-list"></div>
+        <div class="gov-drawer-body">
+          <div id="gov-pane-monarch" class="gov-pane"></div>
+          <div id="gov-pane-cities" class="gov-pane hidden"></div>
+          <div id="gov-pane-legions" class="gov-pane hidden"></div>
+          <div id="gov-pane-envoys" class="gov-pane hidden">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+              <div class="roster-tabs" style="background:rgba(120,106,86,0.1);padding:2px;border-radius:8px;">
+                <button class="roster-tab active" data-dtab="envoys">使節</button>
+                <button class="roster-tab" data-dtab="nations">列國</button>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <span class="ctx-badge" id="dip-rep-badge">聲譽 0</span>
+                <span class="ctx-badge" id="dip-envoy-badge">使節 1/1</span>
+              </div>
+            </div>
+            <div id="dip-nation-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+          </div>
+          <div id="gov-pane-talents" class="gov-pane hidden"></div>
+        </div>
       </div>
     </div>
 
     <!-- TOP-RIGHT: LIVE WORLD EVENT FEED (天下快報流) -->
     <div class="map-overlay-tr">
-      <div class="tr-controls">
-        <button class="history-btn glass-panel" id="btn-event-history" title="查看近期天下紀事">紀事</button>
-      </div>
       <div id="event-feed"></div>
       <div id="event-history-panel" class="glass-panel hidden">
         <div class="roster-head">
@@ -302,7 +310,8 @@
     <!-- BOTTOM-CENTER FLOATING COMMAND PILL (Only visible when Legion selected) -->
     <div id="cmd-pill" class="glass-panel hidden"></div>
 
-    <!-- BOTTOM-RIGHT: 6-LENS SWITCHER + COMPACT ZOOM -->
+    <!-- BOTTOM-RIGHT: 6-LENS SWITCHER + LEGEND BAR + COMPACT ZOOM & CAPITAL LOCATOR -->
+    <div id="lens-legend" class="glass-panel hidden"></div>
     <div id="lens-bar" class="glass-panel">
       <button class="lens-btn active" data-lens="terrain">山川</button>
       <button class="lens-btn" data-lens="faction">疆域</button>
@@ -312,8 +321,9 @@
       <button class="lens-btn" data-lens="mil">軍防</button>
     </div>
 
-    <!-- BOTTOM-RIGHT: COMPACT ZOOM -->
+    <!-- BOTTOM-RIGHT: COMPACT ZOOM + CAPITAL LOCATOR -->
     <div class="map-zoom-ctrls">
+      <button class="zoom-btn glass-panel" id="btn-center" title="定位至國都">⌖</button>
       <button class="zoom-btn glass-panel" id="btn-zoom-in" title="放大">＋</button>
       <button class="zoom-btn glass-panel" id="btn-zoom-out" title="縮小">－</button>
     </div>
@@ -322,23 +332,12 @@
   </div>
 </div>
 
-<!-- MONARCH PROFILE MODAL (國君與國情) -->
-<div class="modal-backdrop" id="monarch-modal">
-  <div class="modal-card glass-panel" style="width:min(460px,94vw);">
-    <div class="modal-head">
-      <h3 id="monarch-modal-title">國君與國情</h3>
-      <button class="icon-btn" id="btn-monarch-close">關閉</button>
-    </div>
-    <div id="monarch-body" style="display:flex;flex-direction:column;gap:12px;"></div>
-  </div>
-</div>
-
 <!-- TALENT PICKER MODAL (遴選城主 / 使節 / 主將) -->
 <div class="modal-backdrop" id="talent-modal">
   <div class="modal-card glass-panel" style="width:min(560px,95vw);max-height:84vh;display:flex;flex-direction:column;">
     <div class="modal-head">
       <div>
-        <h3 id="talent-modal-title">遴選賢才</h3>
+        <h3 id="talent-modal-title">遴選賢士</h3>
         <div id="talent-modal-sub" style="font-size:11px;color:var(--ink-muted);margin-top:2px;">僅生效於當前職務的屬性會高亮顯示</div>
       </div>
       <button class="icon-btn" id="btn-talent-close">稍後</button>
@@ -383,24 +382,7 @@
 <!-- GLOBAL INSTANT TRAIT HOVER TOOLTIP -->
 <div id="trait-tooltip" class="glass-panel hidden"></div>
 
-<!-- DIPLOMACY, ENVOYS & ALLIANCE MODAL (TWO-TAB: 使節 / 列國) -->
-<div class="modal-backdrop" id="dip-modal">
-  <div class="modal-card glass-panel" style="width:min(640px,95vw);max-height:86vh;display:flex;flex-direction:column;">
-    <div class="modal-head">
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-        <h3>邦交與使節</h3>
-        <div class="roster-tabs" style="background:rgba(120,106,86,0.1);padding:2px;border-radius:8px;">
-          <button class="roster-tab active" data-dtab="envoys">使節</button>
-          <button class="roster-tab" data-dtab="nations">列國</button>
-        </div>
-        <span class="ctx-badge" id="dip-rep-badge">聲譽 0</span>
-        <span class="ctx-badge" id="dip-envoy-badge">使節 1/1</span>
-      </div>
-      <button class="icon-btn" id="btn-dip-close">關閉</button>
-    </div>
-    <div id="dip-nation-list" style="overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:3px;"></div>
-  </div>
-</div>
+<!-- (Diplomacy & Envoys unified inside #gov-modal) -->
 
 <!-- ROYAL AUDIENCE / NEGOTIATION MODAL (殿前議約) -->
 <div class="modal-backdrop" id="audience-modal">
@@ -416,11 +398,11 @@
   </div>
 </div>
 
-<!-- ROYAL SUMMIT MODAL (天子會盟 · 賦詩言志) -->
+<!-- ROYAL SUMMIT MODAL (王庭朝饗 · 賦詩言志) -->
 <div class="modal-backdrop" id="summit-modal">
   <div class="modal-card glass-panel" style="width:min(620px,95vw);max-height:86vh;display:flex;flex-direction:column;">
     <div class="modal-head">
-      <h3 id="summit-title">天子會盟</h3>
+      <h3 id="summit-title">王庭朝饗</h3>
       <button class="icon-btn" id="btn-summit-close">關閉</button>
     </div>
     <div id="summit-body" style="overflow-y:auto;display:flex;flex-direction:column;gap:10px;"></div>
@@ -504,7 +486,7 @@
         <ul>
           <li><strong>兵民口糧</strong>：百姓與軍隊日夜耗糧（步 3×、弓 4×、攻城 6×、騎 7×），營造設施須備金糧並徵發民夫。</li>
           <li><strong>頂欄儀表</strong>：滑鼠移過糧草、金錢、軍團可看大分類收支；<strong>點擊</strong>展開全國細帳，點任一列即飛往該處。</li>
-          <li><strong>公室用度</strong>：點左上國君徽章可調簡樸／中禮／盛儀三檔俸祿，並檢視本國相對於天下的國力排名。</li>
+          <li><strong>公室五等爵</strong>：隨領邑拓廣自動晉升 <strong>男→子→伯→侯→公</strong> 五等爵位，國君稱謂、公室用度與朝饗威望隨之遞進（點左上國君徽章可覽）。</li>
         </ul>
       </div>
       <div class="guide-card">
@@ -519,11 +501,36 @@
         <div class="gc-hd">四、天下禮法、外交與蠻族</div>
         <ul>
           <li><strong>禮法四境</strong>：禮法 <code>80+</code> 禮樂極盛、<code>40–59</code> 禮崩暗流、<code>&lt;40</code> 天下大亂，動態雅樂亦隨之變調急促。</li>
-          <li><strong>王室與蠻族</strong>：禮法 ≥40 時私戰將遭天子王使勒令停戰；討滅塞外蠻族可大振天下禮法與聲譽。</li>
-          <li><strong>使節縱橫</strong>：派駐使節可通商、諜報（Lv.2+ 洞悉敵軍虛實）、殿前議約、赴王庭會盟，或致贈金幣／贈糧救荒。</li>
+          <li><strong>王室與蠻族</strong>：禮法 ≥40 時私戰將遭天子王使勒令停戰；討滅塞外胡騎可大振天下禮法與聲譽。</li>
+          <li><strong>使節縱橫</strong>：派駐使節可通商、諜報（Lv.2+ 洞悉敵軍虛實）、殿前議約、赴王庭朝饗，或致贈金幣／贈糧救荒。</li>
         </ul>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- BATTLE VIEWER MODAL (上圖下文：三拍水墨推演 ＋ 逐回合戰報流水) -->
+<div class="modal-backdrop" id="battle-modal">
+  <div class="modal-card glass-panel" style="max-width:620px;">
+    <div class="modal-head">
+      <div>
+        <h3 id="battle-modal-title">戰陣推演</h3>
+        <div id="battle-modal-sub" style="font-size:11px;color:var(--ink-muted);margin-top:2px;">交鋒中</div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button class="icon-btn" id="btn-battle-retreat" style="color:var(--cinnabar);border-color:rgba(168,56,46,0.4);">鳴金撤軍</button>
+        <button class="icon-btn" id="btn-battle-close">關閉</button>
+      </div>
+    </div>
+    <div class="battle-viz-wrap">
+      <canvas id="battle-viz-canvas" width="580" height="196"></canvas>
+      <div class="battle-summary-strip" id="battle-summary-strip"></div>
+    </div>
+    <div class="battle-log-head">
+      <span>逐回合戰報流水</span>
+      <span id="battle-phase-tag" style="font-weight:700;color:var(--cinnabar);">第 0 合</span>
+    </div>
+    <div class="battle-log-list" id="battle-log-list"></div>
   </div>
 </div>
 

@@ -210,8 +210,11 @@ window.LGZ = window.LGZ || {};
     const tw = ctx.measureText(label).width;
     const sealW = isMajor ? 16 : 0;
     const capTagW = seatChar ? 16 : 0;
+    const lvlMeta = (!n.isPass && n.level >= 1 && n.level <= 3) ? LGZ.LEVEL_META[String(n.level)] : null;
+    const canUp = n.ownerId === state.playerNationId && !n.task && lvlMeta && lvlMeta.upReq && (n.pop || 0) >= lvlMeta.upReq;
+    const upW = canUp ? 14 : 0;
     const autoW = (n.ownerId === state.playerNationId && n.autoGov) ? 9 : 0;
-    const pw = tw + sealW + capTagW + autoW + 13, ph = 18.5, py = plinthR * 0.54 + 8;
+    const pw = tw + sealW + capTagW + upW + autoW + 13, ph = 18.5, py = plinthR * 0.54 + 8;
 
     ctx.fillStyle = royalSeat ? 'rgba(255, 248, 224, 0.96)' : (isPlayerCapital ? 'rgba(255, 250, 236, 0.94)' : 'rgba(252, 250, 245, 0.84)');
     ctx.beginPath(); ctx.roundRect(-pw * 0.5, py, pw, ph, 5.5); ctx.fill();
@@ -230,16 +233,24 @@ window.LGZ = window.LGZ || {};
     ctx.fillStyle = royalSeat ? '#4d3008' : (isPlayerCapital ? '#5c2a0c' : '#1f1c18');
     ctx.font = `${hasSeatMarker ? '700' : '600'} ${n.level >= 3 || hasSeatMarker ? 12.5 : 11.5}px "Noto Serif TC", serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const textCenterX = (sealW - capTagW - autoW) * 0.5;
+    const textCenterX = (sealW - capTagW - upW - autoW) * 0.5;
     ctx.fillText(label, textCenterX, py + ph * 0.5 + 0.5);
 
     if (seatChar) {
-      const cxTag = pw * 0.5 - 15.5 - autoW;
+      const cxTag = pw * 0.5 - 15.5 - upW - autoW;
       ctx.fillStyle = royalSeat === 'jing' ? '#8a5a18' : (royalSeat === 'ji' ? '#a67628' : (isPlayerCapital ? '#c28a24' : '#9a7a3a'));
       ctx.beginPath(); ctx.roundRect(cxTag, py + 2.8, 13, 13, 3.2); ctx.fill();
       ctx.fillStyle = '#fff8dc';
       ctx.font = '700 8.5px "Noto Serif TC", serif';
       ctx.fillText(seatChar, cxTag + 6.5, py + 9.5);
+    }
+    if (canUp) {
+      const uxTag = pw * 0.5 - 14 - autoW;
+      ctx.fillStyle = '#2f7d5b';
+      ctx.beginPath(); ctx.roundRect(uxTag, py + 3.0, 12, 12.5, 3); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 8.5px "Noto Serif TC", serif';
+      ctx.fillText('升', uxTag + 6, py + 9.5);
     }
     if (autoW > 0) {
       ctx.fillStyle = '#2f7d5b';

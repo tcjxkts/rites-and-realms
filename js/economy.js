@@ -63,8 +63,13 @@ window.LGZ = window.LGZ || {};
   function getCourtUpkeep(state, nationId, grossGoldMo, grossGrainMo) {
     const nat = state.nations[nationId];
     const tiers = LGZ.COURT_TIERS || {};
-    const tierKey = (nat && nat.courtTier && tiers[nat.courtTier]) ? nat.courtTier : 'standard';
-    const tier = tiers[tierKey] || { id: 'standard', name: '中禮合度', short: '中禮', goldFlat: 15, goldPct: 0.12, grainFlat: 20, grainPct: 0.06, summitBonus: 0, repPerMonth: 0 };
+    const cityCnt = state.nodes ? state.nodes.filter(n => n.ownerId === nationId && n.level > 0).length : 1;
+    const tierKey = LGZ.getAutoCourtTier ? LGZ.getAutoCourtTier(cityCnt) : 'nan';
+    if (nat && !nat.isSuzerain && !nat.nomadic) {
+      nat.courtTier = tierKey;
+      if (nat.monarch && LGZ.getMonarchTitle) nat.monarch.title = LGZ.getMonarchTitle(state, nat);
+    }
+    const tier = tiers[tierKey] || tiers.nan || { id: 'nan', rankChar: '男', name: '男爵之制', short: '男', goldFlat: 6, goldPct: 0.04, grainFlat: 8, grainPct: 0.02, summitBonus: 0, repPerMonth: 0 };
     if (!nat || nat.isSuzerain || nat.nomadic) {
       return { goldPerMonth: 0, grainPerMonth: 0, tier };
     }
@@ -238,12 +243,12 @@ window.LGZ = window.LGZ || {};
 
   function getBuildingCost(type, nextLevel) {
     const bm = LGZ.BUILDINGS[type];
-    return Math.round(bm.baseCost * Math.pow(1.45, nextLevel - 1));
+    return Math.round((bm.baseCost * Math.pow(1.45, nextLevel - 1)) / 10) * 10;
   }
 
   function getBuildingTime(type, nextLevel) {
     const bm = LGZ.BUILDINGS[type];
-    return Math.round(bm.baseTime * (1 + (nextLevel - 1) * 0.25));
+    return Math.round(bm.baseTime + (nextLevel - 1) * 15);
   }
 
   /* ==================== BUILD QUEUE & DEMOLITION ==================== */
@@ -338,6 +343,9 @@ window.LGZ = window.LGZ || {};
       if (eco.myCities.length > 0) {
         const curCap = state.nodes[nat.capitalId];
         if (!curCap || curCap.ownerId !== nat.id || curCap.level <= 0) {
+          if (curCap && curCap.buildings) {
+            curCap.buildings = curCap.buildings.filter(b => b.type !== 'embassy');
+          }
           const sorted = [...eco.myCities].sort((a, b) => b.pop - a.pop);
           nat.capitalId = sorted[0].id;
           if (onEvent && nat.id === state.playerNationId) {
@@ -351,7 +359,20 @@ window.LGZ = window.LGZ || {};
 
       const acTotal = getNationAcademyTotalLvl(state, nat.id);
       const aura = LGZ.Talents ? LGZ.Talents.getNationAuraMods(state, nat.id) : { natRitualRate: 0, natRepRate: 0 };
-      const courtTier = (LGZ.COURT_TIERS && nat.courtTier && LGZ.COURT_TIERS[nat.courtTier]) || (LGZ.COURT_TIERS && LGZ.COURT_TIERS.standard);
+      const prevTierKey = nat.courtTier || 'nan';
+      const autoTierKey = LGZ.getAutoCourtTier ? LGZ.getAutoCourtTier(eco.myCities.length) : 'nan';
+      const courtTier = (LGZ.COURT_TIERS && LGZ.COURT_TIERS[autoTierKey]) || (LGZ.COURT_TIERS && LGZ.COURT_TIERS.nan);
+      if (!nat.isSuzerain && !nat.nomadic) {
+        nat.courtTier = autoTierKey;
+        if (nat.monarch && LGZ.getMonarchTitle) nat.monarch.title = LGZ.getMonarchTitle(state, nat);
+        const rankOrd = { nan: 1, zi: 2, bo: 3, hou: 4, gong: 5 };
+        if (nat.id === state.playerNationId && (rankOrd[autoTierKey] || 1) > (rankOrd[prevTierKey] || 1) && onEvent && courtTier) {
+          onEvent({
+            title: `我邦領邑拓廣，公室晉升為「${courtTier.name}」！`,
+            severity: 'important', nodeId: nat.capitalId, nationId: nat.id
+          });
+        }
+      }
       const courtRepRate = (courtTier && !nat.isSuzerain && !nat.nomadic) ? ((courtTier.repPerMonth || 0) / monthSec) : 0;
       if (LGZ.Diplomacy) {
         const repGain = ((nat.reputation || 0) < 0 ? acTotal * 0.025 : 0) + (aura.natRepRate || 0) + courtRepRate;
