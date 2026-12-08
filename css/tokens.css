@@ -1,0 +1,33 @@
+/* ============================================================
+   《列國志》美學風格規範 — Design Tokens (Apple Liquid Glass)
+============================================================ */
+:root {
+  /* Apple Liquid Glass Material Tokens */
+  --glass-bg: rgba(251, 248, 242, 0.72);
+  --glass-bg-hover: rgba(255, 253, 249, 0.88);
+  --glass-bg-strong: rgba(252, 250, 245, 0.86);
+  --glass-card: rgba(255, 253, 248, 0.56);
+  --glass-border: rgba(255, 255, 255, 0.76);
+  --glass-border-subtle: rgba(120, 106, 86, 0.16);
+  --glass-shadow: 0 10px 32px rgba(42, 36, 28, 0.14), 0 2px 6px rgba(42, 36, 28, 0.08);
+  --glass-inset: inset 0 1px 0 rgba(255, 255, 255, 0.86), inset 0 -1px 0 rgba(120, 106, 86, 0.08);
+  --glass-blur: blur(20px) saturate(145%);
+
+  /* Ink & Mineral Pigment Accents */
+  --ink-primary: #1f1c18;
+  --ink-secondary: #5c5347;
+  --ink-muted: #7d7365;
+  --cinnabar: #a8382e;
+  --cinnabar-soft: rgba(168, 56, 46, 0.13);
+  --gold: #9a7632;
+  --gold-soft: rgba(154, 118, 50, 0.15);
+  --jade: #3c7559;
+  --paper-edge: #e9e4d9;
+
+  /* Geometry & Typography */
+  --radius-pill: 14px;
+  --radius-card: 12px;
+  --radius-sm: 8px;
+  --serif: "Noto Serif TC", "Songti TC", "PMingLiU", "Source Han Serif TC", Georgia, serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+}

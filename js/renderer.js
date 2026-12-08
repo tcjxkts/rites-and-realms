@@ -1,0 +1,1335 @@
+window.LGZ = window.LGZ || {};
+
+(function() {
+  'use strict';
+  const T = LGZ.TOKENS;
+
+  function drawFactionIsoPrism(ctx, cx, cy, rw, rh, h, pal) {
+    ctx.fillStyle = 'rgba(30, 26, 20, 0.16)';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + rh);
+    ctx.lineTo(cx + rw + h * 0.45, cy + h * 0.28);
+    ctx.lineTo(cx + h * 0.45, cy - rh + h * 0.28);
+    ctx.lineTo(cx - rw, cy);
+    ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = pal.wallL;
+    ctx.beginPath();
+    ctx.moveTo(cx - rw, cy); ctx.lineTo(cx, cy + rh);
+    ctx.lineTo(cx, cy + rh - h); ctx.lineTo(cx - rw, cy - h);
+    ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = pal.wallR;
+    ctx.beginPath();
+    ctx.moveTo(cx + rw, cy); ctx.lineTo(cx, cy + rh);
+    ctx.lineTo(cx, cy + rh - h); ctx.lineTo(cx + rw, cy - h);
+    ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = pal.roof;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - rh - h); ctx.lineTo(cx + rw, cy - h);
+    ctx.lineTo(cx, cy + rh - h); ctx.lineTo(cx - rw, cy - h);
+    ctx.closePath(); ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255, 252, 244, 0.62)';
+    ctx.lineWidth = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(cx - rw, cy - h); ctx.lineTo(cx, cy - rh - h); ctx.lineTo(cx + rw, cy - h);
+    ctx.stroke();
+  }
+
+  function drawArchitecturalCity(ctx, state, n, alpha, tSec) {
+    const isMajor = n.ownerId >= 0;
+    const pal = isMajor ? state.nations[n.ownerId].color : LGZ.MINOR_PALETTE;
+    const hasFarm = n.buildings.some(b => b.type === 'farm');
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    if (hasFarm && n.farmPlots) {
+      const seasonIdx = (state.seasonIdx !== undefined ? state.seasonIdx : 0);
+      ctx.save();
+      ctx.fillStyle = T.seasonalFarmColors[seasonIdx];
+      ctx.strokeStyle = 'rgba(92, 82, 58, 0.20)';
+      ctx.lineWidth = 0.65;
+      const farmLvl = (n.buildings.find(b => b.type === 'farm') || { level: 1 }).level;
+      const plotCount = Math.min(n.farmPlots.length, 1 + farmLvl);
+      for (let i = 0; i < plotCount; i++) {
+        const fp = n.farmPlots[i];
+        const fx = n.x + Math.cos(fp.ang) * fp.dist;
+        const fy = n.y + Math.sin(fp.ang) * fp.dist;
+        ctx.save();
+        ctx.translate(fx, fy); ctx.rotate(fp.rot);
+        ctx.fillRect(-fp.w * 0.5, -fp.h * 0.5, fp.w, fp.h);
+        ctx.strokeRect(-fp.w * 0.5, -fp.h * 0.5, fp.w, fp.h);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    ctx.translate(n.x, n.y);
+
+    // Frameless Soft Ground Shadow
+    const plinthR = n.level >= 3 ? 28 : (n.level === 2 || n.isPass ? 23 : 19);
+    const baseG = ctx.createRadialGradient(0, 4, 2, 0, 4, plinthR);
+    baseG.addColorStop(0, 'rgba(38, 32, 24, 0.16)');
+    baseG.addColorStop(0.65, 'rgba(38, 32, 24, 0.06)');
+    baseG.addColorStop(1, 'rgba(38, 32, 24, 0)');
+    ctx.fillStyle = baseG;
+    ctx.beginPath(); ctx.ellipse(0, 4, plinthR, plinthR * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+
+    const ownerNat = isMajor ? state.nations[n.ownerId] : null;
+    const royalSeat = (ownerNat && ownerNat.isSuzerain && (n.royalSeat === 'jing' || n.royalSeat === 'ji')) ? n.royalSeat : null;
+    const isCapital = !!(ownerNat && ownerNat.capitalId === n.id);
+    const isPlayerCapital = isCapital && n.ownerId === state.playerNationId;
+    const hasSeatMarker = !!(royalSeat || isCapital);
+
+    // Permanent Seat Base Halo (Jing / Ji / Capital)
+    if (hasSeatMarker) {
+      ctx.save();
+      if (royalSeat === 'jing') {
+        const jGlow = ctx.createRadialGradient(0, 3, plinthR * 0.45, 0, 3, plinthR + 12);
+        jGlow.addColorStop(0, 'rgba(186, 134, 34, 0.24)');
+        jGlow.addColorStop(0.65, 'rgba(138, 90, 24, 0.18)');
+        jGlow.addColorStop(1, 'rgba(138, 90, 24, 0)');
+        ctx.fillStyle = jGlow;
+        ctx.beginPath(); ctx.ellipse(0, 3, plinthR + 12, (plinthR + 12) * 0.64, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(196, 148, 40, 0.92)';
+        ctx.lineWidth = 1.7;
+        ctx.beginPath(); ctx.ellipse(0, 3, plinthR + 4.5, (plinthR + 4.5) * 0.62, 0, 0, Math.PI * 2); ctx.stroke();
+      } else if (isPlayerCapital) {
+        const capGlow = ctx.createRadialGradient(0, 3, plinthR * 0.5, 0, 3, plinthR + 11);
+        capGlow.addColorStop(0, 'rgba(184, 60, 48, 0.18)');
+        capGlow.addColorStop(0.65, 'rgba(196, 146, 46, 0.22)');
+        capGlow.addColorStop(1, 'rgba(196, 146, 46, 0)');
+        ctx.fillStyle = capGlow;
+        ctx.beginPath(); ctx.ellipse(0, 3, plinthR + 11, (plinthR + 11) * 0.64, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(196, 142, 42, 0.85)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.ellipse(0, 3, plinthR + 4, (plinthR + 4) * 0.62, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.strokeStyle = royalSeat ? 'rgba(186, 136, 36, 0.78)' : (isPlayerCapital ? 'rgba(184, 60, 48, 0.72)' : 'rgba(176, 138, 62, 0.55)');
+      ctx.lineWidth = 1.1; ctx.setLineDash([6, 6]);
+      const rot = tSec * 0.16;
+      ctx.beginPath();
+      ctx.ellipse(0, 3, plinthR + 1.5, (plinthR + 1.5) * 0.62, 0, rot, rot + Math.PI * 1.68);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (n.isPass) {
+      ctx.strokeStyle = pal.stroke; ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.arc(0, 2, plinthR - 1, Math.PI * 0.74, Math.PI * 1.26); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 2, plinthR - 1, -Math.PI * 0.26, Math.PI * 0.26); ctx.stroke();
+      drawFactionIsoPrism(ctx, -9.5, 2, 6.4, 3.9, 18, pal);
+      drawFactionIsoPrism(ctx, 9.5, 2, 6.4, 3.9, 18, pal);
+      drawFactionIsoPrism(ctx, 0, 2, 7.0, 3.5, 9.5, pal);
+    } else if (n.level === 1) {
+      drawFactionIsoPrism(ctx, -5.2, 2, 6.4, 3.8, 7.5, pal);
+      drawFactionIsoPrism(ctx, 5.2, 4.5, 5.8, 3.5, 11.2, pal);
+    } else if (n.level === 2) {
+      drawFactionIsoPrism(ctx, 0, -2.5, 7.0, 4.2, 9.5, pal);
+      drawFactionIsoPrism(ctx, -9.2, 3.5, 6.4, 3.8, 12, pal);
+      drawFactionIsoPrism(ctx, 9.2, 3.5, 6.4, 3.8, 10.8, pal);
+      drawFactionIsoPrism(ctx, 0, 8, 7.2, 4.3, 15.5, pal);
+    } else {
+      drawFactionIsoPrism(ctx, -10.5, 0, 6.4, 3.8, 12, pal);
+      drawFactionIsoPrism(ctx, 10.5, 0, 6.4, 3.8, 12, pal);
+      drawFactionIsoPrism(ctx, 0, 2, 9.6, 5.6, 20.5, pal);
+      drawFactionIsoPrism(ctx, -5.8, 8.2, 6.0, 3.6, 9.5, pal);
+      drawFactionIsoPrism(ctx, 5.8, 8.2, 6.0, 3.6, 10.5, pal);
+    }
+
+    // Roof Golden Finial + Fluttering Standard (Jing double-pennant > Ji Xuan-Huang > Capital)
+    if (hasSeatMarker && !n.isPass) {
+      const peakY = n.level >= 3 ? -24 : (n.level === 2 ? -17 : -13);
+      const wave = Math.sin(tSec * 3.6 + n.id) * 1.8;
+      const mastH = royalSeat === 'jing' ? 18 : (royalSeat === 'ji' ? 14 : 15);
+      ctx.save();
+      ctx.fillStyle = royalSeat ? '#e6b83e' : '#d4a438';
+      ctx.beginPath(); ctx.arc(0, peakY + 2, royalSeat === 'jing' ? 3.2 : 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#5a3a08'; ctx.lineWidth = 0.75; ctx.stroke();
+      ctx.strokeStyle = '#5a3d10'; ctx.lineWidth = royalSeat === 'jing' ? 1.6 : 1.4;
+      ctx.beginPath(); ctx.moveTo(0, peakY); ctx.lineTo(0, peakY - mastH); ctx.stroke();
+      ctx.fillStyle = '#f2ca58';
+      ctx.beginPath(); ctx.arc(0, peakY - mastH - 0.8, royalSeat === 'jing' ? 2.2 : 1.8, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = royalSeat ? '#8a5a18' : (isPlayerCapital ? '#b8382c' : pal.fill);
+      ctx.beginPath();
+      ctx.moveTo(0, peakY - mastH + 0.5);
+      ctx.quadraticCurveTo(7, peakY - mastH + wave, royalSeat === 'jing' ? 15.5 : 13.5, peakY - mastH + 2.8 + wave * 0.8);
+      ctx.lineTo(royalSeat === 'jing' ? 12.5 : 11, peakY - mastH + 5.8 + wave * 0.6);
+      ctx.quadraticCurveTo(6, peakY - mastH + 7.0 + wave * 0.4, 0, peakY - mastH + 6.6);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#f7dc84'; ctx.lineWidth = 0.95; ctx.stroke();
+
+      if (royalSeat === 'jing') {
+        // Second lower golden streamer (雙旒王旗)
+        ctx.fillStyle = '#c99326';
+        ctx.beginPath();
+        ctx.moveTo(0, peakY - mastH + 7.2);
+        ctx.quadraticCurveTo(5.5, peakY - mastH + 7.6 - wave * 0.7, 12.5, peakY - mastH + 9.8 - wave * 0.6);
+        ctx.lineTo(10, peakY - mastH + 11.8 - wave * 0.4);
+        ctx.quadraticCurveTo(4.5, peakY - mastH + 11.2, 0, peakY - mastH + 10.6);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    if (n.task) {
+      const pct = Math.min(1, n.task.elapsed / Math.max(1, n.task.duration));
+      ctx.save();
+      ctx.strokeStyle = 'rgba(154, 118, 50, 0.88)'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(0, -25, 7, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * pct); ctx.stroke();
+      ctx.restore();
+    }
+
+    if (state.cam.zoom >= 0.70 && !n.isPass && !state.battles[n.id]) {
+      const sy = -18 - ((tSec * 8 + n.id * 7) % 15);
+      const sAlpha = Math.max(0, 1 - Math.abs(sy + 25) / 9) * 0.28;
+      ctx.fillStyle = `rgba(255, 253, 248, ${sAlpha})`;
+      ctx.beginPath(); ctx.arc(Math.sin(tSec * 1.5 + n.id) * 2.5, sy, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Frosted Glass Nameplate Pill (Priority: 京 > 畿 > 都)
+    const seatChar = royalSeat === 'jing' ? '京' : (royalSeat === 'ji' ? '畿' : (isCapital ? '都' : null));
+    const label = LGZ.getDisplayName(n);
+    ctx.font = `600 ${n.level >= 3 || hasSeatMarker ? 12.5 : 11.5}px "Noto Serif TC", serif`;
+    const tw = ctx.measureText(label).width;
+    const sealW = isMajor ? 16 : 0;
+    const capTagW = seatChar ? 16 : 0;
+    const autoW = (n.ownerId === state.playerNationId && n.autoGov) ? 9 : 0;
+    const pw = tw + sealW + capTagW + autoW + 13, ph = 18.5, py = plinthR * 0.54 + 8;
+
+    ctx.fillStyle = royalSeat ? 'rgba(255, 248, 224, 0.96)' : (isPlayerCapital ? 'rgba(255, 250, 236, 0.94)' : 'rgba(252, 250, 245, 0.84)');
+    ctx.beginPath(); ctx.roundRect(-pw * 0.5, py, pw, ph, 5.5); ctx.fill();
+    ctx.strokeStyle = royalSeat ? 'rgba(176, 128, 30, 0.95)' : (isCapital ? (isPlayerCapital ? 'rgba(196, 142, 42, 0.92)' : 'rgba(176, 138, 62, 0.65)') : 'rgba(255, 255, 255, 0.90)');
+    ctx.lineWidth = (royalSeat || isPlayerCapital) ? 1.45 : 0.9; ctx.stroke();
+
+    if (isMajor) {
+      ctx.fillStyle = pal.fill;
+      ctx.beginPath(); ctx.roundRect(-pw * 0.5 + 2.5, py + 2.8, 13, 13, 3.2); ctx.fill();
+      ctx.fillStyle = '#fffaf2';
+      ctx.font = '700 9px "Noto Serif TC", serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(state.nations[n.ownerId].char, -pw * 0.5 + 9, py + 9.5);
+    }
+
+    ctx.fillStyle = royalSeat ? '#4d3008' : (isPlayerCapital ? '#5c2a0c' : '#1f1c18');
+    ctx.font = `${hasSeatMarker ? '700' : '600'} ${n.level >= 3 || hasSeatMarker ? 12.5 : 11.5}px "Noto Serif TC", serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const textCenterX = (sealW - capTagW - autoW) * 0.5;
+    ctx.fillText(label, textCenterX, py + ph * 0.5 + 0.5);
+
+    if (seatChar) {
+      const cxTag = pw * 0.5 - 15.5 - autoW;
+      ctx.fillStyle = royalSeat === 'jing' ? '#8a5a18' : (royalSeat === 'ji' ? '#a67628' : (isPlayerCapital ? '#c28a24' : '#9a7a3a'));
+      ctx.beginPath(); ctx.roundRect(cxTag, py + 2.8, 13, 13, 3.2); ctx.fill();
+      ctx.fillStyle = '#fff8dc';
+      ctx.font = '700 8.5px "Noto Serif TC", serif';
+      ctx.fillText(seatChar, cxTag + 6.5, py + 9.5);
+    }
+    if (autoW > 0) {
+      ctx.fillStyle = '#2f7d5b';
+      ctx.beginPath(); ctx.arc(pw * 0.5 - 6, py + ph * 0.5, 2.7, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
+  function drawWildGlyph(ctx, n, alpha) {
+    ctx.save();
+    ctx.translate(n.x, n.y);
+    const g = ctx.createRadialGradient(0, 1, 2, 0, 1, 16);
+    g.addColorStop(0, `rgba(246, 241, 230, ${0.42 * alpha})`);
+    g.addColorStop(1, 'rgba(246, 241, 230, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 1, 16, 0, Math.PI * 2); ctx.fill();
+
+    ctx.strokeStyle = `rgba(62, 52, 40, ${0.72 * alpha})`;
+    ctx.fillStyle = `rgba(88, 78, 60, ${0.22 * alpha})`;
+    ctx.lineWidth = 1.15;
+    if (n.wildBase === '密林') {
+      [-5.5, 0, 5.5].forEach((ox, idx) => {
+        const h = idx === 1 ? 10 : 7;
+        ctx.beginPath(); ctx.moveTo(ox, -h); ctx.lineTo(ox - 4, 3.5); ctx.lineTo(ox + 4, 3.5); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      });
+    } else if (n.wildBase === '河灘') {
+      [-3.5, 1.5, 6].forEach(oy => {
+        ctx.beginPath(); ctx.moveTo(-8.5, oy); ctx.quadraticCurveTo(-3.5, oy - 2.5, 0, oy); ctx.quadraticCurveTo(3.5, oy + 2.5, 8.5, oy); ctx.stroke();
+      });
+    } else if (n.wildBase === '山谷') {
+      ctx.beginPath(); ctx.moveTo(-9.5, 5.5); ctx.lineTo(-4, -6.5); ctx.lineTo(0, 1.5); ctx.lineTo(4.5, -7.5); ctx.lineTo(9.5, 5.5); ctx.stroke();
+    } else {
+      [-5.5, 0, 5.5].forEach(ox => {
+        ctx.beginPath(); ctx.moveTo(ox, 4.5); ctx.lineTo(ox - 2, -4.5); ctx.moveTo(ox, 4.5); ctx.lineTo(ox + 2.5, -3); ctx.stroke();
+      });
+    }
+
+    if (n.task) {
+      const pct = Math.min(1, n.task.elapsed / Math.max(1, n.task.duration));
+      ctx.strokeStyle = 'rgba(154, 118, 50, 0.88)'; ctx.lineWidth = 2.1;
+      ctx.beginPath(); ctx.arc(0, -14, 6, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * pct); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+
+  function getFactionColor(state, nationId) {
+    if (nationId >= 0 && state.nations[nationId]) return state.nations[nationId].color;
+    return LGZ.MINOR_PALETTE;
+  }
+
+  function getFactionChar(state, nationId) {
+    if (nationId >= 0 && state.nations[nationId]) return state.nations[nationId].char;
+    return '邦';
+  }
+
+  // 1) City Garrison Emblem (Anchored cleanly at city shoulder — never covers buildings!)
+  // Supports single legion shield OR multi-legion composite layered formation badge
+  function drawCityGarrisonEmblem(ctx, state, n, legions, tSec) {
+    const first = legions[0];
+    const col = getFactionColor(state, first.nationId);
+    const ch = getFactionChar(state, first.nationId);
+    const count = legions.length;
+    const totalT = legions.reduce((s, l) => s + LGZ.Military.totalTroops(l.troops), 0);
+    const selIds = state.selectedLegionIds || [];
+    const anySel = legions.some(l => selIds.includes(l.id));
+    const anyMob = legions.some(l => l.mobilizeRem > 0);
+    const x = n.x - 26, y = n.y + 11;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    if (anySel) {
+      const pr = 16 + Math.sin(tSec * 5.2) * 2.2;
+      ctx.strokeStyle = 'rgba(184, 60, 48, 0.88)';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.arc(0, 0, pr, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // Soft drop shadow
+    ctx.fillStyle = 'rgba(42, 34, 24, 0.22)';
+    ctx.beginPath(); ctx.ellipse(1, 10, count > 1 ? 13 : 10, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Composite Back Shield Layer when 2+ Legions garrison together
+    if (count > 1) {
+      ctx.fillStyle = col.stroke;
+      ctx.beginPath();
+      ctx.moveTo(-6, -11); ctx.lineTo(11, -11); ctx.lineTo(12, 1); ctx.lineTo(2.5, 9); ctx.lineTo(-6, 1);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#fffaf2'; ctx.lineWidth = 0.8; ctx.stroke();
+    }
+
+    // Front Geometric Shield
+    ctx.fillStyle = col.fill;
+    ctx.beginPath();
+    ctx.moveTo(-9, -9); ctx.lineTo(7, -9); ctx.lineTo(8, 2); ctx.lineTo(-1, 10); ctx.lineTo(-10, 2);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = anySel ? '#fff5dc' : col.stroke;
+    ctx.lineWidth = anySel ? 1.5 : 1.0; ctx.stroke();
+
+    // Inner Spear-Chevron Crest
+    ctx.strokeStyle = 'rgba(255, 250, 242, 0.78)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(-5, 1); ctx.lineTo(-1, -4); ctx.lineTo(3, 1); ctx.stroke();
+
+    // Nation char or count pip
+    ctx.fillStyle = '#fffaf2';
+    ctx.font = '700 8px "Noto Serif TC", serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(ch, -1, 3);
+
+    // Multi-legion count badge (×2, ×3)
+    if (count > 1) {
+      ctx.fillStyle = '#1f1c18';
+      ctx.beginPath(); ctx.roundRect(5, -14, 16, 11, 5); ctx.fill();
+      ctx.strokeStyle = '#fffaf2'; ctx.lineWidth = 0.8; ctx.stroke();
+      ctx.fillStyle = '#fffaf2';
+      ctx.font = '700 8.5px monospace';
+      ctx.fillText(`×${count}`, 13, -8.5);
+    }
+
+    // Compact strength pill below shield
+    const txt = anyMob ? '整訓' : (totalT >= 1000 ? (totalT / 1000).toFixed(1) + 'k' : `${totalT}`);
+    ctx.font = '700 8.5px monospace';
+    const tw = Math.max(22, ctx.measureText(txt).width + 6);
+    ctx.fillStyle = 'rgba(252, 250, 245, 0.92)';
+    ctx.beginPath(); ctx.roundRect(-tw * 0.5 - 1, 11, tw, 11, 3); ctx.fill();
+    ctx.strokeStyle = 'rgba(68, 56, 42, 0.32)'; ctx.lineWidth = 0.7; ctx.stroke();
+    ctx.fillStyle = '#1f1c18';
+    ctx.fillText(txt, -1, 16.6);
+
+    ctx.restore();
+    state.hitTargets.garrisonBadges.push({ nodeId: n.id, legionIds: legions.map(l => l.id), x, y, r: 17 });
+  }
+
+  // 2) Wilderness Encampment (Command Tent + Palisade + Pennant)
+  function drawWildernessCamp(ctx, state, n, legions, tSec) {
+    const first = legions[0];
+    const col = getFactionColor(state, first.nationId);
+    const count = legions.length;
+    const totalT = legions.reduce((s, l) => s + LGZ.Military.totalTroops(l.troops), 0);
+    const selIds = state.selectedLegionIds || [];
+    const anySel = legions.some(l => selIds.includes(l.id));
+    const isReclaiming = n.task && n.task.kind === 'reclaim' && n.task.byNationId === first.nationId;
+    const x = n.x + 22, y = n.y + 7;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    if (anySel) {
+      const pr = 17 + Math.sin(tSec * 5.2) * 2.2;
+      ctx.strokeStyle = 'rgba(184, 60, 48, 0.88)';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.arc(0, 0, pr, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // Reclamation progress ring around camp
+    if (isReclaiming) {
+      const pct = Math.min(1, n.task.elapsed / Math.max(1, n.task.duration));
+      ctx.strokeStyle = 'rgba(181, 128, 36, 0.9)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 15, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * pct);
+      ctx.stroke();
+    }
+
+    // Palisade ground ellipse
+    ctx.fillStyle = 'rgba(116, 92, 62, 0.24)';
+    ctx.beginPath(); ctx.ellipse(0, 5, 13, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(92, 72, 48, 0.55)'; ctx.lineWidth = 1.0;
+    ctx.setLineDash([2.5, 2]); ctx.stroke(); ctx.setLineDash([]);
+
+    // Command Tent (大帳)
+    ctx.fillStyle = '#f5efe2';
+    ctx.beginPath();
+    ctx.moveTo(0, -10); ctx.lineTo(10, 4); ctx.lineTo(-10, 4); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = col.stroke; ctx.lineWidth = 1.0; ctx.stroke();
+
+    // Tent colored roof accent & entrance
+    ctx.fillStyle = col.fill;
+    ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(6, -1); ctx.lineTo(-6, -1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#3b3024';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(2.5, 4); ctx.lineTo(-2.5, 4); ctx.closePath(); ctx.fill();
+
+    // Pennant on tent peak
+    ctx.strokeStyle = '#362c22'; ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(0, -18); ctx.stroke();
+    ctx.fillStyle = col.fill;
+    ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(9, -15.5); ctx.lineTo(0, -13); ctx.closePath(); ctx.fill();
+
+    if (count > 1) {
+      ctx.fillStyle = '#1f1c18';
+      ctx.beginPath(); ctx.roundRect(6, -16, 16, 11, 5); ctx.fill();
+      ctx.fillStyle = '#fffaf2'; ctx.font = '700 8.5px monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(`×${count}`, 14, -10.5);
+    }
+
+    const txt = totalT >= 1000 ? (totalT / 1000).toFixed(1) + 'k' : `${totalT}`;
+    ctx.font = '700 8.5px monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tw = Math.max(22, ctx.measureText(txt).width + 6);
+    ctx.fillStyle = 'rgba(252, 250, 245, 0.92)';
+    ctx.beginPath(); ctx.roundRect(-tw * 0.5, 8, tw, 11, 3); ctx.fill();
+    ctx.strokeStyle = 'rgba(68, 56, 42, 0.32)'; ctx.lineWidth = 0.7; ctx.stroke();
+    ctx.fillStyle = '#1f1c18';
+    ctx.fillText(txt, 0, 13.6);
+
+    ctx.restore();
+    state.hitTargets.wildCamps.push({ nodeId: n.id, legionIds: legions.map(l => l.id), x, y, r: 17 });
+  }
+
+  const portraitImgCache = new Map();
+  function getGeneralPortraitImg(gen, colorHex) {
+    if (!gen || !LGZ.Portraits || typeof Image === 'undefined') return null;
+    const hKey = (gen.hobby && gen.hobby.id) ? gen.hobby.id : 'none';
+    const key = `${gen.id}_${gen.seed}_${hKey}_${colorHex}`;
+    let entry = portraitImgCache.get(key);
+    if (!entry) {
+      const svg = LGZ.Portraits.renderSvg(gen.seed, 'general', colorHex, 44, gen.culture, gen.hobby);
+      const img = new Image();
+      entry = { img, loaded: false };
+      img.onload = () => { entry.loaded = true; };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      portraitImgCache.set(key, entry);
+      if (portraitImgCache.size > 120) {
+        const firstKey = portraitImgCache.keys().next().value;
+        portraitImgCache.delete(firstKey);
+      }
+    }
+    return entry.loaded ? entry.img : null;
+  }
+
+  // 3) Marching Legion Formation (Directional Vanguard Wedge + Scheme A General Medallion & Side Pennant)
+  function drawMarchingFormation(ctx, state, l, x, y, angle, isSea, tSec) {
+    const col = getFactionColor(state, l.nationId);
+    const ch = getFactionChar(state, l.nationId);
+    const troops = LGZ.Military.totalTroops(l.troops);
+    const grainPct = Math.max(0, Math.min(1, l.grain / Math.max(1, l.maxGrain)));
+    const isSel = (state.selectedLegionIds || []).includes(l.id);
+    const gen = LGZ.Talents ? LGZ.Talents.getLegionGeneral(state, l) : null;
+    const showPortrait = !!(gen && (state.cam.zoom >= 0.85 || isSel));
+    const genImg = showPortrait ? getGeneralPortraitImg(gen, col.fill) : null;
+
+    ctx.save();
+    if (l.exiled) ctx.globalAlpha = 0.56;
+    ctx.translate(x, y);
+
+    if (isSel) {
+      const pr = (genImg ? 21 : 18) + Math.sin(tSec * 5.2) * 2.2;
+      ctx.strokeStyle = 'rgba(184, 60, 48, 0.9)';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.arc(0, 0, pr, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // Directional Formation Wedge / Naval Hull
+    ctx.save();
+    ctx.rotate(angle);
+    ctx.strokeStyle = isSea ? 'rgba(255,255,255,0.65)' : 'rgba(62, 48, 34, 0.45)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-14, -5); ctx.lineTo(-9, 0); ctx.lineTo(-14, 5);
+    ctx.moveTo(-19, -4); ctx.lineTo(-15, 0); ctx.lineTo(-19, 4);
+    ctx.stroke();
+
+    ctx.fillStyle = col.fill;
+    ctx.beginPath();
+    if (isSea) {
+      ctx.moveTo(12, 0); ctx.lineTo(-5, -6); ctx.lineTo(-9, 0); ctx.lineTo(-5, 6);
+    } else {
+      ctx.moveTo(11, 0); ctx.lineTo(-6, -7); ctx.lineTo(-2, 0); ctx.lineTo(-6, 7);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = isSel ? '#fff8e6' : col.stroke;
+    ctx.lineWidth = isSel ? 1.4 : 1.0; ctx.stroke();
+    ctx.restore();
+
+    if (genImg) {
+      const my = -15;
+      const mr = 10.5;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(0, my, mr, 0, Math.PI * 2); ctx.clip();
+      ctx.fillStyle = '#f6f0e4';
+      ctx.fillRect(-mr, my - mr, mr * 2, mr * 2);
+      ctx.drawImage(genImg, -mr, my - mr, mr * 2, mr * 2);
+      ctx.restore();
+
+      ctx.strokeStyle = col.fill; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(0, my, mr, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = isSel ? '#fff8dc' : '#f2d072'; ctx.lineWidth = 0.9;
+      ctx.beginPath(); ctx.arc(0, my, mr + 1.1, 0, Math.PI * 2); ctx.stroke();
+
+      // Nation Character Seal Badge cleanly perched on top-right rim (no stray arrow)
+      const bx = mr - 0.5, bySeal = my - mr + 1.5, br = 5.6;
+      ctx.fillStyle = col.fill;
+      ctx.beginPath(); ctx.arc(bx, bySeal, br, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff8e6'; ctx.lineWidth = 1.0; ctx.stroke();
+      ctx.fillStyle = '#fffaf2'; ctx.font = '700 7.5px "Noto Serif TC", serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(ch, bx, bySeal + 0.4);
+    } else {
+      ctx.strokeStyle = '#362c22'; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(-2, -2); ctx.lineTo(-2, -19); ctx.stroke();
+      ctx.fillStyle = col.fill;
+      ctx.beginPath(); ctx.moveTo(-2, -19); ctx.lineTo(12, -15.5); ctx.lineTo(9, -10.5); ctx.lineTo(-2, -9.5); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = col.stroke; ctx.lineWidth = 0.7; ctx.stroke();
+      ctx.fillStyle = '#fffaf2'; ctx.font = '700 7.5px "Noto Serif TC", serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(ch, 3.5, -14);
+    }
+
+    const txt = l.exiled ? '潰歸' : (troops >= 1000 ? (troops / 1000).toFixed(1) + 'k' : `${troops}`);
+    ctx.font = '700 8.5px monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tw = Math.max(24, ctx.measureText(txt).width + 7);
+    ctx.fillStyle = 'rgba(252, 250, 245, 0.94)';
+    ctx.beginPath(); ctx.roundRect(-tw * 0.5, 9, tw, 12, 3.5); ctx.fill();
+    ctx.strokeStyle = l.retreating ? '#b83c30' : 'rgba(68, 56, 42, 0.35)';
+    ctx.lineWidth = 0.8; ctx.stroke();
+    ctx.fillStyle = '#1f1c18';
+    ctx.fillText(txt, 0, 15.2);
+
+    ctx.fillStyle = 'rgba(80, 68, 52, 0.22)';
+    ctx.fillRect(-tw * 0.5 + 2, 22, tw - 4, 2.2);
+    ctx.fillStyle = grainPct < 0.25 ? '#b83c30' : '#c2943a';
+    ctx.fillRect(-tw * 0.5 + 2, 22, (tw - 4) * grainPct, 2.2);
+
+    ctx.restore();
+    state.hitTargets.marchingLegions.push({ legionId: l.id, x, y, r: genImg ? 20 : 18 });
+  }
+
+  // Draw Active Battle VFX & Clickable Campaign Clash Badge
+  function drawBattleIndicator(ctx, state, n, b, tSec) {
+    ctx.save();
+    ctx.translate(n.x, n.y);
+
+    const pulse = 0.75 + Math.sin(tSec * 4.2) * 0.25;
+    const rad = 34 + pulse * 6;
+    const g = ctx.createRadialGradient(0, 0, 8, 0, 0, rad);
+    g.addColorStop(0, 'rgba(184, 60, 48, 0.26)');
+    g.addColorStop(1, 'rgba(184, 60, 48, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.fill();
+
+    if (b.fxTimer > 0) {
+      ctx.strokeStyle = `rgba(92, 68, 42, ${Math.min(0.65, b.fxTimer * 0.5)})`;
+      ctx.lineWidth = 1.0;
+      for (let i = 0; i < 3; i++) {
+        const ox = (i - 1) * 14;
+        ctx.beginPath();
+        ctx.moveTo(ox - 16, 12);
+        ctx.quadraticCurveTo(ox, -20 - i * 4, ox + 16, 8);
+        ctx.stroke();
+      }
+      if (b.fxSiegeHit) {
+        ctx.strokeStyle = `rgba(184, 60, 48, ${Math.min(0.8, b.fxTimer * 0.6)})`;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(0, 0, 26 * (1.8 - b.fxTimer), 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+
+    const atkSum = state.legions.filter(l => !l.disbanded && l.nationId === b.atkId && l.nodeId === n.id && l.targetNodeId === null)
+      .reduce((s, l) => s + LGZ.Military.totalTroops(l.troops), 0);
+    const defSum = state.legions.filter(l => !l.disbanded && l.nationId === b.defId && l.nodeId === n.id && l.targetNodeId === null)
+      .reduce((s, l) => s + LGZ.Military.totalTroops(l.troops), 0) + Math.round(b.garrisonHp);
+    const tot = Math.max(1, atkSum + defSum);
+    const atkPct = atkSum / tot;
+
+    const lbl = `第${b.rounds + 1}陣 · ${b.phaseText || '交鋒'}`;
+    ctx.font = '700 9px "Noto Serif TC", serif';
+    const tw = ctx.measureText(lbl).width;
+    const bw = Math.max(66, Math.ceil(tw) + 12), bh = 6, by = -38;
+    ctx.fillStyle = 'rgba(252, 250, 245, 0.95)';
+    ctx.beginPath(); ctx.roundRect(-bw * 0.5 - 5, by - 16, bw + 10, bh + 20, 6); ctx.fill();
+    ctx.strokeStyle = 'rgba(168, 56, 46, 0.55)'; ctx.lineWidth = 1.0; ctx.stroke();
+
+    const atkCol = getFactionColor(state, b.atkId).fill;
+    const defCol = getFactionColor(state, b.defId).fill;
+    ctx.fillStyle = atkCol; ctx.fillRect(-bw * 0.5, by, bw * atkPct, bh);
+    ctx.fillStyle = defCol; ctx.fillRect(-bw * 0.5 + bw * atkPct, by, bw * (1 - atkPct), bh);
+
+    ctx.fillStyle = '#8f261d'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(lbl, 0, by - 8);
+
+    ctx.restore();
+    state.hitTargets.battleBadges.push({ nodeId: n.id, x: n.x, y: n.y + by - 4, r: Math.max(28, bw * 0.5) });
+  }
+
+  function drawPolylinePath(ctx, state, nodeSeq, strokeStyle, lineWidth, dash) {
+    if (!nodeSeq || nodeSeq.length < 2) return;
+    ctx.save();
+    ctx.strokeStyle = strokeStyle;
+    ctx.lineWidth = lineWidth;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.setLineDash(dash);
+    for (let i = 0; i < nodeSeq.length - 1; i++) {
+      const a = nodeSeq[i], b = nodeSeq[i + 1];
+      const e = state.edges.find(ed => (ed.a === a && ed.b === b) || (ed.b === a && ed.a === b));
+      if (!e || !e.pts || e.pts.length < 2) continue;
+      ctx.beginPath();
+      ctx.moveTo(e.pts[0].x, e.pts[0].y);
+      for (let k = 1; k < e.pts.length; k++) ctx.lineTo(e.pts[k].x, e.pts[k].y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function parseHexRGB(hex) {
+    const h = (hex || '#7d7466').replace('#', '');
+    if (h.length !== 6) return [125, 116, 102];
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+
+  function ensureFactionOverlay(state, visMap) {
+    const W = state.worldW, H = state.worldH;
+    const sig = state.nodes.map(n => `${n.ownerId}:${n.level > 0 ? 1 : 0}:${visMap[n.id] === 'shroud' ? 0 : 1}`).join('|');
+    if (state.factionOverlay && state.factionOverlaySig === sig) return state.factionOverlay;
+
+    const scale = 14;
+    const gw = Math.ceil(W / scale), gh = Math.ceil(H / scale);
+    const gridCanvas = document.createElement('canvas');
+    gridCanvas.width = gw; gridCanvas.height = gh;
+    const gctx = gridCanvas.getContext('2d');
+    if (!gctx || !gctx.createImageData) return null;
+
+    const seeds = [];
+    const centroids = new Map();
+    for (const n of state.nodes) {
+      if (n.level <= 0 || n.ownerId === -1 || visMap[n.id] === 'shroud') continue;
+      const rgb = n.ownerId >= 0 && state.nations[n.ownerId] ? parseHexRGB(state.nations[n.ownerId].color.fill) : [126, 134, 138];
+      seeds.push({ x: n.x, y: n.y, ownerId: n.ownerId, rgb, maxR: n.level >= 3 ? 280 : (n.level === 2 ? 245 : 210) });
+      if (n.ownerId >= 0) {
+        const c = centroids.get(n.ownerId) || { sx: 0, sy: 0, cnt: 0 };
+        c.sx += n.x; c.sy += n.y; c.cnt++;
+        centroids.set(n.ownerId, c);
+      }
+    }
+
+    const ownerGrid = new Int16Array(gw * gh).fill(-99);
+    const alphaGrid = new Float32Array(gw * gh);
+    const hGrid = state.heightGrid, sGw = state.gridW, sSc = state.gridScale;
+
+    for (let gy = 0; gy < gh; gy++) {
+      const wy = (gy + 0.5) * scale;
+      for (let gx = 0; gx < gw; gx++) {
+        const wx = (gx + 0.5) * scale;
+        if (hGrid && sGw) {
+          const hx = Math.min(sGw - 1, Math.floor(wx / sSc));
+          const hy = Math.min(state.gridH - 1, Math.floor(wy / sSc));
+          if (hGrid[hy * sGw + hx] < T.seaLevel) continue;
+        }
+        let bestD = Infinity, bestSeed = null;
+        for (const s of seeds) {
+          const d = Math.hypot(wx - s.x, wy - s.y);
+          if (d < s.maxR && d < bestD) { bestD = d; bestSeed = s; }
+        }
+        if (bestSeed) {
+          const idx = gy * gw + gx;
+          ownerGrid[idx] = bestSeed.ownerId;
+          const edgeFade = 1 - Math.max(0, (bestD - bestSeed.maxR * 0.62) / (bestSeed.maxR * 0.38));
+          alphaGrid[idx] = (bestSeed.ownerId === -2 ? 0.19 : 0.31) * Math.max(0, Math.min(1, edgeFade));
+        }
+      }
+    }
+
+    const img = gctx.createImageData(gw, gh);
+    const data = img.data;
+    const rgbByOwner = new Map();
+    for (const s of seeds) rgbByOwner.set(s.ownerId, s.rgb);
+
+    for (let gy = 0; gy < gh; gy++) {
+      for (let gx = 0; gx < gw; gx++) {
+        const idx = gy * gw + gx;
+        const oid = ownerGrid[idx];
+        if (oid === -99) continue;
+        const rgb = rgbByOwner.get(oid) || [126, 134, 138];
+        let isBorder = false;
+        if (gx > 0 && ownerGrid[idx - 1] !== oid && ownerGrid[idx - 1] !== -99) isBorder = true;
+        else if (gx < gw - 1 && ownerGrid[idx + 1] !== oid && ownerGrid[idx + 1] !== -99) isBorder = true;
+        else if (gy > 0 && ownerGrid[idx - gw] !== oid && ownerGrid[idx - gw] !== -99) isBorder = true;
+        else if (gy < gh - 1 && ownerGrid[idx + gw] !== oid && ownerGrid[idx + gw] !== -99) isBorder = true;
+        const p = idx * 4;
+        if (isBorder) {
+          data[p] = Math.round(rgb[0] * 0.62);
+          data[p + 1] = Math.round(rgb[1] * 0.62);
+          data[p + 2] = Math.round(rgb[2] * 0.62);
+          data[p + 3] = Math.round(Math.min(0.75, alphaGrid[idx] * 2.2) * 255);
+        } else {
+          data[p] = rgb[0]; data[p + 1] = rgb[1]; data[p + 2] = rgb[2];
+          data[p + 3] = Math.round(alphaGrid[idx] * 255);
+        }
+      }
+    }
+    gctx.putImageData(img, 0, 0);
+
+    const off = document.createElement('canvas');
+    off.width = W; off.height = H;
+    const octx = off.getContext('2d');
+    if (octx) {
+      octx.imageSmoothingEnabled = true;
+      octx.drawImage(gridCanvas, 0, 0, W, H);
+      for (const [nid, c] of centroids.entries()) {
+        const nat = state.nations[nid];
+        if (!nat || c.cnt <= 0) continue;
+        const cx = c.sx / c.cnt, cy = c.sy / c.cnt;
+        octx.save();
+        octx.font = `700 ${Math.min(64, 30 + c.cnt * 5)}px "Noto Serif TC", serif`;
+        octx.textAlign = 'center'; octx.textBaseline = 'middle';
+        octx.fillStyle = nat.color.fill;
+        octx.globalAlpha = 0.24;
+        octx.fillText(nat.name, cx, cy - 28);
+        octx.restore();
+      }
+    }
+    state.factionOverlay = off;
+    state.factionOverlaySig = sig;
+    return off;
+  }
+
+  function renderMap(ctx, wrap, state, cfg, getNodeVisibility, tSec) {
+    const vw = wrap.clientWidth, vh = wrap.clientHeight;
+    state.hitTargets = { garrisonBadges: [], marchingLegions: [], wildCamps: [], battleBadges: [], envoys: [] };
+
+    const bgG = ctx.createRadialGradient(vw * 0.5, vh * 0.5, 100, vw * 0.5, vh * 0.5, Math.max(vw, vh) * 0.85);
+    bgG.addColorStop(0, '#ece7dc'); bgG.addColorStop(1, '#dfd9cb');
+    ctx.fillStyle = bgG; ctx.fillRect(0, 0, vw, vh);
+
+    ctx.save();
+    ctx.translate(vw * 0.5, vh * 0.5);
+    ctx.scale(state.cam.zoom, state.cam.zoom);
+    ctx.translate(-state.cam.x, -state.cam.y);
+
+    // Extended graticule
+    ctx.save();
+    ctx.strokeStyle = 'rgba(116, 102, 82, 0.065)';
+    ctx.lineWidth = 1 / state.cam.zoom;
+    const gStep = 180;
+    const minGX = Math.floor((state.cam.x - vw / state.cam.zoom) / gStep) * gStep;
+    const maxGX = state.cam.x + vw / state.cam.zoom;
+    const minGY = Math.floor((state.cam.y - vh / state.cam.zoom) / gStep) * gStep;
+    const maxGY = state.cam.y + vh / state.cam.zoom;
+    for (let x = minGX; x <= maxGX; x += gStep) { ctx.beginPath(); ctx.moveTo(x, minGY); ctx.lineTo(x, maxGY); ctx.stroke(); }
+    for (let y = minGY; y <= maxGY; y += gStep) { ctx.beginPath(); ctx.moveTo(minGX, y); ctx.lineTo(maxGX, y); ctx.stroke(); }
+    ctx.restore();
+
+    // Smoothly interpolate visual weather & seasonal landscape weights (slow 8-12s transitions)
+    const wv = state.weatherVisual || (state.weatherVisual = { snowCover: 0, autumnMix: 0, winterMix: 0, rainAlpha: 0, snowAlpha: 0, cloudDark: 0 });
+    const sIdx = state.seasonIdx || 0;
+    const wType = state.weather || 'clear';
+    const lerpRate = 0.012;
+    const tgtSnowCover = sIdx === 3 ? (wType === 'snow' ? 0.92 : 0.52) : (sIdx === 0 ? 0.08 : 0);
+    const tgtAutumn = sIdx === 2 ? 1.0 : 0;
+    const tgtWinter = sIdx === 3 ? 1.0 : 0;
+    const tgtRain = wType === 'rain' ? 1.0 : 0;
+    const tgtSnow = wType === 'snow' ? 1.0 : 0;
+    const tgtCloudDark = (wType === 'rain' || wType === 'snow') ? 1.0 : 0;
+    wv.snowCover += (tgtSnowCover - wv.snowCover) * lerpRate;
+    wv.autumnMix += (tgtAutumn - wv.autumnMix) * lerpRate;
+    wv.winterMix += (tgtWinter - wv.winterMix) * lerpRate;
+    wv.rainAlpha += (tgtRain - wv.rainAlpha) * 0.025;
+    wv.snowAlpha += (tgtSnow - wv.snowAlpha) * 0.025;
+    wv.cloudDark += (tgtCloudDark - wv.cloudDark) * 0.02;
+
+    if (state.offscreen) ctx.drawImage(state.offscreen, 0, 0);
+    if (state.snowOverlay && wv.snowCover > 0.015) {
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, wv.snowCover);
+      ctx.drawImage(state.snowOverlay, 0, 0);
+      ctx.restore();
+    }
+
+    // 1) Breathing Forest Canopies (Seasonal Foliage Shift, Autumn Gold/Maple, Winter Bare & Snow Caps)
+    for (const c of state.liveCanopies) {
+      const swayX = Math.sin(tSec * 0.95 + c.phase + c.x * 0.006) * (1.5 + wv.rainAlpha * 0.9);
+      const swayY = Math.cos(tSec * 0.72 + c.phase) * 0.8;
+      const latBias = 1 - (c.ny || 0.5);
+      if (c.pine) {
+        ctx.fillStyle = wv.winterMix > 0.2 ? 'rgba(72, 102, 86, 0.38)' : 'rgba(84, 120, 90, 0.34)';
+        ctx.beginPath();
+        ctx.moveTo(c.x + swayX, c.y - c.r * 1.4 + swayY);
+        ctx.lineTo(c.x - c.r * 0.85, c.y + c.r * 0.6);
+        ctx.lineTo(c.x + c.r * 0.85, c.y + c.r * 0.6);
+        ctx.closePath(); ctx.fill();
+        if (wv.snowCover > 0.22 && ((c.h || 0.5) > 0.55 || latBias > 0.45)) {
+          ctx.fillStyle = `rgba(248, 250, 253, ${(wv.snowCover * 0.62).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.moveTo(c.x + swayX, c.y - c.r * 1.42 + swayY);
+          ctx.lineTo(c.x - c.r * 0.46, c.y - c.r * 0.48 + swayY * 0.4);
+          ctx.lineTo(c.x + c.r * 0.46, c.y - c.r * 0.48 + swayY * 0.4);
+          ctx.closePath(); ctx.fill();
+        }
+      } else {
+        let rCol = 118, gCol = 160, bCol = 118, aCol = 0.28;
+        if (sIdx === 0) { rCol = 132; gCol = 176; bCol = 114; aCol = 0.30; }
+        if (wv.autumnMix > 0.03) {
+          const hs = c.hueShift !== undefined ? c.hueShift : 0.5;
+          const tR = hs < 0.45 ? 204 : (hs < 0.8 ? 186 : 168);
+          const tG = hs < 0.45 ? 156 : (hs < 0.8 ? 104 : 74);
+          const tB = hs < 0.45 ? 62  : (hs < 0.8 ? 52  : 48);
+          const mA = Math.min(1, wv.autumnMix * (0.75 + latBias * 0.5));
+          rCol = Math.round(rCol + (tR - rCol) * mA);
+          gCol = Math.round(gCol + (tG - gCol) * mA);
+          bCol = Math.round(bCol + (tB - bCol) * mA);
+          aCol = 0.33;
+        }
+        if (wv.winterMix > 0.03) {
+          const mW = wv.winterMix;
+          rCol = Math.round(rCol + (128 - rCol) * mW);
+          gCol = Math.round(gCol + (116 - gCol) * mW);
+          bCol = Math.round(bCol + (102 - bCol) * mW);
+          aCol = 0.28 * (1 - mW * 0.38);
+        }
+        const rad = c.r * (1 - wv.winterMix * 0.24);
+        ctx.fillStyle = `rgba(${rCol}, ${gCol}, ${bCol}, ${aCol.toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(c.x + swayX, c.y + swayY, rad, 0, Math.PI * 2); ctx.fill();
+        if (wv.snowCover > 0.35 && ((c.h || 0.5) > 0.54 || latBias > 0.52)) {
+          ctx.fillStyle = `rgba(248, 250, 253, ${((wv.snowCover - 0.25) * 0.55).toFixed(2)})`;
+          ctx.beginPath(); ctx.arc(c.x + swayX, c.y - rad * 0.28 + swayY, rad * 0.56, Math.PI, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+
+    // 2) Subtle Wildlife Herds
+    ctx.fillStyle = 'rgba(118, 96, 68, 0.50)';
+    for (const h of state.herds) {
+      for (const mb of h.members) { ctx.beginPath(); ctx.arc(h.x + mb.ox, h.y + mb.oy, 1.8, 0, Math.PI * 2); ctx.fill(); }
+    }
+
+    const visMap = state.nodes.map(n => getNodeVisibility(n));
+
+    // 3) Soft Territory Halo (or Faction Lens Watercolor Voronoi Wash)
+    const lens = state.mapLens || 'terrain';
+    if (lens === 'faction') {
+      const fOv = ensureFactionOverlay(state, visMap);
+      if (fOv) ctx.drawImage(fOv, 0, 0);
+    } else {
+      for (const n of state.nodes) {
+        if (n.ownerId < 0 || visMap[n.id] === 'shroud') continue;
+        const nat = state.nations[n.ownerId];
+        const rad = n.level >= 3 ? 156 : (n.level === 2 ? 130 : 108);
+        const grad = ctx.createRadialGradient(n.x, n.y, 12, n.x, n.y, rad);
+        if (lens === 'agri' && n.level > 0) {
+          const fLvl = (n.buildings.find(b => b.type === 'farm') || { level: 0 }).level;
+          const aAlpha = (0.12 + fLvl * 0.08 + (n.isFamous && n.famousType === 'agri' ? 0.14 : 0)).toFixed(2);
+          grad.addColorStop(0, fLvl >= 2 || n.famousType === 'agri' ? `rgba(212, 168, 56, ${aAlpha})` : `rgba(88, 152, 84, ${aAlpha})`);
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+        } else {
+          grad.addColorStop(0, nat.color.tint); grad.addColorStop(1, 'rgba(0,0,0,0)');
+        }
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(n.x, n.y, rad, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // 3b) Military Lens: Pass Supply-Line Links (關隘糧道連線)
+    if (lens === 'mil') {
+      for (const n of state.nodes) {
+        if (!n.isPass || visMap[n.id] !== 'clear') continue;
+        for (const nbId of n.neighbors) {
+          const nb = state.nodes[nbId];
+          if (!nb || nb.level <= 0 || state.battles[nb.id]) continue;
+          if (nb.ownerId === n.ownerId || nb.ownerId === -2) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(43, 124, 133, 0.72)';
+            ctx.lineWidth = 2.6;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath(); ctx.moveTo(n.x, n.y); ctx.lineTo(nb.x, nb.y); ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+    }
+
+    // 4) Winding Roads
+    for (const e of state.edges) {
+      const a = state.nodes[e.a], b = state.nodes[e.b];
+      if (visMap[a.id] === 'shroud' && visMap[b.id] === 'shroud') continue;
+      const isSel = (state.selectedNodeId === a.id || state.selectedNodeId === b.id);
+      const pts = e.pts;
+      if (!pts || pts.length < 2) continue;
+      const startIdx = Math.max(1, Math.floor(pts.length * 0.12));
+      const endIdx = Math.min(pts.length - 2, Math.ceil(pts.length * 0.88));
+      if (endIdx <= startIdx) continue;
+
+      const p0 = pts[startIdx], p1 = pts[endIdx];
+      const grad = ctx.createLinearGradient(p0.x, p0.y, p1.x, p1.y);
+      if (e.style === 'sea') {
+        const col = isSel ? 'rgba(186, 134, 52,' : 'rgba(66, 112, 132,';
+        grad.addColorStop(0, col + '0)'); grad.addColorStop(0.15, col + (isSel ? '0.82)' : '0.48)'));
+        grad.addColorStop(0.85, col + (isSel ? '0.82)' : '0.48)')); grad.addColorStop(1, col + '0)');
+      } else if (lens === 'trade' && a.level > 0 && b.level > 0 && (a.buildings.some(x => x.type === 'market') || b.buildings.some(x => x.type === 'market'))) {
+        grad.addColorStop(0, 'rgba(196, 142, 42, 0)'); grad.addColorStop(0.15, 'rgba(196, 142, 42, 0.78)');
+        grad.addColorStop(0.85, 'rgba(196, 142, 42, 0.78)'); grad.addColorStop(1, 'rgba(196, 142, 42, 0)');
+      } else if (isSel) {
+        grad.addColorStop(0, 'rgba(176, 62, 48, 0)'); grad.addColorStop(0.14, 'rgba(176, 62, 48, 0.78)');
+        grad.addColorStop(0.86, 'rgba(176, 62, 48, 0.78)'); grad.addColorStop(1, 'rgba(176, 62, 48, 0)');
+      } else if (e.style === 'trail') {
+        grad.addColorStop(0, 'rgba(84, 72, 54, 0)'); grad.addColorStop(0.16, 'rgba(84, 72, 54, 0.30)');
+        grad.addColorStop(0.84, 'rgba(84, 72, 54, 0.30)'); grad.addColorStop(1, 'rgba(84, 72, 54, 0)');
+      } else {
+        grad.addColorStop(0, 'rgba(92, 74, 52, 0)'); grad.addColorStop(0.15, 'rgba(92, 74, 52, 0.42)');
+        grad.addColorStop(0.85, 'rgba(92, 74, 52, 0.42)'); grad.addColorStop(1, 'rgba(92, 74, 52, 0)');
+      }
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(pts[startIdx].x, pts[startIdx].y);
+      for (let i = startIdx + 1; i <= endIdx; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.strokeStyle = grad; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      if (e.style === 'sea') { ctx.lineWidth = isSel ? 2.1 : 1.5; ctx.setLineDash([4, 7]); }
+      else if (e.style === 'trail') { ctx.lineWidth = isSel ? 1.9 : 1.25; ctx.setLineDash([3, 6]); }
+      else if (e.style === 'mountain') { ctx.lineWidth = isSel ? 2.2 : 1.5; ctx.setLineDash([6, 4]); }
+      else { ctx.lineWidth = isSel ? 2.4 : 1.75; ctx.setLineDash([12, 5]); }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 4b) Active Player Multi-Hop March Routes & Live Hover Preview Path
+    for (const l of state.legions) {
+      if (l.disbanded || l.nationId !== state.playerNationId || l.targetNodeId === null) continue;
+      const seq = [l.nodeId, l.targetNodeId, ...(l.path || [])];
+      drawPolylinePath(ctx, state, seq, 'rgba(184, 60, 48, 0.45)', 2.4, [6, 5]);
+    }
+
+    const selLegions = (state.selectedLegionIds || [])
+      .map(id => state.legions.find(l => l.id === id && !l.disbanded && l.nationId === state.playerNationId && l.mobilizeRem <= 0))
+      .filter(Boolean);
+    if (selLegions.length && state.hoveredNodeId !== null && visMap[state.hoveredNodeId] !== 'shroud') {
+      const hn = state.nodes[state.hoveredNodeId];
+      const canStop = LGZ.Military.canStationAt(state, state.playerNationId, hn);
+      let maxDays = 0, anyReachable = false;
+      for (const sl of selLegions) {
+        const originId = sl.targetNodeId !== null ? sl.targetNodeId : sl.nodeId;
+        if (state.hoveredNodeId === originId) continue;
+        const previewPath = canStop ? LGZ.Military.findNodePath(state, originId, state.hoveredNodeId, sl.nationId, false) : null;
+        if (canStop && previewPath && previewPath.length) {
+          drawPolylinePath(ctx, state, [originId, ...previewPath], 'rgba(184, 60, 48, 0.82)', 2.8, [8, 5]);
+          maxDays = Math.max(maxDays, LGZ.Military.estimatePathDays(state, sl, previewPath));
+          anyReachable = true;
+        }
+      }
+      if (anyReachable || !canStop) {
+        ctx.save();
+        const label = anyReachable ? (selLegions.length > 1 ? `${selLegions.length}軍會師 · 約 ${maxDays} 日` : `約 ${maxDays} 日`) : '不可駐紮';
+        ctx.font = '700 10.5px "Noto Serif TC", serif';
+        const lw = ctx.measureText(label).width + 14;
+        ctx.fillStyle = anyReachable ? 'rgba(31, 28, 24, 0.86)' : 'rgba(92, 82, 70, 0.85)';
+        ctx.beginPath(); ctx.roundRect(hn.x - lw * 0.5, hn.y - 44, lw, 18, 9); ctx.fill();
+        ctx.fillStyle = '#fffaf2'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(label, hn.x, hn.y - 35);
+        ctx.restore();
+      }
+    }
+
+    // 5) Domestic Merchants (Directional Two-Cart Wagon)
+    for (const m of state.merchants) {
+      const e = state.edges[m.edgeIdx];
+      const a = state.nodes[e.a], b = state.nodes[e.b];
+      if (state.battles[a.id] || state.battles[b.id]) continue;
+      if (visMap[a.id] !== 'clear' && visMap[b.id] !== 'clear') continue;
+      const p1 = LGZ.Terrain.samplePolyline(e.pts, m.t);
+      const pAhead = LGZ.Terrain.samplePolyline(e.pts, Math.max(0.13, Math.min(0.87, m.t + m.dir * 0.025)));
+      const ang = Math.atan2(pAhead.y - p1.y, pAhead.x - p1.x);
+      ctx.save();
+      ctx.translate(p1.x, p1.y);
+      ctx.rotate(ang);
+      ctx.fillStyle = 'rgba(96, 74, 50, 0.78)';
+      ctx.beginPath(); ctx.roundRect(-3.5, -1.8, 4.5, 3.6, 1); ctx.fill();
+      ctx.fillStyle = 'rgba(154, 128, 92, 0.78)';
+      ctx.beginPath(); ctx.roundRect(-7.5, -1.3, 3.0, 2.6, 0.8); ctx.fill();
+      ctx.fillStyle = 'rgba(72, 54, 36, 0.85)';
+      ctx.beginPath(); ctx.arc(2.8, 0, 1.2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    // 6) Nodes
+    for (const n of state.nodes) {
+      const vis = visMap[n.id];
+      if (vis === 'shroud') continue;
+      const isSel = state.selectedNodeId === n.id;
+      const isHov = state.hoveredNodeId === n.id;
+      const alpha = vis === 'mist' ? 0.64 : 1.0;
+
+      if (isSel || isHov) {
+        ctx.save();
+        const hr = n.level < 0 ? 22 : 34;
+        const g = ctx.createRadialGradient(n.x, n.y, 6, n.x, n.y, hr);
+        g.addColorStop(0, isSel ? 'rgba(176, 62, 48, 0.22)' : 'rgba(255, 255, 255, 0.34)');
+        g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(n.x, n.y, hr, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      if (n.isFamous || n.isFamousRuin) {
+        ctx.save();
+        ctx.strokeStyle = n.isFamous ? 'rgba(196, 152, 54, 0.72)' : 'rgba(182, 146, 72, 0.45)';
+        ctx.lineWidth = n.isFamous ? 1.8 : 1.3;
+        if (n.isFamousRuin) ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.ellipse(n.x, n.y + 4, n.isFamous ? 26 : 18, n.isFamous ? 16 : 11, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (n.level < 0) {
+        drawWildGlyph(ctx, n, alpha);
+        if (isSel || isHov || state.cam.zoom >= 0.80) {
+          ctx.save();
+          ctx.font = '600 11px "Noto Serif TC", serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = `rgba(56, 46, 34, ${0.86 * alpha})`;
+          ctx.fillText(n.baseName, n.x, n.y + 21);
+          ctx.restore();
+        }
+      } else {
+        drawArchitecturalCity(ctx, state, n, alpha, tSec);
+        if (vis === 'clear') {
+          if (lens === 'pop') {
+            const cap = LGZ.Economy.getCityPopCap(state, n) || 1000;
+            const pct = Math.max(0.05, Math.min(1, n.pop / cap));
+            const lowPop = n.pop <= LGZ.LEGION_RULES.popSafeFloor + 40;
+            ctx.save();
+            ctx.strokeStyle = 'rgba(120, 106, 86, 0.18)'; ctx.lineWidth = 3.2;
+            ctx.beginPath(); ctx.arc(n.x, n.y - 2, 25, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = lowPop ? 'rgba(184, 60, 48, 0.88)' : 'rgba(47, 125, 91, 0.85)';
+            ctx.beginPath(); ctx.arc(n.x, n.y - 2, 25, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * pct); ctx.stroke();
+            ctx.restore();
+          } else if (lens === 'trade') {
+            const mLvl = (n.buildings.find(b => b.type === 'market') || { level: 0 }).level;
+            if (mLvl > 0 || (n.isFamous && n.famousType === 'trade')) {
+              ctx.save();
+              ctx.strokeStyle = 'rgba(196, 142, 42, 0.72)'; ctx.lineWidth = 2.0;
+              ctx.beginPath(); ctx.arc(n.x, n.y - 2, 23 + mLvl * 2, 0, Math.PI * 2); ctx.stroke();
+              ctx.restore();
+            }
+          } else if (lens === 'mil') {
+            const dLvl = (n.buildings.find(b => b.type === 'defense') || { level: 0 }).level;
+            ctx.save();
+            ctx.strokeStyle = n.isPass ? 'rgba(44, 102, 148, 0.88)' : 'rgba(168, 56, 46, 0.55)';
+            ctx.lineWidth = 2.0 + dLvl * 0.5;
+            ctx.beginPath(); ctx.arc(n.x, n.y - 2, 24, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+    }
+
+    // 6b) Disguised Diplomatic Caravans (Covered Wagon + Escort Pennant — identical for Trade & Spy!)
+    if (state.caravans) {
+      for (const c of state.caravans) {
+        if (c.targetNodeId === null || c.edgeIdx < 0) continue;
+        const e = state.edges[c.edgeIdx];
+        if (!e) continue;
+        if (c.nationId !== state.playerNationId && visMap[e.a] !== 'clear' && visMap[e.b] !== 'clear') continue;
+        const p = LGZ.Terrain.samplePolyline(e.pts, c.marchT);
+        const pAhead = LGZ.Terrain.samplePolyline(e.pts, Math.max(0, Math.min(1, c.marchT + c.marchDir * 0.03)));
+        const ang = Math.atan2(pAhead.y - p.y, pAhead.x - p.x);
+        const col = getFactionColor(state, c.nationId);
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.save();
+        ctx.rotate(ang);
+        // Lead mule + Covered Caravan + Trailing Cart
+        ctx.fillStyle = '#4a3520';
+        ctx.beginPath(); ctx.arc(6.5, 0, 1.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e8dcc4';
+        ctx.beginPath(); ctx.roundRect(-4.5, -2.8, 8.5, 5.6, 2); ctx.fill();
+        ctx.strokeStyle = '#5c4328'; ctx.lineWidth = 0.9; ctx.stroke();
+        ctx.fillStyle = '#b89a64';
+        ctx.beginPath(); ctx.roundRect(-10.5, -2.2, 4.5, 4.4, 1.2); ctx.fill();
+        ctx.restore();
+        // Tiny faction escort pennant
+        ctx.strokeStyle = '#362c22'; ctx.lineWidth = 0.9;
+        ctx.beginPath(); ctx.moveTo(0, -2); ctx.lineTo(0, -10); ctx.stroke();
+        ctx.fillStyle = col.fill;
+        ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(6, -8); ctx.lineTo(0, -6); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // 6c) Physical Envoys (Directional Chariot Canopy 軺車華蓋)
+    if (state.envoys) {
+      for (const ev of state.envoys) {
+        if (ev.state === 'stationed' || ev.targetNodeId === null || ev.edgeIdx < 0) continue;
+        const e = state.edges[ev.edgeIdx];
+        if (!e) continue;
+        if (ev.nationId !== state.playerNationId && visMap[e.a] !== 'clear' && visMap[e.b] !== 'clear') continue;
+        const p = LGZ.Terrain.samplePolyline(e.pts, ev.marchT);
+        const pAhead = LGZ.Terrain.samplePolyline(e.pts, Math.max(0, Math.min(1, ev.marchT + ev.marchDir * 0.03)));
+        const ang = Math.atan2(pAhead.y - p.y, pAhead.x - p.x);
+        const col = getFactionColor(state, ev.nationId);
+
+        ctx.save();
+        ctx.translate(p.x, p.y - 2);
+        // Subtle trail
+        ctx.save();
+        ctx.rotate(ang);
+        ctx.strokeStyle = 'rgba(181, 128, 36, 0.35)'; ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-4, 0); ctx.stroke();
+        // Chariot shafts + lead steed
+        ctx.strokeStyle = '#4a3824'; ctx.lineWidth = 1.0;
+        ctx.beginPath(); ctx.moveTo(2, -2); ctx.lineTo(8, -1.5); ctx.moveTo(2, 2); ctx.lineTo(8, 1.5); ctx.stroke();
+        ctx.fillStyle = '#3b2d1e';
+        ctx.beginPath(); ctx.arc(9, 0, 1.8, 0, Math.PI * 2); ctx.fill();
+        // Chariot body & wheels
+        ctx.fillStyle = '#f5efe2';
+        ctx.beginPath(); ctx.roundRect(-5, -3.5, 7, 7, 1.5); ctx.fill();
+        ctx.strokeStyle = col.stroke; ctx.lineWidth = 1.0; ctx.stroke();
+        ctx.restore();
+        // Imperial Canopy Umbrella (華蓋)
+        ctx.fillStyle = col.fill;
+        ctx.beginPath(); ctx.arc(-1, -4, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fff5dc'; ctx.lineWidth = 1.0; ctx.stroke();
+        ctx.restore();
+
+        state.hitTargets.envoys.push({ envoy: ev, x: p.x, y: p.y - 2, r: 14 });
+      }
+    }
+
+    // 7) Render Legions in 3 Distinct Visual States (Grouped Garrison / Wild Camp / Marching Formation)
+    const stationedByNode = new Map();
+    for (const l of state.legions) {
+      if (l.disbanded) continue;
+      if (l.targetNodeId !== null && l.edgeIdx >= 0) {
+        const e = state.edges[l.edgeIdx];
+        if (l.nationId !== state.playerNationId && visMap[e.a] !== 'clear' && visMap[e.b] !== 'clear') continue;
+        const p = LGZ.Terrain.samplePolyline(e.pts, l.marchT);
+        const pAhead = LGZ.Terrain.samplePolyline(e.pts, Math.max(0, Math.min(1, l.marchT + l.marchDir * 0.03)));
+        const angle = Math.atan2(pAhead.y - p.y, pAhead.x - p.x);
+        drawMarchingFormation(ctx, state, l, p.x, p.y, angle, e.isSeaLane, tSec);
+      } else {
+        if (l.nationId !== state.playerNationId && visMap[l.nodeId] !== 'clear') continue;
+        if (!stationedByNode.has(l.nodeId)) stationedByNode.set(l.nodeId, []);
+        stationedByNode.get(l.nodeId).push(l);
+      }
+    }
+
+    for (const [nodeId, list] of stationedByNode.entries()) {
+      const n = state.nodes[nodeId];
+      // Group by faction so hostile stacks don't merge visually
+      const byFaction = new Map();
+      for (const l of list) {
+        if (!byFaction.has(l.nationId)) byFaction.set(l.nationId, []);
+        byFaction.get(l.nationId).push(l);
+      }
+      for (const [fid, flist] of byFaction.entries()) {
+        if (n.level > 0 && fid === n.ownerId) {
+          drawCityGarrisonEmblem(ctx, state, n, flist, tSec);
+        } else {
+          drawWildernessCamp(ctx, state, n, flist, tSec);
+        }
+      }
+    }
+
+    // 8) Active Battle Indicators (rendered above units so always clickable!)
+    for (const n of state.nodes) {
+      if (state.battles[n.id] && visMap[n.id] === 'clear') {
+        drawBattleIndicator(ctx, state, n, state.battles[n.id], tSec);
+      }
+    }
+
+    // 9) Birds & Drifting Clouds
+    for (const fl of state.birds) {
+      const flap = Math.sin(tSec * 7.5 + fl.phase) * 2.2;
+      const ang = Math.atan2(fl.vy, fl.vx);
+      ctx.save(); ctx.translate(fl.x, fl.y); ctx.rotate(ang);
+      for (const o of fl.offsets) {
+        ctx.strokeStyle = 'rgba(42, 38, 32, 0.14)'; ctx.lineWidth = 0.9;
+        ctx.beginPath(); ctx.moveTo(o.dx - 3 + 12, o.dy - 3 + 14); ctx.quadraticCurveTo(o.dx + 12, o.dy + 14, o.dx - 3 + 12, o.dy + 3 + 14); ctx.stroke();
+        ctx.strokeStyle = 'rgba(46, 42, 36, 0.60)'; ctx.lineWidth = 1.0;
+        ctx.beginPath(); ctx.moveTo(o.dx - 3.5, o.dy - 3.5 + flap * 0.5); ctx.quadraticCurveTo(o.dx + 1, o.dy, o.dx - 3.5, o.dy + 3.5 - flap * 0.5); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    for (const cl of state.clouds) {
+      const cScale = 1 + wv.cloudDark * 0.26;
+      const rxC = cl.rx * cScale, ryC = cl.ry * cScale;
+      if (wv.cloudDark > 0.08) {
+        const shG = ctx.createRadialGradient(cl.x + 28, cl.y + 34, 10, cl.x + 28, cl.y + 34, rxC * 0.95);
+        shG.addColorStop(0, `rgba(62, 74, 84, ${(cl.alpha * 0.34 * wv.cloudDark).toFixed(3)})`);
+        shG.addColorStop(1, 'rgba(62, 74, 84, 0)');
+        ctx.fillStyle = shG;
+        ctx.beginPath(); ctx.ellipse(cl.x + 28, cl.y + 34, rxC * 0.95, ryC * 0.9, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      const cR = Math.round(255 - wv.cloudDark * 48);
+      const cG = Math.round(253 - wv.cloudDark * 38);
+      const cB = Math.round(248 - wv.cloudDark * 26);
+      const cA = Math.min(0.62, cl.alpha * (1 + wv.cloudDark * 0.45));
+      const cg = ctx.createRadialGradient(cl.x, cl.y, 12, cl.x, cl.y, rxC);
+      cg.addColorStop(0, `rgba(${cR}, ${cG}, ${cB}, ${cA.toFixed(3)})`);
+      cg.addColorStop(1, `rgba(${cR}, ${cG}, ${cB}, 0)`);
+      ctx.fillStyle = cg;
+      ctx.beginPath(); ctx.ellipse(cl.x, cl.y, rxC, ryC, 0, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // 10) Fog of War
+    if (cfg.fog !== 'open') {
+      for (const n of state.nodes) {
+        const vis = visMap[n.id];
+        if (vis === 'clear') continue;
+        ctx.save();
+        const rad = vis === 'shroud' ? 245 : 130;
+        const grad = ctx.createRadialGradient(n.x, n.y, 20, n.x, n.y, rad);
+        if (vis === 'shroud') {
+          grad.addColorStop(0, 'rgba(238, 234, 226, 0.95)');
+          grad.addColorStop(0.6, 'rgba(238, 234, 226, 0.80)');
+          grad.addColorStop(1, 'rgba(238, 234, 226, 0)');
+        } else {
+          grad.addColorStop(0, 'rgba(246, 242, 234, 0.36)');
+          grad.addColorStop(1, 'rgba(246, 242, 234, 0)');
+        }
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(n.x, n.y, rad, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+
+    ctx.restore();
+
+    // 11) Screen-space Layered Weather & Seasonal Atmosphere (Smooth Fade-in/out + Parallax)
+    if (wv.autumnMix > 0.02) {
+      ctx.fillStyle = `rgba(255, 234, 186, ${(0.055 * wv.autumnMix).toFixed(3)})`;
+      ctx.fillRect(0, 0, vw, vh);
+    }
+    if (wv.winterMix > 0.02) {
+      ctx.fillStyle = `rgba(218, 232, 248, ${(0.085 * wv.winterMix).toFixed(3)})`;
+      ctx.fillRect(0, 0, vw, vh);
+    }
+    if (wv.rainAlpha > 0.02) {
+      ctx.fillStyle = `rgba(110, 134, 152, ${(0.065 * wv.rainAlpha).toFixed(3)})`;
+      ctx.fillRect(0, 0, vw, vh);
+      ctx.save();
+      // Far light rain layer
+      ctx.strokeStyle = `rgba(148, 178, 198, ${(0.20 * wv.rainAlpha).toFixed(3)})`;
+      ctx.lineWidth = 0.85;
+      for (let i = 0; i < 45; i++) {
+        const rx = ((i * 191 + tSec * 165) % (vw + 60)) - 30;
+        const ry = ((i * 263 + tSec * 310) % (vh + 60)) - 30;
+        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 5, ry + 13); ctx.stroke();
+      }
+      // Near rain streaks
+      ctx.strokeStyle = `rgba(124, 160, 182, ${(0.32 * wv.rainAlpha).toFixed(3)})`;
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 48; i++) {
+        const rx = ((i * 173 + tSec * 255) % (vw + 60)) - 30;
+        const ry = ((i * 251 + tSec * 440) % (vh + 60)) - 30;
+        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 8, ry + 20); ctx.stroke();
+      }
+      // Subtle ground/water rain ripples
+      ctx.strokeStyle = `rgba(225, 240, 248, ${(0.24 * wv.rainAlpha).toFixed(3)})`;
+      ctx.lineWidth = 0.8;
+      for (let i = 0; i < 14; i++) {
+        const phase = (tSec * 1.4 + i * 0.37) % 1;
+        const px = ((i * 317 + Math.floor(tSec * 1.4 + i * 0.37) * 97) % vw);
+        const py = ((i * 223 + Math.floor(tSec * 1.4 + i * 0.37) * 71) % vh);
+        ctx.globalAlpha = (1 - phase) * wv.rainAlpha * 0.45;
+        ctx.beginPath(); ctx.ellipse(px, py, 2 + phase * 9, 1 + phase * 4.5, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (wv.snowAlpha > 0.02) {
+      ctx.save();
+      for (let i = 0; i < 72; i++) {
+        const near = i % 3 === 0;
+        const spdY = near ? (42 + (i % 4) * 7) : (22 + (i % 4) * 5);
+        const sx = ((i * 197 + Math.sin(tSec * (near ? 0.9 : 0.55) + i) * (near ? 34 : 20) + tSec * (near ? 24 : 14)) % (vw + 24)) - 12;
+        const sy = ((i * 239 + tSec * spdY) % (vh + 24)) - 12;
+        ctx.fillStyle = `rgba(255, 255, 255, ${((near ? 0.78 : 0.46) * wv.snowAlpha).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, near ? (1.8 + (i % 3) * 0.65) : (1.1 + (i % 2) * 0.5), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    // Subtle seasonal drifting petals (Spring clear) or autumn leaves (Autumn)
+    if (sIdx === 0 && wv.rainAlpha < 0.35) {
+      ctx.save();
+      for (let i = 0; i < 14; i++) {
+        const px = ((i * 271 + Math.sin(tSec * 0.6 + i) * 42 + tSec * 28) % (vw + 24)) - 12;
+        const py = ((i * 193 + tSec * (18 + (i % 4) * 4)) % (vh + 24)) - 12;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 238, 240, 0.52)' : 'rgba(252, 248, 238, 0.48)';
+        ctx.beginPath(); ctx.ellipse(px, py, 2.4, 1.3, tSec + i, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    } else if (wv.autumnMix > 0.25) {
+      ctx.save();
+      for (let i = 0; i < 16; i++) {
+        const lx = ((i * 283 + Math.sin(tSec * 0.8 + i) * 38 + tSec * 34) % (vw + 24)) - 12;
+        const ly = ((i * 211 + tSec * (24 + (i % 4) * 5)) % (vh + 24)) - 12;
+        ctx.fillStyle = i % 2 === 0 ? `rgba(202, 134, 52, ${(0.52 * wv.autumnMix).toFixed(2)})` : `rgba(176, 78, 48, ${(0.48 * wv.autumnMix).toFixed(2)})`;
+        ctx.beginPath(); ctx.ellipse(lx, ly, 3.0, 1.5, tSec * 1.3 + i, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  LGZ.Renderer = { renderMap };
+})();

@@ -1,0 +1,357 @@
+window.LGZ = window.LGZ || {};
+
+LGZ.TOKENS = {
+  seaLevel: 0.30,
+  mountainTreeMin: 0.56,
+  mountainLevel: 0.74,
+  snowLevel: 0.82,
+  paperVeil: [244, 240, 231],
+  paperVeilWeight: 0.18,
+  edgeFadeRgb: '233, 228, 217',
+  seasonalFarmColors: [
+    'rgba(148, 184, 114, 0.36)',
+    'rgba(112, 156, 92, 0.38)',
+    'rgba(212, 174, 82, 0.42)',
+    'rgba(168, 148, 118, 0.28)'
+  ]
+};
+
+// Unified Node Scale (-5..-1 Barren Wilderness <-> 1..4 City / Pass)
+// Durations are in Game Days (1x = 1 game-day/sec)
+LGZ.LEVEL_META = {
+  '-5': { title: '荒蕪五級', short: '荒五', slots: 0, popCap: 0, isWild: true, clearCost: 1600, clearTime: 90 },
+  '-4': { title: '荒蕪四級', short: '荒四', slots: 0, popCap: 0, isWild: true, clearCost: 1080, clearTime: 75 },
+  '-3': { title: '荒蕪三級', short: '荒三', slots: 0, popCap: 0, isWild: true, clearCost: 720,  clearTime: 65 },
+  '-2': { title: '荒蕪二級', short: '荒二', slots: 0, popCap: 0, isWild: true, clearCost: 460,  clearTime: 60 },
+  '-1': { title: '荒蕪一級', short: '荒一', slots: 0, popCap: 0, isWild: true, clearCost: 280,  clearTime: 60 },
+  '1':  { title: '邑', short: '邑', slots: 2, popCap: 1000, upReq: 850,  upCost: 220, upTime: 60, isWild: false },
+  '2':  { title: '城', short: '城', slots: 3, popCap: 2500, upReq: 2000, upCost: 320, upTime: 75, isWild: false },
+  '3':  { title: '郡', short: '郡', slots: 4, popCap: 5000, upReq: 4200, upCost: 560, upTime: 90, isWild: false },
+  '4':  { title: '都', short: '都', slots: 6, popCap: 9000, upReq: null, upCost: 0,   upTime: 0,  isWild: false },
+  'pass': { title: '關隘', short: '關', slots: 3, popCap: 1200, upReq: null, upCost: 220, upTime: 60, isWild: false }
+};
+
+// 4 Color-Coded Architectural Routes for Contextual City Popover
+LGZ.ROUTE_META = {
+  agri:  { name: '農政', color: '#2f7d5b', bg: 'rgba(47, 125, 91, 0.12)', border: 'rgba(47, 125, 91, 0.34)' },
+  civic: { name: '民生', color: '#b07d24', bg: 'rgba(176, 125, 36, 0.13)', border: 'rgba(176, 125, 36, 0.36)' },
+  edu:   { name: '文教', color: '#2c6694', bg: 'rgba(44, 102, 148, 0.12)', border: 'rgba(44, 102, 148, 0.34)' },
+  mil:   { name: '軍事', color: '#a8382e', bg: 'rgba(168, 56, 46, 0.12)', border: 'rgba(168, 56, 46, 0.34)' }
+};
+
+// 6 Core Buildings (Calendar Days Baseline)
+LGZ.BUILDINGS = {
+  farm:     { name: '農田', short: '農', route: 'agri',  desc: '提升全國糧產與耕作基礎', baseCost: 110, baseTime: 60, maxCity: 4, maxPass: 0 },
+  granary:  { name: '糧倉', short: '倉', route: 'agri',  desc: '提升城內存糧與國糧上限', baseCost: 120, baseTime: 60, maxCity: 4, maxPass: 5 },
+  housing:  { name: '民居', short: '居', route: 'civic', desc: '每級人口上限 +250 並加速回復', baseCost: 100, baseTime: 55, maxCity: 4, maxPass: 0 },
+  market:   { name: '市集', short: '市', route: 'civic', desc: '產出國庫稅收並開通商旅', baseCost: 130, baseTime: 60, maxCity: 4, maxPass: 0 },
+  academy:  { name: '學宮', short: '學', route: 'edu',   desc: '本城全設施 +5%/級、滋養禮法與修補聲譽、軍團經驗 +4%/級', baseCost: 160, baseTime: 65, maxCity: 4, maxPass: 0 },
+  defense:  { name: '城防', short: '防', route: 'mil',   desc: '強化城牆耐久與守軍箭樓', baseCost: 140, baseTime: 60, maxCity: 4, maxPass: 5 },
+  barracks: { name: '軍營', short: '營', route: 'mil',   desc: '解鎖徵召/擴編/補員，每級整訓補員 +15% 與操練', baseCost: 150, baseTime: 65, maxCity: 4, maxPass: 5 },
+  embassy:  { name: '禮賓館', short: '賓', route: 'civic', desc: '國都專屬額外格：每級增派 1 名使節', baseCost: 180, baseTime: 70, maxCity: 3, maxPass: 0, capitalOnly: true }
+};
+
+// 4 Base Military Unit Types
+LGZ.UNITS = {
+  inf:   { name: '步兵', short: '步', role: '前排扛線', goldCost: 0.32, grainUpkeep: 0.0024, speed: 34, atk: 1.0,  hp: 1.4 },
+  arc:   { name: '弓兵', short: '弓', role: '齊射輸出', goldCost: 0.48, grainUpkeep: 0.0032, speed: 34, atk: 1.45, hp: 0.72 },
+  cav:   { name: '騎兵', short: '騎', role: '衝鋒破陣', goldCost: 0.88, grainUpkeep: 0.0056, speed: 52, atk: 1.75, hp: 1.15 },
+  siege: { name: '攻城', short: '械', role: '重砲轟城', goldCost: 1.10, grainUpkeep: 0.0048, speed: 20, atk: 3.4,  hp: 0.85, troopMiss: 0.68 }
+};
+
+LGZ.CAPITAL_BONUS = { grainPct: 0.20, goldPct: 0.20, popCapPct: 0.15, popRatePct: 0.20 };
+LGZ.FAMOUS_TYPES = {
+  agri:  { id: 'agri',  name: '沃野名城', tag: '農', shortDesc: '該城糧產 +30%（保底 +20/月）· 城防 +15', grainPct: 0.30, grainFlat: 20, defFlat: 15 },
+  trade: { id: 'trade', name: '通衢名城', tag: '商', shortDesc: '該城金錢 +30%（保底 +16/月）· 城防 +15', goldPct: 0.30, goldFlat: 16, defFlat: 15 },
+  pop:   { id: 'pop',   name: '聚庶名城', tag: '口', shortDesc: '該城人口上限 +30% · 回復 +35% · 城防 +15', popCapPct: 0.30, popRatePct: 0.35, defFlat: 15 },
+  fort:  { id: 'fort',  name: '雄鎮名城', tag: '防', shortDesc: '該城城防耐久 +35%（保底 +45）· 圍城耗糧 -25%', defPct: 0.35, defFlat: 45, siegeDrainMul: 0.75 }
+};
+
+LGZ.LEGION_RULES = {
+  minSize: 500,
+  stepSize: 250,
+  maxSize: 2000,
+  popSafeFloor: 300
+};
+
+LGZ.UNIT_PRESETS = [
+  { id: 'balanced', name: '均衡陣', ratios: { inf: 50, arc: 25, cav: 20, siege: 5 } },
+  { id: 'shield',   name: '步弓守', ratios: { inf: 60, arc: 35, cav: 5,  siege: 0 } },
+  { id: 'cavalry',  name: '輕騎突', ratios: { inf: 30, arc: 15, cav: 55, siege: 0 } },
+  { id: 'siege',    name: '攻城陣', ratios: { inf: 50, arc: 20, cav: 10, siege: 20 } }
+];
+
+LGZ.LEGION_NAMES = [
+  '中軍', '上軍', '下軍', '左軍', '右軍', '新軍', '左廣', '右廣', '公族軍', '國人師',
+  '武卒營', '銳士營', '技擊軍', '輕車師', '車右營', '戟士營', '材官營', '申息師', '百金師', '徒兵師'
+];
+LGZ.ROYAL_LEGION_NAMES = ['天子六師', '陪畿八師', '巡狩御師'];
+LGZ.LEGION_TRAITS = [
+  { id: 'steadfast', name: '善守', desc: '防守戰損 -12%' },
+  { id: 'swift',     name: '疾行', desc: '行軍速度 +18%' },
+  { id: 'breaker',   name: '破陣', desc: '攻城與衝鋒 +15%' },
+  { id: 'frugal',    name: '節糧', desc: '境外耗糧 -18%' }
+];
+
+LGZ.SEASONS = ['孟春','仲春','季春','孟夏','仲夏','季夏','孟秋','仲秋','季秋','孟冬','仲冬','季冬'];
+
+
+LGZ.AI_PERSONALITIES = {
+  hegemon:      { id: 'hegemon',      name: '霸主擴張', desc: '好戰擴軍，善用攻城器械強攻名城' },
+  virtuous:     { id: 'virtuous',     name: '王道深耕', desc: '重農興商，廣派使節通商並厚植國力' },
+  guardian:     { id: 'guardian',     name: '堅壁守土', desc: '善築關隘聯防，重視同盟自保' },
+  opportunist:  { id: 'opportunist',  name: '縱橫投機', desc: '善遣密探諜報，專趁鄰國虛弱時突襲' },
+  pacifist:     { id: 'pacifist',     name: '保境安民', desc: '新興小邦：重農固本、極少啟釁、尊奉王室' },
+  merchant:     { id: 'merchant',     name: '睦鄰通商', desc: '新興小邦：重商廣使、善與鄰邦結盟自保' },
+  isolationist: { id: 'isolationist', name: '固本自守', desc: '新興小邦：專注城防與關隘，安守一方' },
+  raider:       { id: 'raider',       name: '掠地擴張', desc: '異族部眾：無視禮法、嗜戰劫掠' }
+};
+LGZ.MINOR_PERSONALITIES = ['pacifist', 'merchant', 'isolationist'];
+
+// 4 Suzerain (Emperor) Personalities shaping Summit tastes & reactions
+LGZ.SUZERAIN_PERSONALITIES = {
+  ritual:    { id: 'ritual',    name: '重禮守成', desc: '好雅頌禮樂，厭粗豪張揚', bonus: { refined: 5, pragmatic: 1, bold: -4, crude: -6 } },
+  martial:   { id: 'martial',   name: '尚武雄才', desc: '好豪邁強國策，嫌軟弱空談', bonus: { refined: -4, pragmatic: 2, bold: 8, crude: 0 } },
+  pragmatic: { id: 'pragmatic', name: '務實惜財', desc: '好農桑平實策，冷對浮華空言', bonus: { refined: -3, pragmatic: 6, bold: -1, crude: -2 } },
+  eccentric: { id: 'eccentric', name: '性情難測', desc: '喜怒無常，偶爾反賞直白奇語', bonus: { refined: -2, pragmatic: 0, bold: 3, crude: 7 } }
+};
+
+LGZ.AI_DIFFICULTIES = {
+  gentle:   { id: 'gentle',   name: '寬和', tickMul: 1.45, bonusMul: 0.90, canGroup: false, maxGroup: 1 },
+  standard: { id: 'standard', name: '標準', tickMul: 1.00, bonusMul: 1.00, canGroup: true,  maxGroup: 2 },
+  harsh:    { id: 'harsh',    name: '嚴峻', tickMul: 0.72, bonusMul: 1.15, canGroup: true,  maxGroup: 6 }
+};
+
+LGZ.MAP_LENSES = [
+  { id: 'terrain', name: '山川' },
+  { id: 'faction', name: '疆域' },
+  { id: 'agri',    name: '農桑' },
+  { id: 'trade',   name: '商貿' },
+  { id: 'pop',     name: '戶口' },
+  { id: 'mil',     name: '軍防' }
+];
+
+LGZ.RELATION_TIERS = [
+  { min: 60,   name: '莫逆', color: '#2f7d5b' },
+  { min: 20,   name: '友善', color: '#2c6694' },
+  { min: -19,  name: '中立', color: '#6e6659' },
+  { min: -59,  name: '猜忌', color: '#b58024' },
+  { min: -100, name: '仇讎', color: '#a8382e' }
+];
+
+LGZ.getRelationTier = function(val) {
+  for (const t of LGZ.RELATION_TIERS) {
+    if (val >= t.min) return t;
+  }
+  return LGZ.RELATION_TIERS[LGZ.RELATION_TIERS.length - 1];
+};
+
+LGZ.getRitualEraMeta = function(val) {
+  const v = Math.max(0, Math.min(100, val !== undefined ? val : 50));
+  let mul;
+  if (v >= 80) mul = 1.45 + ((v - 80) / 20) * 0.10;
+  else if (v >= 60) mul = 1.20 + ((v - 60) / 20) * 0.25;
+  else if (v >= 50) mul = 1.08 + ((v - 50) / 10) * 0.12;
+  else if (v >= 40) mul = 0.96 + ((v - 40) / 10) * 0.12;
+  else if (v >= 30) mul = 0.70 + ((v - 30) / 10) * 0.26;
+  else mul = Math.max(0.42, 0.52 + ((v - 20) / 10) * 0.18);
+  const title = v >= 80 ? '禮樂盛世' : (v >= 60 ? '王綱尚存' : (v >= 40 ? '諸侯漸橫' : '禮崩樂壞'));
+  return { title, mul };
+};
+
+LGZ.getRitualQualitative = function(val) {
+  const v = Math.max(0, Math.min(100, val !== undefined ? val : 50));
+  if (v >= 80) {
+    return {
+      title: '禮樂盛世',
+      color: '#2f7d5b',
+      summary: '四海賓服、王室鼎盛，天子可增設巡狩王師；諸侯私戰必受王使嚴譴，塞外胡騎亦不敢輕易叩關。'
+    };
+  }
+  if (v >= 60) {
+    return {
+      title: '王綱尚存',
+      color: '#2c6694',
+      summary: '共主威望猶在、王室貢賦豐足；諸侯擅啟兵端將遭王使勒令停戰，塞外侵擾尚屬罕見。'
+    };
+  }
+  if (v >= 40) {
+    return {
+      title: '諸侯漸橫',
+      color: '#b07d24',
+      summary: '王權微弱而禮制尚維一線；王使仍會干預列國私戰，然霸主擴張漸盛、塞外胡騎亦開始窺伺邊疆。'
+    };
+  }
+  return {
+    title: '禮崩樂壞',
+    color: '#a8382e',
+    summary: '王室式微、貢賦枯竭，王師漸難維繫；天子已無力遣使干預諸侯兼併，塞外胡騎趁亂頻頻南下。'
+  };
+};
+
+// 公室用度三檔（隨國力成長的君王宮廷開銷）
+LGZ.COURT_TIERS = {
+  frugal: {
+    id: 'frugal', name: '簡樸治國', short: '簡樸',
+    goldFlat: 8, goldPct: 0.05, grainFlat: 10, grainPct: 0.03,
+    summitBonus: -2, repPerMonth: -0.15,
+    desc: '宮室節儉、用度最省，然會盟威儀略顯寒微。'
+  },
+  standard: {
+    id: 'standard', name: '中禮合度', short: '中禮',
+    goldFlat: 15, goldPct: 0.12, grainFlat: 20, grainPct: 0.06,
+    summitBonus: 0, repPerMonth: 0,
+    desc: '依諸侯常制供奉公室，收支平穩、不失國體。'
+  },
+  grand: {
+    id: 'grand', name: '盛儀彰德', short: '盛儀',
+    goldFlat: 25, goldPct: 0.22, grainFlat: 35, grainPct: 0.12,
+    summitBonus: 4, repPerMonth: 0.35,
+    desc: '車服宮室極盡威儀，耗費頗鉅，然聲譽日隆且會盟深得天子青眼。'
+  }
+};
+
+LGZ.getWorldRankHint = function(rank, total, kind) {
+  if (!total || total <= 1) return '獨步天下';
+  const ratio = (rank - 1) / Math.max(1, total - 1);
+  if (kind === 'cities') {
+    if (rank === 1) return '雄踞天下第一';
+    if (ratio <= 0.35) return '大國之勢';
+    if (ratio <= 0.7) return '中流諸侯';
+    return '偏安一隅';
+  }
+  if (kind === 'pop') {
+    if (rank === 1) return '萬民雲集之冠';
+    if (ratio <= 0.35) return '生齒繁盛';
+    if (ratio <= 0.7) return '民生平穩';
+    return '地廣人稀';
+  }
+  if (kind === 'power') {
+    if (rank === 1) return '冠絕諸侯';
+    if (ratio <= 0.35) return '強藩列強';
+    if (ratio <= 0.7) return '足堪自保';
+    return '勢單力薄';
+  }
+  return rank === 1 ? '名列前茅' : '尚稱安穩';
+};
+
+LGZ.getIntelStrengthBand = function(troops) {
+  if (troops <= 0) return '城內空虛，似無駐軍';
+  if (troops < 400) return '守卒寥寥（約數百）';
+  if (troops < 900) return '兵馬尚稱齊整（近千餘）';
+  if (troops < 1600) return '旌旗蔽日（千餘雄兵）';
+  return '重兵雲集、壁壘森嚴';
+};
+
+LGZ.GENERAL_MARCH_QUIPS = [
+  '末將領命，即刻拔營啟程！',
+  '三軍聽令，星夜兼程！',
+  '旌旗所指，敢不效死！',
+  '軍糧已備，全師開拔！',
+  '臣必不負君上所託，此去定克強敵！',
+  '傳令前鋒開道，中軍隨後跟進！'
+];
+
+LGZ.LEGION_TREES = {
+  def: {
+    name: '堅陣', color: '#2c6694',
+    tiers: [
+      { title: '固守', desc: '全軍戰損 -10%' },
+      { title: '鐵壁', desc: '後排弓械受損 -18%' },
+      { title: '不動如山', desc: '撤軍零殿後折損 · 斷糧交鋒戰力不衰' }
+    ]
+  },
+  atk: {
+    name: '銳進', color: '#a8382e',
+    tiers: [
+      { title: '鋒銳', desc: '全軍交鋒傷害 +10%' },
+      { title: '破陣', desc: '騎兵與攻城傷害 +18%' },
+      { title: '摧枯拉朽', desc: '追加城防重擊 · 勝戰回氣奪糧' }
+    ]
+  },
+  log: {
+    name: '輜重', color: '#2f7d5b',
+    tiers: [
+      { title: '急行', desc: '行軍移速 +15% · 攜糧 +20%' },
+      { title: '就糧', desc: '境外耗糧 -20% · 補員 +35%' },
+      { title: '千里轉運', desc: '無視軍營限制，己方或同盟城邑皆可自動補員' }
+    ]
+  }
+};
+
+// 18 Spring & Autumn Summit Poems & Speeches (Refined / Pragmatic / Bold / Crude)
+LGZ.SUMMIT_POEMS = [
+  { id: 'luming',   style: 'refined',   title: '賦《鹿鳴》', text: '「呦呦鹿鳴，食野之苹；我有嘉賓，鼓瑟吹笙。」願天下息兵敦睦，共奉王室。', baseScore: 16 },
+  { id: 'zhanlu',   style: 'refined',   title: '賦《湛露》', text: '「湛湛露斯，匪陽不晞；厭厭夜飲，不醉無歸。」頌天子恩澤廣被四海。', baseScore: 15 },
+  { id: 'wenwang',  style: 'refined',   title: '賦《文王》', text: '「周雖舊邦，其命維新。」願諸侯各守封疆，復先王禮樂之治。', baseScore: 18 },
+  { id: 'liaoxiao', style: 'refined',   title: '賦《蓼蕭》', text: '「既見君子，我心寫兮；燕笑語兮，是以有譽處兮。」以謙卑之姿賀盟會盛典。', baseScore: 14 },
+  { id: 'qiao',     style: 'refined',   title: '賦《淇奧》', text: '「瞻彼淇奧，綠竹猗猗；有匪君子，如切如磋。」稱頌王室與列國雅度。', baseScore: 15 },
+  { id: 'caiwei',   style: 'refined',   title: '賦《采薇》', text: '「昔我往矣，楊柳依依；今我來思，雨雪霏霏。」嘆征戰之苦，籲諸侯慎兵。', baseScore: 13 },
+
+  { id: 'famu',     style: 'pragmatic', title: '賦《伐木》', text: '「伐木丁丁，鳥鳴嚶嚶；矧伊人矣，不求友生？」倡議列國互通商賈、互不侵擾。', baseScore: 12 },
+  { id: 'wuyi',     style: 'pragmatic', title: '賦《無衣》', text: '「豈曰無衣？與子同袍！」宣示願隨王室共討無道暴君。', baseScore: 11 },
+  { id: 'jizui',    style: 'pragmatic', title: '賦《既醉》', text: '「既醉以酒，既飽以德。」順水推舟請天子明定各國疆界與商路。', baseScore: 10 },
+  { id: 'didu',     style: 'pragmatic', title: '陳《息民策》', text: '「民以食為天，兵以糧為命。」務實建請減免兵役、共興農桑。', baseScore: 12 },
+
+  { id: 'dawu',     style: 'bold',      title: '賦《大武》', text: '「於皇武王，無競維烈！」隱喻弱肉強食，暗向與會列強耀武。', baseScore: 4 },
+  { id: 'wending',  style: 'bold',      title: '問九鼎輕重', text: '「敢問王室九鼎大小輕重幾何？」語帶鋒芒，令滿座諸侯失色。', baseScore: -6 },
+  { id: 'chuche',   style: 'bold',      title: '賦《出車》', text: '「我出我車，于彼牧矣。」直言邊境不寧，本國唯有以戰止戰。', baseScore: 5 },
+  { id: 'changfa',  style: 'bold',      title: '賦《長發》', text: '「武王載旆，有虔秉鉞。」自比大國霸主，要求弱邦納貢稱臣。', baseScore: 2 },
+
+  { id: 'crude_gold',  style: 'crude', title: '直白討賞', text: '「寡人帶兵不帶書，詩經背不來！天子少囉嗦，今天到底賜不賜金？」', baseScore: -8 },
+  { id: 'crude_boar',  style: 'crude', title: '山豬論天下', text: '「這天下就跟山豬拱菜園一樣，誰獠牙長誰吃飽，扯啥禮法！」', baseScore: -10 },
+  { id: 'crude_lamb',  style: 'crude', title: '嫌棄御宴', text: '「這王都酒淡肉柴，聽諸公唸經唸得耳朵起繭，不如回大帳烤羊腿！」', baseScore: -7 },
+  { id: 'crude_land',  style: 'crude', title: '粗豪分贓', text: '「聽君一席話，不如看半本糧帳——咱們明人別說暗話，旁邊荒地歸誰？」', baseScore: -4 }
+];
+
+// 4 minutes per 90-day Season at 1x -> 240s / 90 = 2.6667 real-seconds per game-day
+LGZ.DAY_SEC = 240 / 90;
+LGZ.MONTH_SEC = 80; // 30 game-days = 1 game-month
+
+LGZ.WEATHER_META = {
+  clear: { name: '晴朗', desc: '風調雨順，行止如常' },
+  rain:  { name: '細雨', desc: '細雨潤土，行軍微緩' },
+  snow:  { name: '降雪', desc: '瑞雪紛飛，行軍受阻' }
+};
+
+LGZ.getWeatherEffect = function(state) {
+  const s = (state && state.seasonIdx !== undefined) ? state.seasonIdx : 0;
+  const w = (state && state.weather) || 'clear';
+  const springBonus = (s === 0 && state && state.hadWinterSnow) ? 0.08 : 0;
+  if (s === 0) {
+    if (w === 'rain') {
+      return {
+        name: '春雨',
+        grainMul: 1.10 + springBonus,
+        marchMul: 0.95,
+        foreignUpkeepMul: 1.0,
+        desc: springBonus > 0 ? '春雨潤田、兼承瑞雪餘澤，農桑大旺而道途微濡' : '春雨潤田，農桑漸豐而道途微濡'
+      };
+    }
+    return {
+      name: '春晴',
+      grainMul: 1.0 + springBonus,
+      marchMul: 1.0,
+      foreignUpkeepMul: 1.0,
+      desc: springBonus > 0 ? '春和景明、瑞雪兆豐，開春農收頗豐' : '春和景明，風調雨順，行止如常'
+    };
+  }
+  if (s === 1) {
+    if (w === 'rain') {
+      return { name: '驟雨', grainMul: 1.0, marchMul: 0.90, foreignUpkeepMul: 1.0, desc: '夏日驟雨滂沱，道途泥濘、師旅稍緩' };
+    }
+    return { name: '夏晴', grainMul: 1.0, marchMul: 1.0, foreignUpkeepMul: 1.0, desc: '盛夏晴陽，道途暢達，宜出師征伐' };
+  }
+  if (s === 2) {
+    if (w === 'rain') {
+      return { name: '秋雨', grainMul: 1.05, marchMul: 0.95, foreignUpkeepMul: 1.0, desc: '秋雨綿綿，收成略豐而行軍微遲' };
+    }
+    return { name: '秋爽', grainMul: 1.15, marchMul: 1.0, foreignUpkeepMul: 1.0, desc: '天高氣爽，五穀大稔，國糧豐盈' };
+  }
+  if (w === 'snow') {
+    return { name: '瑞雪', grainMul: 1.0, marchMul: 0.82, foreignUpkeepMul: 1.18, desc: '嚴冬大雪封道，遠征耗糧甚鉅、行軍遲滯，然瑞雪兆來年春收' };
+  }
+  return { name: '寒晴', grainMul: 1.0, marchMul: 0.90, foreignUpkeepMul: 1.10, desc: '嚴冬凜冽，行軍稍滯且境外轉運耗糧漸增' };
+};
+
+LGZ.secToDays = function(sec) { return Math.max(1, Math.ceil((sec || 0) / (LGZ.DAY_SEC || 2.6667))); };
