@@ -3,10 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="1.1.1">
-<title>列國輿圖 · Rites &amp; Realms</title>
-<link rel="stylesheet" href="css/tokens.css?v=1.1.1">
-<link rel="stylesheet" href="css/main.css?v=1.1.1">
+<meta name="app-version" content="1.1.2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="列國輿圖">
+<meta name="theme-color" content="#f5efe2">
+<title>列國輿圖</title>
+<link rel="manifest" href="manifest.webmanifest?v=1.1.2">
+<link rel="icon" href="favicon.ico?v=1.1.2" sizes="32x32">
+<link rel="icon" href="assets/favicon.svg?v=1.1.2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png?v=1.1.2">
+<link rel="stylesheet" href="css/tokens.css?v=1.1.2">
+<link rel="stylesheet" href="css/main.css?v=1.1.2">
 </head>
 <body>
 
@@ -18,7 +26,7 @@
   <div id="launch-hero">
     <div class="hero-seal">列國<br>輿圖</div>
     <h1 class="hero-title">列 國 輿 圖</h1>
-    <div class="hero-en">RITES &amp; REALMS <span class="hero-ver">v1.1.0</span></div>
+    <div class="hero-en">禮法之治 <span class="hero-ver">v1.1.2</span></div>
     <p class="hero-tagline">禮樂興替，列國爭衡——於水墨輿圖間運籌天下大勢</p>
     <div class="hero-actions">
       <button class="hero-btn primary" id="btn-hero-new">展開新局</button>
@@ -35,7 +43,7 @@
         <div class="seal-mark">列國<br>輿圖</div>
         <div class="brand-title">
           <h1>列 國 輿 圖</h1>
-          <p>RITES &amp; REALMS · v1.1.0</p>
+          <p>禮法之治 · v1.1.2</p>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -177,20 +185,20 @@
           <div class="pillar-bar"><div class="pillar-fill" id="ritual-fill" style="width:50%;background:var(--gold);"></div><i class="pillar-tick" style="left:40%"></i><i class="pillar-tick" style="left:60%"></i><i class="pillar-tick" style="left:80%"></i></div>
         </div>
         <div class="island-sep"></div>
-        <div class="clock-box clickable" id="clock-display">元年 孟春·晴</div>
+        <div class="clock-box clickable" id="clock-display"><span class="dyn-char">崇</span> 458年 孟春·晴</div>
         <div class="island-sep"></div>
         <div class="pillar-dormant clickable" id="pill-rep" style="opacity:0.95;">
           <span>聲譽</span>
-          <div class="pillar-bar rep-bar"><div class="pillar-fill" id="rep-fill" style="left:50%;width:0%;background:var(--jade);"></div><i class="pillar-tick" style="left:50%"></i></div>
+          <div class="pillar-bar rep-bar"><div class="pillar-fill" id="rep-fill" style="width:50%;background:#7c8691;"></div><i class="pillar-tick" style="left:50%"></i></div>
         </div>
       </div>
 
       <div class="glass-island">
         <div class="nation-seal top-seal" id="player-seal">秦</div>
-        <button class="auto-pill" id="btn-auto-gov-all" type="button">Auto</button>
+        <button class="auto-pill" id="btn-auto-gov-all" type="button">代政</button>
         <div class="island-sep"></div>
         <div class="spd-group">
-          <button class="spd-btn" data-spd="0" title="暫停 (Space)">⏸</button>
+          <button class="spd-btn" data-spd="0" title="暫停 (Space)" aria-label="暫停"><svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" style="display:block;margin:auto;"><rect x="1.5" y="1" width="2.4" height="8" rx="0.8"/><rect x="6.1" y="1" width="2.4" height="8" rx="0.8"/></svg></button>
           <button class="spd-btn active" data-spd="1">1×</button>
           <button class="spd-btn" data-spd="2">2×</button>
           <button class="spd-btn" data-spd="4">4×</button>
@@ -213,9 +221,13 @@
       <div class="tl-row">
         <div class="gov-nav-bar glass-panel" id="gov-nav-bar">
           <button class="gov-nav-btn" data-gov-tab="monarch" id="gnav-monarch" type="button">君</button>
+          <div class="gov-sep"></div>
           <button class="gov-nav-btn" data-gov-tab="cities" id="gnav-cities" type="button">城</button>
+          <div class="gov-sep"></div>
           <button class="gov-nav-btn" data-gov-tab="legions" id="gnav-legions" type="button">軍</button>
+          <div class="gov-sep"></div>
           <button class="gov-nav-btn" data-gov-tab="envoys" id="gnav-envoys" type="button">使</button>
+          <div class="gov-sep"></div>
           <button class="gov-nav-btn" data-gov-tab="talents" id="gnav-talents" type="button">士</button>
         </div>
 
@@ -224,16 +236,10 @@
         </button>
       </div>
 
-      <!-- LEFT-ANCHORED FIXED-HEIGHT GOVERNANCE DRAWER (No full-screen dim, no vertical jump) -->
+      <!-- LEFT-ANCHORED FIXED-HEIGHT GOVERNANCE DRAWER (Unified with 君/城/軍/使/士 nav bar) -->
       <div id="gov-modal" class="gov-drawer glass-panel hidden">
         <div class="gov-drawer-head">
-          <div class="roster-tabs" id="gov-modal-tabs">
-            <button class="roster-tab active" data-gtab="monarch">君主</button>
-            <button class="roster-tab" data-gtab="cities">城邑</button>
-            <button class="roster-tab" data-gtab="legions">軍團</button>
-            <button class="roster-tab" data-gtab="envoys">使節</button>
-            <button class="roster-tab" data-gtab="talents">賢士</button>
-          </div>
+          <div class="gov-drawer-title" id="gov-drawer-title">君主</div>
           <button class="ctx-close" id="btn-gov-close" title="收合">×</button>
         </div>
         <div class="gov-drawer-body">
@@ -241,15 +247,9 @@
           <div id="gov-pane-cities" class="gov-pane hidden"></div>
           <div id="gov-pane-legions" class="gov-pane hidden"></div>
           <div id="gov-pane-envoys" class="gov-pane hidden">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-              <div class="roster-tabs" style="background:rgba(120,106,86,0.1);padding:2px;border-radius:8px;">
-                <button class="roster-tab active" data-dtab="envoys">使節</button>
-                <button class="roster-tab" data-dtab="nations">列國</button>
-              </div>
-              <div style="display:flex;gap:6px;">
-                <span class="ctx-badge" id="dip-rep-badge">聲譽 0</span>
-                <span class="ctx-badge" id="dip-envoy-badge">使節 1/1</span>
-              </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+              <span style="font-size:11.5px;color:var(--ink-secondary);">駐外與待命使節</span>
+              <span class="ctx-badge" id="dip-envoy-badge">使節 1/1</span>
             </div>
             <div id="dip-nation-list" style="display:flex;flex-direction:column;gap:8px;"></div>
           </div>
@@ -308,8 +308,8 @@
     <div id="ctx-hover-detail" class="glass-panel hidden"></div>
     <div id="monarch-toast" class="glass-panel hidden" title="點擊關閉"></div>
 
-    <!-- BOTTOM-CENTER FLOATING COMMAND PILL (Only visible when Legion selected) -->
-    <div id="cmd-pill" class="glass-panel hidden"></div>
+    <!-- TOP-CENTER MARCH MODE PILL (1-Tap iPad/Desktop March Targeting) -->
+    <div id="march-mode-pill" class="glass-panel hidden"></div>
 
     <!-- BOTTOM-RIGHT: 6-LENS SWITCHER + LEGEND BAR + COMPACT ZOOM & CAPITAL LOCATOR -->
     <div id="lens-legend" class="glass-panel hidden"></div>
@@ -444,6 +444,17 @@
   </div>
 </div>
 
+<!-- LEGION REORG MODAL (軍團整編：2–8 營批量調整) -->
+<div class="modal-backdrop" id="legion-reorg-modal">
+  <div class="modal-card glass-panel" style="width:min(460px,95vw);max-height:86vh;display:flex;flex-direction:column;">
+    <div class="modal-head">
+      <h3 id="reorg-modal-title">軍團整編</h3>
+      <button class="icon-btn" id="btn-reorg-close">取消</button>
+    </div>
+    <div id="reorg-modal-body" style="overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding-right:3px;"></div>
+  </div>
+</div>
+
 <!-- TOP-BAR DETAIL LEDGER MODAL (國庫收支細帳 / 軍團總覽) -->
 <div class="modal-backdrop" id="ledger-modal">
   <div class="modal-card glass-panel" style="width:min(680px,95vw);max-height:84vh;display:flex;flex-direction:column;">
@@ -477,9 +488,9 @@
       <div class="guide-card">
         <div class="gc-hd">一、輿圖操控與行軍</div>
         <ul>
-          <li><strong>移動與縮放</strong>：左鍵拖曳輿圖、滾輪縮放、<code>空白鍵</code> 隨時暫停／續跑。</li>
-          <li><strong>防誤觸點擊</strong>：左鍵單擊城邑一律檢視內政；單擊軍團選取（<code>Shift</code> 多選），<strong>雙擊軍團</strong>開啟詳情。</li>
-          <li><strong>下令出征</strong>：選定軍團後，對目標城邑<strong>左鍵雙擊</strong>或<strong>右鍵單擊</strong>即刻拔營。</li>
+          <li><strong>移動與縮放</strong>：拖曳輿圖、雙指或滾輪縮放、<code>空白鍵</code> 隨時暫停／續跑；觸控長按按鈕可看說明。</li>
+          <li><strong>兩段式軍團操作</strong>：單擊軍旗開啟精簡浮卡，點選「行軍／聯軍行軍」進入選點態，<strong>單擊目標城邑</strong>即拔營會師（桌機亦可直接右鍵行軍）。</li>
+          <li><strong>城邑政務</strong>：單擊城邑檢視政務與建築，駐軍徽章與軍旗可互相快速切換。</li>
         </ul>
       </div>
       <div class="guide-card">
@@ -543,17 +554,13 @@
       <button class="icon-btn" id="btn-sys-close">關閉</button>
     </div>
     <div class="sys-pref-row" style="font-size:11px;color:var(--ink-secondary);line-height:1.6;display:flex;justify-content:space-between;align-items:center;gap:8px;">
-      <span><strong>操作</strong>：左鍵點城看政務 · 雙擊軍團看詳情 · 雙擊城邑或右鍵行軍</span>
+      <span><strong>操作</strong>：點城看政務 · 點軍旗選「行軍」再點目標（桌機可右鍵行軍）· 觸控長按看說明</span>
       <button class="icon-btn" id="btn-sys-guide" style="flex-shrink:0;">輿圖要覽</button>
     </div>
     <div id="sys-pref-row" class="sys-pref-row">
       <label class="toggle-lbl">
         <input type="checkbox" id="chk-autopause" checked>
-        <span>關鍵事件自動暫停（開戰、破城、開荒築城、人口底線）</span>
-      </label>
-      <label class="toggle-lbl" style="margin-top:6px;">
-        <input type="checkbox" id="chk-forced-draft">
-        <span>允許強徵（窮兵黷武：突破 300 人口安全底線）</span>
+        <span>關鍵事件自動暫停（開戰、破城、開荒築城）</span>
       </label>
     </div>
     <div class="slot-list" id="save-slot-list"></div>
@@ -564,18 +571,18 @@
   </div>
 </div>
 
-<script src="js/tokens.js?v=1.1.1"></script>
-<script src="js/names.js?v=1.1.1"></script>
-<script src="js/portraits.js?v=1.1.1"></script>
-<script src="js/talents.js?v=1.1.1"></script>
-<script src="js/summit_texts.js?v=1.1.1"></script>
-<script src="js/audio.js?v=1.1.1"></script>
-<script src="js/terrain.js?v=1.1.1"></script>
-<script src="js/economy.js?v=1.1.1"></script>
-<script src="js/diplomacy.js?v=1.1.1"></script>
-<script src="js/military.js?v=1.1.1"></script>
-<script src="js/renderer.js?v=1.1.1"></script>
-<script src="js/main.js?v=1.1.1"></script>
+<script src="js/tokens.js?v=1.1.2"></script>
+<script src="js/names.js?v=1.1.2"></script>
+<script src="js/portraits.js?v=1.1.2"></script>
+<script src="js/talents.js?v=1.1.2"></script>
+<script src="js/summit_texts.js?v=1.1.2"></script>
+<script src="js/audio.js?v=1.1.2"></script>
+<script src="js/terrain.js?v=1.1.2"></script>
+<script src="js/economy.js?v=1.1.2"></script>
+<script src="js/diplomacy.js?v=1.1.2"></script>
+<script src="js/military.js?v=1.1.2"></script>
+<script src="js/renderer.js?v=1.1.2"></script>
+<script src="js/main.js?v=1.1.2"></script>
 <script>
 (function () {
   if (!/^https?:/.test(location.protocol)) return;

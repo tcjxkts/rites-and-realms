@@ -75,7 +75,7 @@ window.LGZ = window.LGZ || {};
     legion.skills[branch]++;
     legion.skillPoints--;
     if (branch === 'log' && legion.skills.log === 1) {
-      legion.maxGrain = Math.round(getLegionMaxGrain(legion.targetComp) * 1.2);
+      legion.maxGrain = getLegionMaxGrain(legion.targetComp, legion);
     }
     return true;
   }
@@ -89,7 +89,7 @@ window.LGZ = window.LGZ || {};
     const c = legion.troops || {};
     const base = (c.inf || 0) * 1.0 + (c.arc || 0) * 1.15 + (c.cav || 0) * 1.35 + (c.siege || 0) * 0.9;
     if (base <= 0) return 0;
-    let mul = (legion.grain <= 0 && !legion.isRoyalGuard && !(legion.skills && legion.skills.def >= 3)) ? 0.75 : 1.0;
+    let mul = (legion.grain <= 0 && !legion.isRoyalGuard && !legion.isMinor && legion.nationId !== -2 && !(legion.skills && legion.skills.def >= 3)) ? 0.75 : 1.0;
     const natRef = (state && legion.nationId >= 0) ? state.nations[legion.nationId] : null;
     if (natRef && natRef.gold < -100) mul *= 0.90;
     if (legion.isRoyalGuard) mul *= 1.18;
@@ -116,11 +116,11 @@ window.LGZ = window.LGZ || {};
     return Math.min(6, 2 + Math.floor(cities / 4));
   }
 
-  function getLegionMaxGrain(comp) {
-    const monthSec = LGZ.MONTH_SEC || 80;
-    const monthly = ((comp.inf || 0) * U.inf.grainUpkeep + (comp.arc || 0) * U.arc.grainUpkeep +
-      (comp.cav || 0) * U.cav.grainUpkeep + (comp.siege || 0) * U.siege.grainUpkeep) * monthSec;
-    return Math.max(250, Math.round((monthly * 2.5) / 10) * 10);
+  function getLegionMaxGrain(comp, legion) {
+    const perSec = (comp.inf || 0) * U.inf.grainUpkeep + (comp.arc || 0) * U.arc.grainUpkeep +
+      (comp.cav || 0) * U.cav.grainUpkeep + (comp.siege || 0) * U.siege.grainUpkeep;
+    const logMul = (legion && legion.skills && legion.skills.log >= 1) ? 1.2 : 1.0;
+    return Math.max(250, Math.round((perSec * 200 * logMul) / 10) * 10);
   }
 
   function getLegionUpkeepPerSec(legion, state) {
@@ -140,7 +140,8 @@ window.LGZ = window.LGZ || {};
 
   function getLegionMonthlyUpkeep(legion, state) {
     if (!legion || legion.disbanded || legion.isMinor) return { grainPerMonth: 0, goldPerMonth: 0 };
-    const monthSec = LGZ.MONTH_SEC || 80;
+    const monthSec = LGZ.MONTH_SEC || 50;
+    const flatScale = monthSec / 80;
     const nat = (state && legion.nationId >= 0) ? state.nations[legion.nationId] : null;
     const grainPerMonth = Math.round(getLegionUpkeepPerSec(legion, state) * monthSec);
     const c = legion.troops;
@@ -149,7 +150,7 @@ window.LGZ = window.LGZ || {};
       ((c.arc || 0) / step) * (U.arc.goldPerCamp || 5) +
       ((c.cav || 0) / step) * (U.cav.goldPerCamp || 8) +
       ((c.siege || 0) / step) * (U.siege.goldPerCamp || 8);
-    let goldPerMonth = Math.round(rawGold * (legion.isRoyalGuard ? 0.65 : 1.0));
+    let goldPerMonth = Math.round(rawGold * flatScale * (legion.isRoyalGuard ? 0.65 : 1.0));
     if (nat && nat.nomadic) goldPerMonth = 0;
     else if (nat && (nat.settleExemptRem || 0) > 0) goldPerMonth = Math.round(goldPerMonth * 0.5);
     return { grainPerMonth, goldPerMonth };
@@ -165,6 +166,7 @@ window.LGZ = window.LGZ || {};
     if (legion.trait && legion.trait.id === 'swift') spd *= 1.18;
     if (legion.skills && legion.skills.log >= 1) spd *= 1.15;
     if (state && LGZ.Talents) spd *= Math.max(0.7, 1 + (LGZ.Talents.getGeneralMods(state, legion).marchPct || 0));
+    if (legion.syncSpeed > 0) spd = Math.min(spd, legion.syncSpeed);
     return spd;
   }
 
@@ -217,56 +219,41 @@ window.LGZ = window.LGZ || {};
   /* ==================== TWO-TIER NATIONAL POPULATION CONSCRIPTION ==================== */
   function getAvailableDraftPop(state, nationId) {
     const cities = state.nodes.filter(n => n.ownerId === nationId && n.level > 0 && !state.battles[n.id]);
-    let safePool = 0, forcedPool = 0;
+    let safePool = 0;
     for (const c of cities) {
       safePool += Math.max(0, c.pop - R.popSafeFloor);
-      forcedPool += Math.max(0, c.pop - 10);
     }
-    return { safePool, forcedPool, cities };
+    return { safePool, cities };
   }
 
-  // Returns { ok: true, usedForced: boolean } OR { ok: false, reason: 'safe_floor' | 'no_pop' }
-  function deductPopulation(state, nationId, amount, allowForcedOverride) {
+  // Automatic two-tier draft: prefer abundant cities (>600) first, then down to R.popSafeFloor (300)
+  function deductPopulation(state, nationId, amount) {
     const nat = state.nations[nationId];
     if (!nat) return { ok: false, reason: 'no_pop' };
-    const { safePool, forcedPool, cities } = getAvailableDraftPop(state, nationId);
-    if (amount <= 0) return { ok: true, usedForced: false };
+    if (amount <= 0) return { ok: true };
+    const { safePool, cities } = getAvailableDraftPop(state, nationId);
+    if (safePool < amount) return { ok: false, reason: 'no_pop' };
 
-    if (safePool >= amount) {
-      for (const c of cities) {
-        const avail = Math.max(0, c.pop - R.popSafeFloor);
-        if (avail > 0) c.pop -= (avail / safePool) * amount;
-      }
-      return { ok: true, usedForced: false };
-    }
-
-    const canForce = !!(nat.allowForcedDraft || allowForcedOverride);
-    if (!canForce) {
-      if (forcedPool >= amount) return { ok: false, reason: 'safe_floor' };
-      return { ok: false, reason: 'no_pop' };
-    }
-
-    if (forcedPool < amount) return { ok: false, reason: 'no_pop' };
-
-    // Drain safe surplus first, then draw remainder evenly across all cities down to 10
     let rem = amount;
-    if (safePool > 0) {
+    const richPool = cities.reduce((s, c) => s + Math.max(0, c.pop - 600), 0);
+    if (richPool > 0) {
+      const takeRich = Math.min(rem, richPool);
       for (const c of cities) {
-        const avail = Math.max(0, c.pop - R.popSafeFloor);
-        if (avail > 0) c.pop -= avail;
+        const avail = Math.max(0, c.pop - 600);
+        if (avail > 0) c.pop -= (avail / richPool) * takeRich;
       }
-      rem -= safePool;
+      rem -= takeRich;
     }
-    if (rem > 0) {
-      const remPool = cities.reduce((s, c) => s + Math.max(0, c.pop - 10), 0);
+    if (rem > 0.001) {
+      const remPool = cities.reduce((s, c) => s + Math.max(0, c.pop - R.popSafeFloor), 0);
       if (remPool > 0) {
         for (const c of cities) {
-          const avail = Math.max(0, c.pop - 10);
-          if (avail > 0) c.pop = Math.max(10, c.pop - (avail / remPool) * rem);
+          const avail = Math.max(0, c.pop - R.popSafeFloor);
+          if (avail > 0) c.pop = Math.max(R.popSafeFloor, c.pop - (avail / remPool) * rem);
         }
       }
     }
-    return { ok: true, usedForced: true };
+    return { ok: true };
   }
 
   function returnPopulation(state, nationId, amount) {
@@ -375,19 +362,9 @@ window.LGZ = window.LGZ || {};
     const goldCost = getCompGoldCost(isRoyal ? ratiosToComp(ratios, 1500) : comp);
     if (nat.gold < goldCost) return null;
 
-    const popRes = deductPopulation(state, nationId, neededPop, false);
+    const popRes = deductPopulation(state, nationId, neededPop);
     if (!popRes.ok) {
-      if (popRes.reason === 'safe_floor') {
-        if (nationId === state.playerNationId && onEvent) {
-          nat.draftPromptPending = true;
-          onEvent({
-            title: '全國人口觸及安全底線，無法安全徵兵（可開啟強徵）',
-            severity: 'urgent', nodeId: cityId, nationId, autoPause: true, kind: 'draft_floor'
-          });
-        } else if (onToast) onToast('全國人口觸及安全底線');
-      } else if (onToast) {
-        onToast('全國可用人口不足');
-      }
+      if (onToast) onToast('全國可用人口不足（各城須保留 300 民生底線）');
       return null;
     }
 
@@ -400,7 +377,7 @@ window.LGZ = window.LGZ || {};
     const trait = LGZ.LEGION_TRAITS[(nextLegionId + nationId) % LGZ.LEGION_TRAITS.length];
     const initSize = isRoyal ? 1500 : requestedSize;
     const initComp = isRoyal ? ratiosToComp(ratios, initSize) : comp;
-    const maxG = getLegionMaxGrain(initComp);
+    const maxG = getLegionMaxGrain(initComp, null);
 
     const legion = {
       id: nextLegionId++,
@@ -467,7 +444,7 @@ window.LGZ = window.LGZ || {};
     nat.gold -= goldCost;
     legion.maxTroops += R.stepSize;
     legion.targetComp[unitKey] += R.stepSize;
-    legion.maxGrain = getLegionMaxGrain(legion.targetComp);
+    legion.maxGrain = getLegionMaxGrain(legion.targetComp, legion);
     const uMeta = LGZ.getUnitMeta ? LGZ.getUnitMeta(unitKey, !!(nat && nat.isBarbarian)) : U[unitKey];
     const totalCamps = Math.round(legion.maxTroops / R.stepSize);
     if (legion.nationId === state.playerNationId && onEvent) {
@@ -501,6 +478,13 @@ window.LGZ = window.LGZ || {};
       if (onToast) onToast(`該兵種目前沒有可裁撤的完整營編制`);
       return false;
     }
+    const nat = state.nations[legion.nationId];
+    const sevCost = 20;
+    if (nat && nat.gold < sevCost) {
+      if (onToast) onToast(`國庫金不足以支付遣散費（需 ${sevCost} 金）`);
+      return false;
+    }
+    if (nat) nat.gold -= sevCost;
     remTarget[mode] = step;
     let actualCutTroops = 0;
     legion.maxTroops -= step;
@@ -509,18 +493,99 @@ window.LGZ = window.LGZ || {};
       actualCutTroops = legion.troops[mode] - legion.targetComp[mode];
       legion.troops[mode] = legion.targetComp[mode];
     }
-    legion.maxGrain = getLegionMaxGrain(legion.targetComp);
+    legion.maxGrain = getLegionMaxGrain(legion.targetComp, legion);
     legion.grain = Math.min(legion.grain, legion.maxGrain);
-    const nat = state.nations[legion.nationId];
-    const refundGold = Math.round(getCompGoldCost(remTarget) * 0.35);
-    if (nat) nat.gold += refundGold;
     const retPop = Math.round(actualCutTroops * 0.80);
     if (retPop > 0 && legion.nationId >= 0) returnPopulation(state, legion.nationId, retPop);
     const uMeta = LGZ.getUnitMeta ? LGZ.getUnitMeta(mode, !!(nat && nat.isBarbarian)) : U[mode];
     const totalCamps = Math.round(legion.maxTroops / step);
     if (legion.nationId === state.playerNationId && onEvent) {
       onEvent({
-        title: `「${legion.name}」裁撤 1 ${uMeta.short}營，縮編至 ${totalCamps} 營（歸還壯丁 +${retPop} · 退金 +${refundGold}）`,
+        title: `「${legion.name}」裁撤 1 ${uMeta.short}營，縮編至 ${totalCamps} 營（歸還壯丁 +${retPop} · 遣散費 -${sevCost} 金）`,
+        severity: 'important', nodeId: legion.nodeId, nationId: legion.nationId
+      });
+    }
+    return true;
+  }
+
+  function getReorgPreview(state, legion, newCamps) {
+    const step = R.stepSize || 250;
+    const minC = Math.round((R.minSize || 500) / step);
+    const maxC = Math.round((R.maxSize || 2000) / step);
+    const keys = ['inf', 'arc', 'cav', 'siege'];
+    let totalCamps = 0, addedCamps = 0, removedCamps = 0, addGold = 0, sevGold = 0, returnPop = 0, needPop = 0, changed = false;
+    const nextComp = { inf: 0, arc: 0, cav: 0, siege: 0 };
+    for (const k of keys) {
+      const curC = Math.round((legion.targetComp[k] || 0) / step);
+      const tgtC = Math.max(0, Math.round(newCamps[k] || 0));
+      nextComp[k] = tgtC * step;
+      totalCamps += tgtC;
+      if (tgtC !== curC) changed = true;
+      if (tgtC > curC) {
+        const diff = tgtC - curC;
+        addedCamps += diff;
+        addGold += Math.round(diff * step * U[k].goldCost);
+        needPop += diff * step;
+      } else if (tgtC < curC) {
+        const diff = curC - tgtC;
+        removedCamps += diff;
+        sevGold += diff * 20;
+        const cutTroops = Math.max(0, (legion.troops[k] || 0) - tgtC * step);
+        returnPop += Math.round(cutTroops * 0.80);
+      }
+    }
+    const totalGold = addGold + sevGold;
+    const netPop = returnPop - needPop;
+    const nat = state.nations[legion.nationId];
+    const canAfford = !nat || nat.gold >= totalGold;
+    const ok = changed && totalCamps >= minC && totalCamps <= maxC && canAfford;
+    const nextUp = getLegionMonthlyUpkeep({ ...legion, targetComp: nextComp, troops: nextComp }, state);
+    return {
+      totalCamps, minC, maxC, addedCamps, removedCamps,
+      addGold, sevGold, totalGold, goldCost: totalGold,
+      returnPop, needPop, netPop, changed, canAfford, ok,
+      newGrainPerMonth: nextUp.grainPerMonth, newGoldPerMonth: nextUp.goldPerMonth
+    };
+  }
+
+  function reorgLegion(state, legion, newCamps, onEvent, onToast) {
+    if (!legion || legion.disbanded || legion.mobilizeRem > 0 || legion.targetNodeId !== null) return false;
+    const curNode = state.nodes[legion.nodeId];
+    if (!curNode || curNode.ownerId !== legion.nationId || state.battles[curNode.id]) {
+      if (onToast) onToast('須駐紮於安全己方城邑且未交戰方可整編');
+      return false;
+    }
+    if (getRecruitSpeedMul(state, legion.nationId, curNode) <= 0) {
+      if (onToast) onToast('須駐紮於建有軍營之城邑方可整編');
+      return false;
+    }
+    const prev = getReorgPreview(state, legion, newCamps);
+    if (!prev.changed) return false;
+    if (prev.totalCamps < prev.minC || prev.totalCamps > prev.maxC) {
+      if (onToast) onToast(`軍團編制須介於 ${prev.minC}～${prev.maxC} 營之間`);
+      return false;
+    }
+    const nat = state.nations[legion.nationId];
+    if (nat && nat.gold < prev.totalGold) {
+      if (onToast) onToast(`國庫金不足（需 ${prev.totalGold} 金）`);
+      return false;
+    }
+    if (nat) nat.gold -= prev.totalGold;
+    const step = R.stepSize || 250;
+    legion.maxTroops = prev.totalCamps * step;
+    for (const k of ['inf', 'arc', 'cav', 'siege']) {
+      legion.targetComp[k] = Math.max(0, Math.round(newCamps[k] || 0)) * step;
+      if ((legion.troops[k] || 0) > legion.targetComp[k]) {
+        legion.troops[k] = legion.targetComp[k];
+      }
+    }
+    legion.maxGrain = getLegionMaxGrain(legion.targetComp, legion);
+    legion.grain = Math.min(legion.grain, legion.maxGrain);
+    if (prev.returnPop > 0 && legion.nationId >= 0) returnPopulation(state, legion.nationId, prev.returnPop);
+    if (legion.nationId === state.playerNationId && onEvent) {
+      const popTxt = prev.returnPop > 0 ? ` · 歸還壯丁 +${prev.returnPop}` : '';
+      onEvent({
+        title: `「${legion.name}」整編完成，調整為 ${prev.totalCamps} 營（耗費 ${prev.totalGold} 金${popTxt}）`,
         severity: 'important', nodeId: legion.nodeId, nationId: legion.nationId
       });
     }
@@ -563,15 +628,9 @@ window.LGZ = window.LGZ || {};
     const popNeed = totalTroops(comp);
     const goldNeed = Math.round(getCompGoldCost(comp) * 0.75);
     if (nat.gold < goldNeed) return false;
-    const popRes = deductPopulation(state, legion.nationId, popNeed, false);
+    const popRes = deductPopulation(state, legion.nationId, popNeed);
     if (!popRes.ok) {
-      if (popRes.reason === 'safe_floor' && legion.nationId === state.playerNationId && onEvent) {
-        nat.draftPromptPending = true;
-        onEvent({
-          title: '全國人口觸及安全底線，召回暫緩（可開啟強徵）',
-          severity: 'urgent', nodeId: cityId, nationId: legion.nationId, autoPause: true, kind: 'draft_floor'
-        });
-      } else if (onToast) onToast('全國可用人口不足');
+      if (onToast) onToast('全國可用人口不足（各城須保留 300 民生底線）');
       return false;
     }
 
@@ -584,9 +643,11 @@ window.LGZ = window.LGZ || {};
     legion.mobilizeRem = Math.round(20 / rMul);
     legion.mobilizeDur = Math.round(20 / rMul);
     legion.troops = { inf: comp.inf, arc: comp.arc, cav: comp.cav, siege: comp.siege };
-    legion.maxGrain = getLegionMaxGrain(comp);
+    legion.maxGrain = getLegionMaxGrain(comp, legion);
     legion.grain = legion.maxGrain;
     legion.exiled = false;
+    legion.stationDays = 0;
+    legion.syncSpeed = 0;
     return true;
   }
 
@@ -616,6 +677,7 @@ window.LGZ = window.LGZ || {};
     legion.marchDir = (e.a === legion.nodeId) ? 1 : -1;
     legion.marchT = legion.marchDir === 1 ? 0 : 1;
     legion.retreating = !!isRetreat;
+    legion.stationDays = 0;
     return true;
   }
 
@@ -634,6 +696,7 @@ window.LGZ = window.LGZ || {};
     if (!legion || legion.disbanded || legion.mobilizeRem > 0) return false;
     if (legion.targetNodeId === null && state.battles[legion.nodeId] && !isRetreat) return false;
     if (!isRetreat && !canStationAt(state, legion.nationId, state.nodes[destNodeId])) return false;
+    legion.syncSpeed = 0;
 
     // If currently mid-march, allow instant turn-back to origin OR re-route after current target
     if (legion.targetNodeId !== null) {
@@ -656,6 +719,26 @@ window.LGZ = window.LGZ || {};
     const firstHop = path.shift();
     legion.path = path;
     return startNextHop(state, legion, firstHop, isRetreat);
+  }
+
+  function orderGroupMarchPath(state, legions, destNodeId) {
+    if (!legions || !legions.length) return 0;
+    const ordered = [];
+    for (const l of legions) {
+      if (orderMarchPath(state, l, destNodeId, false)) ordered.push(l);
+    }
+    if (ordered.length >= 2) {
+      let minSpd = Infinity;
+      for (const l of ordered) {
+        l.syncSpeed = 0;
+        const s = getLegionSpeed(l, state);
+        if (s < minSpd) minSpd = s;
+      }
+      if (minSpd < Infinity) {
+        for (const l of ordered) l.syncSpeed = minSpd;
+      }
+    }
+    return ordered.length;
   }
 
   function findRetreatTarget(state, nationId, fromNodeId) {
@@ -686,10 +769,11 @@ window.LGZ = window.LGZ || {};
       if (onToast) onToast(`陣型咬合中（交鋒滿 2 合後方可撤軍，目前第 ${b ? b.rounds : 0} 合）`);
       return false;
     }
-    const retLegions = state.legions.filter(l => !l.disbanded && l.nationId === nationId && l.nodeId === nodeId && l.targetNodeId === null);
+    const retLegions = state.legions.filter(l => !l.disbanded && !l.exiled && l.nationId === nationId && l.nodeId === nodeId && l.targetNodeId === null);
     if (!retLegions.length) return false;
 
-    const enemyLegions = state.legions.filter(l => !l.disbanded && l.nationId !== nationId && l.nodeId === nodeId && l.targetNodeId === null);
+    const oppId = (nationId === b.atkId) ? b.defId : b.atkId;
+    const enemyLegions = state.legions.filter(l => !l.disbanded && !l.exiled && l.nationId === oppId && l.nodeId === nodeId && l.targetNodeId === null);
     const enemyCav = enemyLegions.reduce((s, l) => s + l.troops.cav, 0);
     const enemyTot = Math.max(1, enemyLegions.reduce((s, l) => s + totalTroops(l.troops), 0));
     const retInfo = findRetreatTarget(state, nationId, nodeId);
@@ -704,6 +788,7 @@ window.LGZ = window.LGZ || {};
         l.troops[k] = Math.max(0, l.troops[k] * (1 - myLoss));
       }
       l.exiled = !!retInfo.emergency;
+      l.syncSpeed = 0;
       l.path = retInfo.fullPath ? [...retInfo.fullPath] : [];
       startNextHop(state, l, retInfo.id, true);
     }
@@ -860,12 +945,12 @@ window.LGZ = window.LGZ || {};
     }
     node.pendingRaze = false;
     if (LGZ.Diplomacy) {
-      LGZ.Diplomacy.adjustReputation(state, nationId, -6);
+      LGZ.Diplomacy.adjustReputation(state, nationId, -4);
       LGZ.Diplomacy.adjustRitualLaw(state, -1.0, onEvent, `劫掠${LGZ.getDisplayName(node)}`);
     }
     if (onEvent && nationId === state.playerNationId) {
       onEvent({
-        title: `劫掠並接收${LGZ.getDisplayName(node)}（得 ${loot.gold} 金、${loot.grain} 糧 · 聲譽 -6 · 禮法 -1）`,
+        title: `劫掠並接收${LGZ.getDisplayName(node)}（得 ${loot.gold} 金、${loot.grain} 糧 · 聲譽 -4 · 禮法 -1）`,
         severity: 'important', nodeId: node.id, nationId
       });
     }
@@ -889,7 +974,7 @@ window.LGZ = window.LGZ || {};
     node.task = null;
     node.pendingRaze = false;
     node.baseName = node.baseName + node.wildBase;
-    if (LGZ.Diplomacy) { LGZ.Diplomacy.adjustReputation(state, state.playerNationId, -18); LGZ.Diplomacy.adjustRitualLaw(state, -3.0, onEvent, `屠城${oldName}`); }
+    if (LGZ.Diplomacy) { LGZ.Diplomacy.adjustReputation(state, state.playerNationId, -10); LGZ.Diplomacy.adjustRitualLaw(state, -3.0, onEvent, `屠城${oldName}`); }
     if (onEvent) {
       onEvent({ title: `已將${oldName}屠城歸零，化為焦土荒野`, severity: 'important', nodeId: node.id, nationId: state.playerNationId });
     }
@@ -941,14 +1026,23 @@ window.LGZ = window.LGZ || {};
 
       const curNode = state.nodes[l.nodeId];
       const inCombat = !!state.battles[l.nodeId] && l.targetNodeId === null && !l.exiled;
+      const daySec = LGZ.DAY_SEC || (150 / 90);
+      if (l.targetNodeId === null && !inCombat && !l.exiled) {
+        l.stationDays = (l.stationDays || 0) + dt / daySec;
+      }
       const wEff = LGZ.getWeatherEffect ? LGZ.getWeatherEffect(state) : { foreignUpkeepMul: (state.seasonIdx === 3 ? 1.15 : 1.0), marchMul: (state.seasonIdx === 3 ? 0.85 : 1.0) };
-      const foreignUpk = (curNode.ownerId !== l.nationId) ? (wEff.foreignUpkeepMul || 1.0) : 1.0;
+      const adjFriendlySupply = l.targetNodeId === null && curNode.level < 0 && curNode.neighbors.some(nbId => {
+        const nb = state.nodes[nbId];
+        return nb && nb.level > 0 && nb.ownerId === l.nationId && !state.battles[nb.id];
+      });
+      const foreignUpk = (curNode.ownerId !== l.nationId && !adjFriendlySupply) ? (wEff.foreignUpkeepMul || 1.0) : 1.0;
       const upkeep = getLegionUpkeepPerSec(l, state) * foreignUpk * dt;
       const nat = state.nations[l.nationId];
 
       const inAlliedCity = curNode.level > 0 && LGZ.Diplomacy && LGZ.Diplomacy.areAllied(state, l.nationId, curNode.ownerId);
-      if (l.targetNodeId === null && (curNode.ownerId === l.nationId || (inAlliedCity && l.skills && l.skills.log >= 3)) && !inCombat) {
-        if (l.exiled) l.exiled = false;
+      const inHomeCity = l.targetNodeId === null && (curNode.ownerId === l.nationId || (inAlliedCity && l.skills && l.skills.log >= 3)) && !inCombat;
+      if (inHomeCity || (adjFriendlySupply && !inCombat)) {
+        if (inHomeCity && l.exiled) l.exiled = false;
         if (nat.grain >= upkeep) {
           nat.grain -= upkeep;
         } else {
@@ -969,42 +1063,35 @@ window.LGZ = window.LGZ || {};
           nat.grain -= fill;
         }
 
-        const barLvl = getBarracksLevel(curNode);
-        if (barLvl > 0) addLegionXp(state, l, (0.55 + barLvl * 0.25) * dt, false, onEvent);
+        if (inHomeCity) {
+          const barLvl = getBarracksLevel(curNode);
+          if (barLvl > 0) addLegionXp(state, l, (0.15 + barLvl * 0.08) * dt, false, onEvent);
 
-        const log3 = l.skills && l.skills.log >= 3;
-        const barMul = getRecruitSpeedMul(state, l.nationId, curNode);
-        const canReinfHere = barMul > 0 || log3;
-        const curTot = totalTroops(l.troops);
-        if (canReinfHere && curTot < l.maxTroops && nat.gold > 8) {
-          const logMul = (l.skills && l.skills.log >= 2) ? 1.35 : 1.0;
-          let defSum = 0;
-          const defs = {};
-          for (const k of ['inf', 'arc', 'cav', 'siege']) {
-            defs[k] = Math.max(0, l.targetComp[k] - l.troops[k]);
-            defSum += defs[k];
-          }
-          const step = Math.min(defSum, 12.5 * Math.max(0.75, barMul) * logMul * dt);
-          let avgUnitGold = 0.32;
-          if (defSum > 0) {
-            avgUnitGold = (defs.inf * U.inf.goldCost + defs.arc * U.arc.goldCost + defs.cav * U.cav.goldCost + defs.siege * U.siege.goldCost) / defSum;
-          }
-          const goldNeed = step * avgUnitGold * 0.50;
-          if (nat.gold >= goldNeed && step > 0.01 && defSum > 0) {
-            const popRes = deductPopulation(state, l.nationId, step, false);
-            if (popRes.ok) {
-              nat.gold -= goldNeed;
-              for (const k of ['inf', 'arc', 'cav', 'siege']) {
-                l.troops[k] = Math.min(l.targetComp[k], l.troops[k] + step * (defs[k] / defSum));
-              }
-            } else if (popRes.reason === 'safe_floor' && l.nationId === state.playerNationId && !nat.draftPromptShown) {
-              nat.draftPromptShown = true;
-              nat.draftPromptPending = true;
-              if (onEvent) {
-                onEvent({
-                  title: '全國人口觸及安全底線，自動補員暫停（可開啟強徵）',
-                  severity: 'urgent', nodeId: l.nodeId, nationId: l.nationId, autoPause: true, kind: 'draft_floor'
-                });
+          const log3 = l.skills && l.skills.log >= 3;
+          const barMul = getRecruitSpeedMul(state, l.nationId, curNode);
+          const canReinfHere = barMul > 0 || log3;
+          const curTot = totalTroops(l.troops);
+          if (canReinfHere && curTot < l.maxTroops && nat.gold > 8) {
+            const logMul = (l.skills && l.skills.log >= 2) ? 1.35 : 1.0;
+            let defSum = 0;
+            const defs = {};
+            for (const k of ['inf', 'arc', 'cav', 'siege']) {
+              defs[k] = Math.max(0, l.targetComp[k] - l.troops[k]);
+              defSum += defs[k];
+            }
+            const step = Math.min(defSum, 12.5 * Math.max(0.75, barMul) * logMul * dt);
+            let avgUnitGold = 0.32;
+            if (defSum > 0) {
+              avgUnitGold = (defs.inf * U.inf.goldCost + defs.arc * U.arc.goldCost + defs.cav * U.cav.goldCost + defs.siege * U.siege.goldCost) / defSum;
+            }
+            const goldNeed = step * avgUnitGold * 0.50;
+            if (nat.gold >= goldNeed && step > 0.01 && defSum > 0) {
+              const popRes = deductPopulation(state, l.nationId, step);
+              if (popRes.ok) {
+                nat.gold -= goldNeed;
+                for (const k of ['inf', 'arc', 'cav', 'siege']) {
+                  l.troops[k] = Math.min(l.targetComp[k], l.troops[k] + step * (defs[k] / defSum));
+                }
               }
             }
           }
@@ -1015,6 +1102,24 @@ window.LGZ = window.LGZ || {};
         } else {
           l.grain = 0;
           for (const k of ['inf', 'arc', 'cav', 'siege']) l.troops[k] = Math.max(0, l.troops[k] * (1 - 0.012 * dt));
+          if (!l.exiled && curNode.ownerId !== l.nationId && !(nat && nat.nomadic)) {
+            const fromId = l.targetNodeId !== null ? l.targetNodeId : l.nodeId;
+            const retInfo = findRetreatTarget(state, l.nationId, fromId);
+            if (retInfo && retInfo.id !== undefined) {
+              l.exiled = true;
+              l.syncSpeed = 0;
+              l.path = retInfo.fullPath ? [...retInfo.fullPath] : [];
+              if (l.targetNodeId === null && retInfo.id !== l.nodeId) {
+                startNextHop(state, l, retInfo.id, true);
+              }
+              if (l.nationId === state.playerNationId && onEvent) {
+                onEvent({
+                  title: `「${l.name}」境外乏糧，潰歸母國`,
+                  severity: 'urgent', nodeId: l.nodeId, nationId: l.nationId
+                });
+              }
+            }
+          }
         }
       }
 
@@ -1037,7 +1142,7 @@ window.LGZ = window.LGZ || {};
           const Dip = LGZ.Diplomacy;
           if (l.exiled) {
             const safeHome = arrived.level > 0 && (arrived.ownerId === l.nationId || (Dip && Dip.areAllied(state, l.nationId, arrived.ownerId)));
-            if (safeHome) { l.exiled = false; l.path = []; }
+            if (safeHome) { l.exiled = false; l.path = []; l.syncSpeed = 0; }
             else if (l.path && l.path.length > 0) { startNextHop(state, l, l.path.shift(), true); }
           } else {
             const hasMoreHops = l.path && l.path.length > 0;
@@ -1052,10 +1157,13 @@ window.LGZ = window.LGZ || {};
 
             if (enemyHere || hostileCity) {
               l.path = [];
+              l.syncSpeed = 0;
               startOrJoinBattle(state, arrived, l.nationId, onEvent);
-            } else if (hasMoreHops && l.grain > 5) {
+            } else if (hasMoreHops) {
               const nextHop = l.path.shift();
               startNextHop(state, l, nextHop, false);
+            } else {
+              l.syncSpeed = 0;
             }
           }
         }
@@ -1159,9 +1267,12 @@ window.LGZ = window.LGZ || {};
 
   function startOrJoinBattle(state, node, attackerNationId, onEvent) {
     if (state.battles[node.id]) return;
-    let defenderId = node.ownerId;
-    if (defenderId === attackerNationId || defenderId === -1) {
-      const other = state.legions.find(l => !l.disbanded && l.nationId !== attackerNationId && l.nodeId === node.id && l.targetNodeId === null);
+    const Dip = LGZ.Diplomacy;
+    const ownerIsHostile = node.level > 0 && node.ownerId !== attackerNationId && node.ownerId !== -1 &&
+      (node.ownerId === -2 || !Dip || Dip.isAtWar(state, attackerNationId, node.ownerId));
+    let defenderId = ownerIsHostile ? node.ownerId : -1;
+    if (defenderId === -1) {
+      const other = state.legions.find(l => !l.disbanded && !l.exiled && l.mobilizeRem <= 0 && l.nationId !== attackerNationId && l.nodeId === node.id && l.targetNodeId === null && (!Dip || Dip.isAtWar(state, attackerNationId, l.nationId)));
       if (!other) return;
       defenderId = other.nationId;
     }
@@ -1258,14 +1369,26 @@ window.LGZ = window.LGZ || {};
   }
 
   function runCombatCycle(state, node, b, atkLegions, defLegions, onEvent) {
-    const readComp = (list) => list.reduce((acc, l) => {
-      acc.inf += l.troops.inf; acc.arc += l.troops.arc; acc.cav += l.troops.cav; acc.siege += l.troops.siege;
-      if (l.trait && l.trait.id === 'breaker') acc.breaker = true;
-      if (l.skills && l.skills.atk >= 1) acc.atk1 = true;
-      if (l.skills && l.skills.atk >= 2) acc.atk2 = true;
-      if (l.skills && l.skills.atk >= 3) acc.atk3 = true;
+    const readComp = (list) => {
+      const acc = { inf: 0, arc: 0, cav: 0, siege: 0, wTotal: 0, wBreaker: 0, wAtk1: 0, wAtk2: 0, wAtk3: 0, wRoyal: 0 };
+      for (const l of list) {
+        const t = Math.max(1, totalTroops(l.troops));
+        acc.inf += l.troops.inf; acc.arc += l.troops.arc; acc.cav += l.troops.cav; acc.siege += l.troops.siege;
+        acc.wTotal += t;
+        if (l.trait && l.trait.id === 'breaker') acc.wBreaker += t;
+        if (l.skills && l.skills.atk >= 1) acc.wAtk1 += t;
+        if (l.skills && l.skills.atk >= 2) acc.wAtk2 += t;
+        if (l.skills && l.skills.atk >= 3) acc.wAtk3 += t;
+        if (l.isRoyalGuard) acc.wRoyal += t;
+      }
+      const denom = Math.max(1, acc.wTotal);
+      acc.breakerFrac = acc.wBreaker / denom;
+      acc.atk1Frac = acc.wAtk1 / denom;
+      acc.atk2Frac = acc.wAtk2 / denom;
+      acc.atk3Frac = acc.wAtk3 / denom;
+      acc.royalFrac = acc.wRoyal / denom;
       return acc;
-    }, { inf: 0, arc: 0, cav: 0, siege: 0, breaker: false, atk1: false, atk2: false, atk3: false });
+    };
 
     const atkNat = b.atkId >= 0 ? state.nations[b.atkId] : null;
     const defNat = b.defId >= 0 ? state.nations[b.defId] : null;
@@ -1287,7 +1410,7 @@ window.LGZ = window.LGZ || {};
       let w = 0, t = 0;
       for (const l of list) {
         const tr = Math.max(1, totalTroops(l.troops));
-        const sMul = (l.grain <= 0 && !(l.skills && l.skills.def >= 3)) ? 0.75 : 1.0;
+        const sMul = (l.grain <= 0 && !l.isRoyalGuard && !l.isMinor && l.nationId !== -2 && !(l.skills && l.skills.def >= 3)) ? 0.75 : 1.0;
         w += sMul * tr; t += tr;
       }
       return t > 0 ? (w / t) : 1.0;
@@ -1295,14 +1418,14 @@ window.LGZ = window.LGZ || {};
 
     const A0 = readComp(atkLegions);
     const D0 = readComp(defLegions);
-    const aBreaker = (A0.breaker ? 1.15 : 1.0) * (A0.atk2 ? 1.18 : 1.0);
-    const dBreaker = (D0.breaker ? 1.15 : 1.0) * (D0.atk2 ? 1.18 : 1.0);
+    const aBreaker = (1 + 0.15 * A0.breakerFrac) * (1 + 0.18 * A0.atk2Frac);
+    const dBreaker = (1 + 0.15 * D0.breakerFrac) * (1 + 0.18 * D0.atk2Frac);
     const aDeficitMul = (atkNat && atkNat.gold < -100) ? 0.90 : 1.0;
     const dDeficitMul = (defNat && defNat.gold < -100) ? 0.90 : 1.0;
-    const aRoyalMul = atkLegions.some(l => l.isRoyalGuard) ? 1.18 : 1.0;
-    const dRoyalMul = defLegions.some(l => l.isRoyalGuard) ? 1.18 : 1.0;
-    const aAtkMul = (A0.atk1 ? 1.10 : 1.0) * aRoyalMul * Math.max(0.7, 1 + avgGenAtk(atkLegions)) * avgSupplyMul(atkLegions) * aDeficitMul;
-    const dAtkMul = (D0.atk1 ? 1.10 : 1.0) * dRoyalMul * Math.max(0.7, 1 + avgGenAtk(defLegions)) * avgSupplyMul(defLegions) * dDeficitMul;
+    const aRoyalMul = 1 + 0.18 * A0.royalFrac;
+    const dRoyalMul = 1 + 0.18 * D0.royalFrac;
+    const aAtkMul = (1 + 0.10 * A0.atk1Frac) * aRoyalMul * Math.max(0.7, 1 + avgGenAtk(atkLegions)) * avgSupplyMul(atkLegions) * aDeficitMul;
+    const dAtkMul = (1 + 0.10 * D0.atk1Frac) * dRoyalMul * Math.max(0.7, 1 + avgGenAtk(defLegions)) * avgSupplyMul(defLegions) * dDeficitMul;
 
     const events = [];
     const pushHits = (beat, side, srcUnit, hits) => {
@@ -1546,7 +1669,7 @@ window.LGZ = window.LGZ || {};
           if (atkNat && atkNat.isBarbarian && atkNat.nomadic) {
             atkNat.nomadic = false;
             atkNat.capitalId = node.id;
-            atkNat.settleExemptRem = 360 * (LGZ.DAY_SEC || 2.6667);
+            atkNat.settleExemptRem = 360 * (LGZ.DAY_SEC || (150 / 90));
             if (LGZ.Talents && atkNat.monarch && atkNat.monarch.talentId) {
               const mt = LGZ.Talents.getTalentById(state, atkNat.monarch.talentId);
               if (mt && mt.alive) {
@@ -1590,8 +1713,8 @@ window.LGZ = window.LGZ || {};
       }
     } else {
       for (const l of state.legions) {
-        if (!l.disbanded && l.nationId === b.defId && l.nodeId === node.id) addLegionXp(state, l, 28, true, onEvent);
-        if (!l.disbanded && l.nationId === b.atkId && l.nodeId === node.id) addLegionXp(state, l, 10, true, onEvent);
+        if (!l.disbanded && !l.exiled && l.targetNodeId === null && l.nationId === b.defId && l.nodeId === node.id) addLegionXp(state, l, 28, true, onEvent);
+        if (!l.disbanded && !l.exiled && l.targetNodeId === null && l.nationId === b.atkId && l.nodeId === node.id) addLegionXp(state, l, 10, true, onEvent);
       }
       if (involvesPlayer && onEvent) {
         onEvent({
@@ -1600,15 +1723,16 @@ window.LGZ = window.LGZ || {};
         });
       }
     }
-    // 3-Way Battle Queue Fix: check if any other opposing legions remain stationed on this node
-    setTimeout(() => {
-      if (state.battles[node.id]) return;
-      const present = state.legions.filter(l => !l.disbanded && totalTroops(l.troops) > 0 && l.nodeId === node.id && l.targetNodeId === null && l.mobilizeRem <= 0);
+    // 3-Way Battle Queue Fix (synchronous): check remaining opposing legions or hostile city
+    if (!state.battles[node.id]) {
+      const Dip = LGZ.Diplomacy;
+      const present = state.legions.filter(l => !l.disbanded && !l.exiled && totalTroops(l.troops) > 0 && l.nodeId === node.id && l.targetNodeId === null && l.mobilizeRem <= 0);
       for (const l of present) {
-        const opp = present.find(o => o.nationId !== l.nationId && (!LGZ.Diplomacy || LGZ.Diplomacy.isAtWar(state, l.nationId, o.nationId)));
-        if (opp) { startOrJoinBattle(state, node, l.nationId, onEvent); break; }
+        const opp = present.find(o => o.nationId !== l.nationId && (!Dip || Dip.isAtWar(state, l.nationId, o.nationId)));
+        const hostileCity = node.level > 0 && node.ownerId !== l.nationId && node.ownerId !== -1 && (node.ownerId === -2 || !Dip || Dip.isAtWar(state, l.nationId, node.ownerId));
+        if (opp || hostileCity) { startOrJoinBattle(state, node, l.nationId, onEvent); break; }
       }
-    }, 0);
+    }
   }
 
   /* ==================== v1.7 NOMADIC BARBARIAN INVASIONS ==================== */
@@ -1618,7 +1742,7 @@ window.LGZ = window.LGZ || {};
     const barbCount = state.nations.filter(n => n.isBarbarian).length;
     const bCol = LGZ.BARBARIAN_COLORS[barbCount % LGZ.BARBARIAN_COLORS.length];
     const newId = state.nations.length;
-    const daySec = LGZ.DAY_SEC || 2.6667;
+    const daySec = LGZ.DAY_SEC || (150 / 90);
     const curAbsYear = (state.baseYear || 400) + Math.floor(Math.floor((state.elapsedSec || 0) / daySec) / 360);
     const khanName = LGZ.generateBarbarianName ? LGZ.generateBarbarianName(state) : `${tribeName[0]}烈`;
     const khanSeed = Math.floor(Math.random() * 899999 + 100000);
@@ -1627,8 +1751,8 @@ window.LGZ = window.LGZ || {};
       id: newId, char: tribeName[0], name: tribeName, color: bCol,
       isPlayer: false, isSuzerain: false, isBarbarian: true, culture: 'nomad',
       nomadic: true, settleExemptRem: 0, roleLabel: '塞外蠻族',
-      personality: 'raider', reputation: -25, isLucky: false, eliminated: false,
-      gold: 380, grain: 850, grainCap: 1800, capitalId: spawnNode.id, aiTimer: 4, allowForcedDraft: false,
+      personality: 'raider', reputation: 35, isLucky: false, eliminated: false,
+      gold: 380, grain: 850, grainCap: 1800, capitalId: spawnNode.id, aiTimer: 4,
       monarch: { title: '大單于', name: khanName, clan: tribeName[0], seed: khanSeed, reignStartYear: curAbsYear, culture: 'nomad' }
     };
     state.nations.push(nat);
@@ -1685,7 +1809,7 @@ window.LGZ = window.LGZ || {};
   }
 
   function tickBarbarianInvasions(state, dt, onEvent) {
-    const daySec = LGZ.DAY_SEC || 2.6667;
+    const daySec = LGZ.DAY_SEC || (150 / 90);
     const curDay = Math.floor((state.elapsedSec || 0) / daySec);
     if (state.nextBarbarianDay === undefined) state.nextBarbarianDay = 120;
     if (curDay < state.nextBarbarianDay) return;
@@ -1748,7 +1872,7 @@ window.LGZ = window.LGZ || {};
         if (Dip) Dip.onNationEliminated(state, nat.id, onEvent);
         continue;
       }
-      const monthSec = LGZ.MONTH_SEC || 80;
+      const monthSec = LGZ.MONTH_SEC || 50;
       const upkeepPerMin = myLegions.reduce((s, l) => s + getLegionUpkeepPerSec(l, state) * monthSec, 0);
       const netGrainPerMin = eco.grainPerMonth - upkeepPerMin;
       const { safePool } = getAvailableDraftPop(state, nat.id);
@@ -1897,7 +2021,7 @@ window.LGZ = window.LGZ || {};
               if (targetId === state.playerNationId) {
                 if (pair && (pair.propCool || 0) <= 0) {
                   pair.propCool = 200;
-                  if (onEvent) onEvent({ title: `${nat.name}遣使請和，願與我方停戰 90 日`, severity: 'important', nodeId: nat.capitalId, nationId: state.playerNationId, kind: 'ai_proposal', fromNationId: nat.id, treatyKind: 'truce' });
+                  if (onEvent) onEvent({ title: `${nat.name}遣使請和，願與我方停戰 180 日`, severity: 'important', nodeId: nat.capitalId, nationId: state.playerNationId, kind: 'ai_proposal', fromNationId: nat.id, treatyKind: 'truce' });
                 }
               } else {
                 const evalTr = Dip.evaluateTreaty(state, nat.id, targetId, 'truce');
@@ -1984,53 +2108,69 @@ window.LGZ = window.LGZ || {};
           : [l];
         const stackedPower = groupList.reduce((s, o) => s + getLegionCombatPower(state, o), 0);
 
-        // Step C: Scan up to 3 hops for War Enemies or Soft Minor City-States (Suzerain caps at 3 cities & defends domain)
+        // Step C: Scan up to 3 hops for War Enemies or Soft Minor City-States (8 hops & bypass suzAtCap for Royal Coalition!)
         let bestTarget = null;
         let bestScore = -1;
+        const rc = state.royalCoalition;
+        const inCoalition = !!(rc && rc.memberIds && rc.memberIds.includes(nat.id));
         const suzAtCap = nat.isSuzerain && eco.myCities.length >= 3;
         const candidates = state.nodes.filter(x => {
           if (x.level <= 0 || x.id === l.nodeId) return false;
           if (x.ownerId === -2) return !suzAtCap;
           if (x.ownerId >= 0 && x.ownerId !== nat.id && Dip && Dip.isAtWar(state, nat.id, x.ownerId)) {
-            if (suzAtCap && !state.nations[x.ownerId]?.isBarbarian) return false;
+            const isRebelTarget = inCoalition && x.ownerId === rc.rebelId;
+            if (suzAtCap && !state.nations[x.ownerId]?.isBarbarian && !isRebelTarget) return false;
             return true;
           }
           return false;
         });
         candidates.sort((a, b) => Math.hypot(a.x - curNode.x, a.y - curNode.y) - Math.hypot(b.x - curNode.x, b.y - curNode.y));
-        for (const cand of candidates.slice(0, 8)) {
+        for (const cand of candidates.slice(0, 10)) {
+          const isRebelTarget = inCoalition && cand.ownerId === rc.rebelId;
+          const maxHops = isRebelTarget ? 8 : 3;
           const pth = findNodePath(state, l.nodeId, cand.id, nat.id, false);
-          if (!pth || !pth.length || pth.length > 3) continue;
+          if (!pth || !pth.length || pth.length > maxHops) continue;
           const defPow = state.legions
             .filter(o => !o.disbanded && o.nodeId === cand.id && o.targetNodeId === null)
             .reduce((s, o) => s + getLegionCombatPower(state, o), 0) + getCityGarrisonPower(cand, state);
           const ratioReq = cand.ownerId >= 0 ? 1.02 : (cand.isFamous ? 1.04 : 1.08);
           if (stackedPower > defPow * ratioReq) {
-            const score = (cand.ownerId >= 0 ? 400 : 220) + (cand.isFamous ? 80 : 0) - pth.length * 60 + (stackedPower - defPow) * 0.2;
+            const score = (cand.ownerId >= 0 ? 400 : 220) + (isRebelTarget ? 140 : 0) + (cand.isFamous ? 80 : 0) + ((cand.defenseVal || 0) < 60 ? 90 : 0) - pth.length * (isRebelTarget ? 28 : 60) + (stackedPower - defPow) * 0.2;
             if (score > bestScore) { bestScore = score; bestTarget = cand.id; }
           }
         }
 
         if (bestTarget !== null) {
-          for (const o of groupList) {
-            if (orderMarchPath(state, o, bestTarget, false)) orderedThisTick.add(o.id);
+          if (orderGroupMarchPath(state, groupList, bestTarget) > 0) {
+            for (const o of groupList) orderedThisTick.add(o.id);
           }
           continue;
         }
 
-        // Step D: Reclaim adjacent Lv.-1 wilderness or ancient famous ruin (Suzerain stops expanding at 3 cities)
+        // Step D: Reclaim adjacent Lv.-1 wilderness or ancient famous ruin (or free pickup of paused foreign reclamation)
         if (nat.isSuzerain && eco.myCities.length >= 3) continue;
-        const wildNb = curNode.neighbors.find(id =>
-          (state.nodes[id].level === -1 || (state.nodes[id].level < 0 && state.nodes[id].isFamousRuin)) &&
-          !state.nodes[id].task
-        );
+        const wildNb = curNode.neighbors.find(id => {
+          const wn = state.nodes[id];
+          if (!(wn.level === -1 || (wn.level < 0 && wn.isFamousRuin))) return false;
+          if (!wn.task) return true;
+          if (wn.task.kind === 'reclaim' && wn.task.byNationId !== nat.id) {
+            const ownerHere = state.legions.some(o => !o.disbanded && !o.exiled && o.nationId === wn.task.byNationId && o.nodeId === wn.id && o.targetNodeId === null);
+            return !ownerHere;
+          }
+          return false;
+        });
         if (wildNb !== undefined) {
           const wn = state.nodes[wildNb];
           const wMeta = LGZ.LEVEL_META[String(wn.level)];
-          if (wMeta && nat.gold >= wMeta.clearCost + 90) {
+          const isTakeover = !!(wn.task && wn.task.kind === 'reclaim' && wn.task.byNationId !== nat.id);
+          if (wMeta && (isTakeover || nat.gold >= wMeta.clearCost + 90)) {
             if (orderMarchPath(state, l, wildNb, false)) {
-              nat.gold -= wMeta.clearCost;
-              wn.task = { kind: 'reclaim', byNationId: nat.id, elapsed: 0, duration: wMeta.clearTime };
+              if (isTakeover) {
+                wn.task.byNationId = nat.id;
+              } else {
+                nat.gold -= wMeta.clearCost;
+                wn.task = { kind: 'reclaim', byNationId: nat.id, elapsed: 0, duration: wMeta.clearTime };
+              }
               orderedThisTick.add(l.id);
               continue;
             }
@@ -2044,8 +2184,8 @@ window.LGZ = window.LGZ || {};
     syncIds, getBarracksLevel, getRecruitSpeedMul, pickLegionSkill, addLegionXp, totalTroops, getLegionCombatPower, getLegionCap, getLegionMaxGrain, getLegionUpkeepPerSec, getLegionMonthlyUpkeep, getLegionSpeed, getCompGoldCost,
     campsToComp, ratiosToComp, getAvailableDraftPop, deductPopulation, returnPopulation,
     findNodePath, estimatePathDays,
-    createLegion, expandLegion, shrinkLegion, renameLegion, disbandLegion, recallLegion,
-    canStationAt, orderMarchPath, triggerRetreat, isPassSupplied, getCityWallLevel, getCityGarrisonPower, getSackPreview, sackCity, razeCity,
+    createLegion, expandLegion, shrinkLegion, getReorgPreview, reorgLegion, renameLegion, disbandLegion, recallLegion,
+    canStationAt, orderMarchPath, orderGroupMarchPath, triggerRetreat, isPassSupplied, getCityWallLevel, getCityGarrisonPower, getSackPreview, sackCity, razeCity,
     initMinorGarrisons, spawnBarbarianInvasion, tickBarbarianInvasions, tickMilitary, tickAI
   };
 })();

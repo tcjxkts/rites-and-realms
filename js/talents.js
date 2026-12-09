@@ -211,9 +211,10 @@ window.LGZ = window.LGZ || {};
 
   function rollThreeTraits(rng) {
     const r = rng || Math.random;
-    // Weighted pool: national is rarer (~7% per slot), flaw (~18%), others balanced
+    // Weighted pool: national is rare (~2.4% per slot, max 1 per talent -> ~7% overall), flaw (~18%), others balanced
     const picked = [];
     const usedIds = new Set();
+    let hasNational = false;
     const byCat = {
       debate: TRAITS.filter(t => t.cat === 'debate'),
       military: TRAITS.filter(t => t.cat === 'military'),
@@ -226,16 +227,17 @@ window.LGZ = window.LGZ || {};
       while (tries++ < 30) {
         const roll = r();
         let cat = 'govern';
-        if (roll < 0.07) cat = 'national';
-        else if (roll < 0.25) cat = 'flaw';
-        else if (roll < 0.49) cat = 'debate';
-        else if (roll < 0.74) cat = 'military';
+        if (!hasNational && roll < 0.024) cat = 'national';
+        else if (roll < 0.204) cat = 'flaw';
+        else if (roll < 0.46) cat = 'debate';
+        else if (roll < 0.73) cat = 'military';
         else cat = 'govern';
         const pool = byCat[cat];
         const cand = pool[Math.floor(r() * pool.length)];
         if (cand && !usedIds.has(cand.id)) {
           usedIds.add(cand.id);
           picked.push(cand.id);
+          if (cat === 'national') hasNational = true;
           break;
         }
       }
@@ -711,7 +713,7 @@ window.LGZ = window.LGZ || {};
     const nat = state.nations[nationId];
     if (!nat || nat.eliminated) return null;
     const oldM = nat.monarch;
-    const daySec = LGZ.DAY_SEC || (240 / 90);
+    const daySec = LGZ.DAY_SEC || (150 / 90);
     const elapsedYears = Math.floor(Math.floor((state.elapsedSec || 0) / daySec) / 360);
     const curAbsYear = (state.baseYear || 400) + elapsedYears;
 

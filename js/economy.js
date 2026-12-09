@@ -73,14 +73,16 @@ window.LGZ = window.LGZ || {};
     if (!nat || nat.isSuzerain || nat.nomadic) {
       return { goldPerMonth: 0, grainPerMonth: 0, tier };
     }
-    const goldPerMonth = Math.round(tier.goldFlat + (grossGoldMo || 0) * tier.goldPct);
-    const grainPerMonth = Math.round(tier.grainFlat + (grossGrainMo || 0) * tier.grainPct);
+    const flatScale = (LGZ.MONTH_SEC || 50) / 80;
+    const goldPerMonth = Math.round(tier.goldFlat * flatScale + (grossGoldMo || 0) * tier.goldPct);
+    const grainPerMonth = Math.round(tier.grainFlat * flatScale + (grossGrainMo || 0) * tier.grainPct);
     return { goldPerMonth, grainPerMonth, tier };
   }
 
   function getCityCivGrainPerMonth(c) {
     if (!c || c.level <= 0) return 0;
-    return Math.round((c.pop || 0) * 0.064); // 1x civilian ration = 64 grain per 1000 pop per month
+    const flatScale = (LGZ.MONTH_SEC || 50) / 80;
+    return Math.round((c.pop || 0) * 0.064 * flatScale);
   }
 
   function getTaskGrainCost(goldCost) {
@@ -130,7 +132,7 @@ window.LGZ = window.LGZ || {};
     }
 
     const laborRatio = 0.6 + 0.4 * Math.min(1.2, totalPop / Math.max(1, myCities.length * 1000));
-    const monthSec = LGZ.MONTH_SEC || 80;
+    const monthSec = LGZ.MONTH_SEC || 50;
     const mScale = monthSec / 60;
     let grainPerMonth = 0, goldPerMonth = 0, civGrainPerMonth = 0;
 
@@ -215,7 +217,7 @@ window.LGZ = window.LGZ || {};
       }
     }
     const laborRatio = 0.6 + 0.4 * Math.min(1.2, (eco.totalPop || c.pop) / Math.max(1, (eco.myCities.length || 1) * 1000));
-    const mScale = (LGZ.MONTH_SEC || 80) / 60;
+    const mScale = (LGZ.MONTH_SEC || 50) / 60;
     const isCap = isCapitalOrRoyalSeat(nat, c);
     const lMul = (nat && nat.isLucky) ? 2 : 1;
     const acMul = getAcademyMul(c);
@@ -249,6 +251,28 @@ window.LGZ = window.LGZ || {};
   function getBuildingTime(type, nextLevel) {
     const bm = LGZ.BUILDINGS[type];
     return Math.round(bm.baseTime + (nextLevel - 1) * 15);
+  }
+
+  function getPassConvertPreview(state, node) {
+    if (!node) return { refund: 0, demolishedNames: [], overflowPop: 0, passCap: 500 };
+    const keepTypes = ['granary', 'defense', 'barracks'];
+    let refund = 0;
+    const demolishedNames = [];
+    for (const b of (node.buildings || [])) {
+      if (keepTypes.includes(b.type)) continue;
+      let spent = 0;
+      for (let lv = 1; lv <= b.level; lv++) spent += getBuildingCost(b.type, lv);
+      refund += Math.round(spent * 0.5);
+      const bm = LGZ.BUILDINGS[b.type];
+      demolishedNames.push(bm ? `${bm.name} Lv.${b.level}` : b.type);
+    }
+    const simNode = Object.assign({}, node, {
+      isPass: true, level: 2,
+      buildings: (node.buildings || []).filter(b => keepTypes.includes(b.type))
+    });
+    const passCap = getCityPopCap(state, simNode);
+    const overflowPop = Math.max(0, Math.floor((node.pop || 0) - passCap));
+    return { refund, demolishedNames, overflowPop, passCap };
   }
 
   /* ==================== BUILD QUEUE & DEMOLITION ==================== */
@@ -336,7 +360,7 @@ window.LGZ = window.LGZ || {};
   }
 
   function tickEconomy(state, dt, onEvent) {
-    const monthSec = LGZ.MONTH_SEC || 80;
+    const monthSec = LGZ.MONTH_SEC || 50;
     for (const nat of state.nations) {
       if (nat.eliminated) continue;
       const eco = computeNationEconomy(state, nat.id);
@@ -375,7 +399,8 @@ window.LGZ = window.LGZ || {};
       }
       const courtRepRate = (courtTier && !nat.isSuzerain && !nat.nomadic) ? ((courtTier.repPerMonth || 0) / monthSec) : 0;
       if (LGZ.Diplomacy) {
-        const repGain = ((nat.reputation || 0) < 0 ? acTotal * 0.025 : 0) + (aura.natRepRate || 0) + courtRepRate;
+        const curRep = nat.reputation !== undefined ? nat.reputation : 50;
+        const repGain = (curRep < 50 ? acTotal * 0.0125 : 0) + (aura.natRepRate || 0) + courtRepRate;
         if (repGain !== 0) LGZ.Diplomacy.adjustReputation(state, nat.id, repGain * dt);
         if (!nat.isSuzerain && eco.myCities.length >= 5) {
           const prevPeak = nat.maxCitiesReached || 4;
@@ -522,7 +547,7 @@ window.LGZ = window.LGZ || {};
     }
 
     // Slow organic self-development for peaceful gray minor city-states (ownerId === -2)
-    const daySec = LGZ.DAY_SEC || 2.6667;
+    const daySec = LGZ.DAY_SEC || (150 / 90);
     for (const mn of state.nodes) {
       if (mn.ownerId !== -2 || mn.level <= 0 || state.battles[mn.id]) continue;
       const cap = getCityPopCap(state, mn);
@@ -631,20 +656,37 @@ window.LGZ = window.LGZ || {};
             }
           }
         } else if (task.kind === 'promote_city') {
-          n.level = task.targetLevel; n.isPass = false; n.defenseVal += 45;
+          const wasPass = !!n.isPass;
+          n.level = task.targetLevel; n.isPass = false;
+          if (wasPass) {
+            const defLvl = (n.buildings.find(b => b.type === 'defense') || { level: 0 }).level;
+            n.defenseVal = Math.min(n.defenseVal, 160 + defLvl * 45);
+          } else {
+            n.defenseVal += 45;
+          }
           if (onEvent && n.ownerId === state.playerNationId) {
             onEvent({
-              title: `${LGZ.getDisplayName(n)}晉升為${LGZ.LEVEL_META[String(n.level)].title}`,
+              title: wasPass
+                ? `${LGZ.getDisplayName(n)}改制為${LGZ.LEVEL_META[String(n.level)].title}`
+                : `${LGZ.getDisplayName(n)}晉升為${LGZ.LEVEL_META[String(n.level)].title}`,
               severity: 'important', nodeId: n.id, nationId: n.ownerId
             });
           }
         } else if (task.kind === 'promote_pass') {
-          n.isPass = true; n.level = 2; n.defenseVal += 115;
-          n.pop = Math.min(n.pop, getCityPopCap(state, n));
+          const prev = getPassConvertPreview(state, n);
+          const ownerNat = n.ownerId >= 0 ? state.nations[n.ownerId] : null;
+          if (ownerNat && prev.refund > 0) ownerNat.gold += prev.refund;
+          n.isPass = true; n.level = 2;
           n.buildings = n.buildings.filter(b => ['granary', 'defense', 'barracks'].includes(b.type));
+          const defLvl = (n.buildings.find(b => b.type === 'defense') || { level: 0 }).level;
+          n.defenseVal = Math.max(n.defenseVal, 800 + defLvl * 45);
+          n.pop = Math.min(n.pop, getCityPopCap(state, n));
           if (onEvent && n.ownerId === state.playerNationId) {
+            const notes = [];
+            if (prev.refund > 0) notes.push(`拆遷補償 +${prev.refund} 金`);
+            if (prev.overflowPop > 0) notes.push(`遣散餘民 ${prev.overflowPop} 人`);
             onEvent({
-              title: `${LGZ.getDisplayName(n)}關隘築成`,
+              title: `${LGZ.getDisplayName(n)}關隘築成${notes.length ? '（' + notes.join(' · ') + '）' : ''}`,
               severity: 'important', nodeId: n.id, nationId: n.ownerId
             });
           }
@@ -721,15 +763,15 @@ window.LGZ = window.LGZ || {};
     const ch = rawName[0];
     const mp = LGZ.MINOR_PERSONALITIES || ['pacifist', 'merchant', 'isolationist'];
     const personality = mp[Math.floor(Math.random() * mp.length)];
-    const daySec = LGZ.DAY_SEC || (240 / 90);
+    const daySec = LGZ.DAY_SEC || (150 / 90);
     const curAbsYear = (state.baseYear || 400) + Math.floor(Math.floor((state.elapsedSec || 0) / daySec) / 360);
 
     const nat = {
       id: newId, char: ch, name: fullName, colorIdx, color: LGZ.NATION_COLORS[colorIdx],
       isPlayer: false, isSuzerain: false, isMinorAwakened: true, roleLabel: '新興小邦',
-      personality, reputation: 5, isLucky: false, eliminated: false,
+      personality, reputation: 52, isLucky: false, eliminated: false,
       gold: 420, grain: 650, grainCap: 1500,
-      capitalId: node.id, aiTimer: 10, allowForcedDraft: false
+      capitalId: node.id, aiTimer: 10
     };
     nat.monarch = LGZ.generateMonarch(nat, Math.random, curAbsYear);
     state.nations.push(nat);
@@ -806,30 +848,46 @@ window.LGZ = window.LGZ || {};
     return nat;
   }
 
+  function readSlotMeta(slot) {
+    try {
+      const raw = localStorage.getItem(SAVE_PREFIX + slot);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+      return { slot, savedAt: obj.savedAt, savedTs: obj.savedTs || 0, nationName: obj.nationName, yearText: obj.yearText, cityCount: obj.cityCount, size: obj.cfg && obj.cfg.size };
+    } catch (e) { return null; }
+  }
+
   function listSaveSlots() {
     const slots = [];
     for (let i = 1; i <= 4; i++) {
-      let meta = null;
-      try {
-        const raw = localStorage.getItem(SAVE_PREFIX + i);
-        if (raw) {
-          const obj = JSON.parse(raw);
-          meta = { slot: i, savedAt: obj.savedAt, nationName: obj.nationName, yearText: obj.yearText, cityCount: obj.cityCount, size: obj.cfg.size };
-        }
-      } catch (e) {}
-      slots.push({ slot: i, meta });
+      slots.push({ slot: i, meta: readSlotMeta(i) });
     }
     return slots;
+  }
+
+  function getAutoSaveMeta() {
+    return readSlotMeta('auto');
+  }
+
+  function getNewestSaveSlot() {
+    const cands = [readSlotMeta('auto'), ...listSaveSlots().map(s => s.meta)].filter(Boolean);
+    if (!cands.length) return null;
+    cands.sort((a, b) => (b.savedTs || 0) - (a.savedTs || 0));
+    return cands[0];
   }
 
   function saveToSlot(slot, state, cfg) {
     const nat = state.nations[state.playerNationId];
     const myCities = state.nodes.filter(n => n.ownerId === state.playerNationId && n.level > 0).length;
-    const totalDays = Math.floor(state.elapsedSec / (LGZ.DAY_SEC || 2.6667));
+    const totalDays = Math.floor(state.elapsedSec / (LGZ.DAY_SEC || (150 / 90)));
     const totalMonths = Math.floor(totalDays / 30);
-    const yearText = `第${Math.floor(totalMonths / 12) + 1}年 ${LGZ.SEASONS[totalMonths % 12]}`;
+    const absYear = (state.baseYear || 400) + Math.floor(totalMonths / 12);
+    const dynChar = state.royalDynasty ? state.royalDynasty[0] + ' ' : '';
+    const yearText = `${dynChar}${absYear}年 ${LGZ.SEASONS[totalMonths % 12]}`;
     const payload = {
-      v: '1.0',
+      v: '1.1.2',
+      repScaleV2: true,
+      savedTs: Date.now(),
       savedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       nationName: nat.name, yearText, cityCount: myCities,
       seed: state.seed, cfg: Object.assign({}, cfg), elapsedSec: state.elapsedSec,
@@ -849,6 +907,7 @@ window.LGZ = window.LGZ || {};
       envoyRoster: state.envoyRoster || {},
       caravans: state.caravans,
       summit: state.summit,
+      royalCoalition: state.royalCoalition || null,
       chronicle: state.chronicle || [],
       nodes: state.nodes.map(n => ({
         id: n.id, ownerId: n.ownerId, level: n.level, isPass: n.isPass, governorId: n.governorId || null,
@@ -875,7 +934,8 @@ window.LGZ = window.LGZ || {};
     getCityPopCap, getCityPopRateMul, getCourtUpkeep, getCityCivGrainPerMonth,
     getTaskGrainCost, getTaskCorveePop,
     computeNationEconomy, getCityYields, getLocalGrainCap, getBuildingCost, getBuildingTime,
+    getPassConvertPreview,
     enqueueCityTask, cancelQueuedTask, demolishBuilding,
-    tickEconomy, promoteMinorToNation, listSaveSlots, saveToSlot, loadFromSlot, deleteSlot
+    tickEconomy, promoteMinorToNation, listSaveSlots, getAutoSaveMeta, getNewestSaveSlot, saveToSlot, loadFromSlot, deleteSlot
   };
 })();

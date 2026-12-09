@@ -137,11 +137,11 @@ LGZ.MAP_LENSES = [
 ];
 
 LGZ.RELATION_TIERS = [
-  { min: 60,   name: '莫逆', color: '#2f7d5b' },
-  { min: 20,   name: '友善', color: '#2c6694' },
-  { min: -19,  name: '中立', color: '#6e6659' },
-  { min: -59,  name: '猜忌', color: '#b58024' },
-  { min: -100, name: '仇讎', color: '#a8382e' }
+  { min: 60,   name: '親睦', color: '#2f7d5b' },
+  { min: 20,   name: '交好', color: '#2c6694' },
+  { min: -19,  name: '平交', color: '#6e6659' },
+  { min: -59,  name: '疏離', color: '#b58024' },
+  { min: -100, name: '仇隙', color: '#a8382e' }
 ];
 
 LGZ.getRelationTier = function(val) {
@@ -334,9 +334,9 @@ LGZ.SUMMIT_POEMS = [
   { id: 'crude_land',  style: 'crude', title: '粗豪分贓', text: '「聽君一席話，不如看半本糧帳——咱們明人別說暗話，旁邊荒地歸誰？」', baseScore: -4 }
 ];
 
-// 4 minutes per 90-day Season at 1x -> 240s / 90 = 2.6667 real-seconds per game-day
-LGZ.DAY_SEC = 240 / 90;
-LGZ.MONTH_SEC = 80; // 30 game-days = 1 game-month
+// 2.5 minutes per 90-day Season at 1x -> 150s / 90 = 1.6667 real-seconds per game-day (10 min/year @ 1x)
+LGZ.DAY_SEC = 150 / 90;
+LGZ.MONTH_SEC = 50; // 30 game-days = 1 game-month
 
 LGZ.WEATHER_META = {
   clear: { name: '晴朗', desc: '風調雨順，行止如常' },
@@ -384,4 +384,4 @@ LGZ.getWeatherEffect = function(state) {
   return { name: '寒晴', grainMul: 1.0, marchMul: 0.90, foreignUpkeepMul: 1.10, desc: '嚴冬凜冽，行軍稍滯且境外轉運耗糧漸增' };
 };
 
-LGZ.secToDays = function(sec) { return Math.max(1, Math.ceil((sec || 0) / (LGZ.DAY_SEC || 2.6667))); };
+LGZ.secToDays = function(sec) { return Math.max(1, Math.ceil((sec || 0) / (LGZ.DAY_SEC || (150 / 90)))); };

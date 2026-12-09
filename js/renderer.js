@@ -213,7 +213,7 @@ window.LGZ = window.LGZ || {};
     const lvlMeta = (!n.isPass && n.level >= 1 && n.level <= 3) ? LGZ.LEVEL_META[String(n.level)] : null;
     const canUp = n.ownerId === state.playerNationId && !n.task && lvlMeta && lvlMeta.upReq && (n.pop || 0) >= lvlMeta.upReq;
     const upW = canUp ? 14 : 0;
-    const autoW = (n.ownerId === state.playerNationId && n.autoGov) ? 9 : 0;
+    const autoW = (n.ownerId === state.playerNationId && n.autoGov) ? 14 : 0;
     const pw = tw + sealW + capTagW + upW + autoW + 13, ph = 18.5, py = plinthR * 0.54 + 8;
 
     ctx.fillStyle = royalSeat ? 'rgba(255, 248, 224, 0.96)' : (isPlayerCapital ? 'rgba(255, 250, 236, 0.94)' : 'rgba(252, 250, 245, 0.84)');
@@ -253,8 +253,12 @@ window.LGZ = window.LGZ || {};
       ctx.fillText('升', uxTag + 6, py + 9.5);
     }
     if (autoW > 0) {
-      ctx.fillStyle = '#2f7d5b';
-      ctx.beginPath(); ctx.arc(pw * 0.5 - 6, py + ph * 0.5, 2.7, 0, Math.PI * 2); ctx.fill();
+      const axTag = pw * 0.5 - 14;
+      ctx.fillStyle = '#347362';
+      ctx.beginPath(); ctx.roundRect(axTag, py + 3.0, 12, 12.5, 3); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 8.5px "Noto Serif TC", serif';
+      ctx.fillText('代', axTag + 6, py + 9.5);
     }
 
     ctx.restore();
@@ -320,10 +324,20 @@ window.LGZ = window.LGZ || {};
     const selIds = state.selectedLegionIds || [];
     const anySel = legions.some(l => selIds.includes(l.id));
     const anyMob = legions.some(l => l.mobilizeRem > 0);
-    const x = n.x - 26, y = n.y + 11;
+    const anyScout = legions.some(l => (l.stationDays || 0) >= 30 && !l.exiled && l.mobilizeRem <= 0);
+    const x = n.x - 32, y = n.y + 12;
 
     ctx.save();
     ctx.translate(x, y);
+
+    if (anyScout) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(47, 125, 91, 0.55)';
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([3.5, 3]);
+      ctx.beginPath(); ctx.arc(0, 0, 14.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
 
     if (anySel) {
       const pr = 16 + Math.sin(tSec * 5.2) * 2.2;
@@ -385,7 +399,7 @@ window.LGZ = window.LGZ || {};
     ctx.fillText(txt, -1, 16.6);
 
     ctx.restore();
-    state.hitTargets.garrisonBadges.push({ nodeId: n.id, legionIds: legions.map(l => l.id), x, y, r: 17 });
+    state.hitTargets.garrisonBadges.push({ nodeId: n.id, legionIds: legions.map(l => l.id), x, y, r: 20 });
   }
 
   // 2) Wilderness Encampment (Command Tent + Palisade + Pennant)
@@ -396,11 +410,21 @@ window.LGZ = window.LGZ || {};
     const totalT = legions.reduce((s, l) => s + LGZ.Military.totalTroops(l.troops), 0);
     const selIds = state.selectedLegionIds || [];
     const anySel = legions.some(l => selIds.includes(l.id));
+    const anyScout = legions.some(l => (l.stationDays || 0) >= 30 && !l.exiled && l.mobilizeRem <= 0);
     const isReclaiming = n.task && n.task.kind === 'reclaim' && n.task.byNationId === first.nationId;
-    const x = n.x + 22, y = n.y + 7;
+    const x = n.x + 27, y = n.y + 8;
 
     ctx.save();
     ctx.translate(x, y);
+
+    if (anyScout) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(47, 125, 91, 0.55)';
+      ctx.lineWidth = 1.25;
+      ctx.setLineDash([3.5, 3]);
+      ctx.beginPath(); ctx.arc(0, 0, 15.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
 
     if (anySel) {
       const pr = 17 + Math.sin(tSec * 5.2) * 2.2;
@@ -462,7 +486,7 @@ window.LGZ = window.LGZ || {};
     ctx.fillText(txt, 0, 13.6);
 
     ctx.restore();
-    state.hitTargets.wildCamps.push({ nodeId: n.id, legionIds: legions.map(l => l.id), x, y, r: 17 });
+    state.hitTargets.wildCamps.push({ nodeId: n.id, legionIds: legions.map(l => l.id), x, y, r: 20 });
   }
 
   const portraitImgCache = new Map();
@@ -1252,24 +1276,58 @@ window.LGZ = window.LGZ || {};
       ctx.beginPath(); ctx.ellipse(cl.x, cl.y, rxC, ryC, 0, 0, Math.PI * 2); ctx.fill();
     }
 
-    // 10) Fog of War
+    // 10) Fog of War (Offscreen punch-out mask so shroud never buries adjacent clear/mist nodes)
     if (cfg.fog !== 'open') {
-      for (const n of state.nodes) {
-        const vis = visMap[n.id];
-        if (vis === 'clear') continue;
-        ctx.save();
-        const rad = vis === 'shroud' ? 245 : 130;
-        const grad = ctx.createRadialGradient(n.x, n.y, 20, n.x, n.y, rad);
-        if (vis === 'shroud') {
-          grad.addColorStop(0, 'rgba(238, 234, 226, 0.95)');
-          grad.addColorStop(0.6, 'rgba(238, 234, 226, 0.80)');
-          grad.addColorStop(1, 'rgba(238, 234, 226, 0)');
-        } else {
-          grad.addColorStop(0, 'rgba(246, 242, 234, 0.36)');
-          grad.addColorStop(1, 'rgba(246, 242, 234, 0)');
+      const fs = 0.25;
+      const fw = Math.max(1, Math.ceil((state.worldW || 2400) * fs));
+      const fh = Math.max(1, Math.ceil((state.worldH || 1600) * fs));
+      if (!state.fogCanvas || state.fogCanvas.width !== fw || state.fogCanvas.height !== fh) {
+        state.fogCanvas = document.createElement('canvas');
+        state.fogCanvas.width = fw;
+        state.fogCanvas.height = fh;
+      }
+      const fctx = state.fogCanvas.getContext('2d');
+      if (fctx) {
+        fctx.clearRect(0, 0, fw, fh);
+        fctx.globalCompositeOperation = 'source-over';
+        let hasShroud = false;
+        for (const n of state.nodes) {
+          if (visMap[n.id] !== 'shroud') continue;
+          hasShroud = true;
+          const fx = n.x * fs, fy = n.y * fs, fr = 245 * fs;
+          const g = fctx.createRadialGradient(fx, fy, 16 * fs, fx, fy, fr);
+          g.addColorStop(0, 'rgba(238, 234, 226, 0.96)');
+          g.addColorStop(0.62, 'rgba(238, 234, 226, 0.82)');
+          g.addColorStop(1, 'rgba(238, 234, 226, 0)');
+          fctx.fillStyle = g;
+          fctx.beginPath(); fctx.arc(fx, fy, fr, 0, Math.PI * 2); fctx.fill();
         }
+        if (hasShroud) {
+          fctx.globalCompositeOperation = 'destination-out';
+          for (const n of state.nodes) {
+            const vis = visMap[n.id];
+            if (vis === 'shroud') continue;
+            const fx = n.x * fs, fy = n.y * fs;
+            const fr = (vis === 'clear' ? 140 : 92) * fs;
+            const g = fctx.createRadialGradient(fx, fy, 18 * fs, fx, fy, fr);
+            g.addColorStop(0, vis === 'clear' ? 'rgba(0,0,0,1)' : 'rgba(0,0,0,0.88)');
+            g.addColorStop(0.68, vis === 'clear' ? 'rgba(0,0,0,0.88)' : 'rgba(0,0,0,0.55)');
+            g.addColorStop(1, 'rgba(0,0,0,0)');
+            fctx.fillStyle = g;
+            fctx.beginPath(); fctx.arc(fx, fy, fr, 0, Math.PI * 2); fctx.fill();
+          }
+          fctx.globalCompositeOperation = 'source-over';
+          ctx.drawImage(state.fogCanvas, 0, 0, state.worldW || 2400, state.worldH || 1600);
+        }
+      }
+      for (const n of state.nodes) {
+        if (visMap[n.id] !== 'mist') continue;
+        ctx.save();
+        const grad = ctx.createRadialGradient(n.x, n.y, 18, n.x, n.y, 125);
+        grad.addColorStop(0, 'rgba(246, 242, 234, 0.34)');
+        grad.addColorStop(1, 'rgba(246, 242, 234, 0)');
         ctx.fillStyle = grad;
-        ctx.beginPath(); ctx.arc(n.x, n.y, rad, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(n.x, n.y, 125, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
     }
