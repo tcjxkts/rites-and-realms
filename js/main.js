@@ -81,6 +81,7 @@ window.LGZ = window.LGZ || {};
     envoys: [],
     caravans: [],
     dipTab: 'envoys',
+    talentSubTab: 'court',
     dipPickerFor: null,
     audSession: null,
     envoyRoster: {},
@@ -656,7 +657,7 @@ window.LGZ = window.LGZ || {};
     state.lastKnownLegionCap = undefined;
     state.nextMinorNationDay = 180 + Math.floor(rng() * 90);
     state.minorNationsFormed = 0;
-    state.nextBarbarianDay = 120;
+    state.nextBarbarianDay = cfg.scenario === 'prosperous_feudal' ? 360 : (cfg.scenario === 'chaos_horde' ? 180 : 240);
     state.factionOverlay = null;
     state.marchMode = false;
 
@@ -1177,6 +1178,10 @@ window.LGZ = window.LGZ || {};
         if (!next.deathInfo) continue;
         openDeathModal(next.deathInfo);
         modalId = 'life-event-modal';
+      } else if (next.kind === 'talent_retire') {
+        if (!next.retireInfo) continue;
+        openRetireModal(next.retireInfo);
+        modalId = 'life-event-modal';
       } else if (next.kind === 'appointment') {
         if (!next.talent) continue;
         openAppointmentModal(next.talent, next.role, next.targetLabel, next.isPromoted, next.hireCost);
@@ -1319,6 +1324,7 @@ window.LGZ = window.LGZ || {};
     else if (ev.kind === 'pick_envoy') enqueueDecisionModal({ kind: 'pick_envoy' });
     else if (ev.kind === 'pick_governor' && ev.nodeId !== null) enqueueDecisionModal({ kind: 'pick_governor', nodeId: ev.nodeId });
     else if (ev.kind === 'talent_death' && ev.deathInfo) { if (Sound.triggerCue) Sound.triggerCue('tragedy'); enqueueDecisionModal({ kind: 'talent_death', deathInfo: ev.deathInfo }); }
+    else if (ev.kind === 'talent_retire' && ev.retireInfo) { enqueueDecisionModal({ kind: 'talent_retire', retireInfo: ev.retireInfo }); }
     else if (ev.kind === 'monarch_deficit') showMonarchToast('deficit');
     else if (ev.kind === 'monarch_hegemon') showMonarchToast('hegemon');
   }
@@ -1348,7 +1354,7 @@ window.LGZ = window.LGZ || {};
         <div class="ev-body">
           <div class="ev-title">${ev.title}</div>
           <div class="ev-meta">${ev.timeText}${ev.nodeId !== null ? ' · 點擊前往' : ''}</div>
-          ${ev.kind === 'suzerain_mediate' ? '<div style="display:flex;gap:5px;margin-top:4px;"><button class="ev-inline-btn" data-med="accept" data-act-title="奉詔停戰" data-act-body="奉詔停戰並撤出敵境；若對方抗詔，戰事雖續但我方免罰反得聲譽 +2。" data-act-meta="雙方奉詔則停戰 · 天下禮法 +2">奉詔停戰</button><button class="ev-inline-btn" data-med="refuse" data-act-title="抗詔拒命" data-act-body="無視天子詔書繼續征伐，將重損國際聲譽與王室好感。" data-act-meta="抗詔重罰：聲譽 -8 · 禮法 -3">抗詔拒命</button></div>' : ''}
+          ${ev.kind === 'suzerain_mediate' ? '<div style="display:flex;gap:5px;margin-top:4px;"><button class="ev-inline-btn" data-med="accept" data-act-title="奉詔停戰" data-act-body="奉詔停戰並撤出敵境；若對方抗詔，戰事雖續但我方免罰反得聲譽 +2。" data-act-meta="雙方奉詔則停戰 · 天下禮法 +2">奉詔停戰</button><button class="ev-inline-btn" data-med="refuse" data-act-title="抗詔拒命" data-act-body="無視天子詔書繼續征伐，將隨抗詔次數加重懲罰；滿三詔將遭「天子震怒・貶爵奪禮」，若王室好感過低更將引來最後通牒。" data-act-meta="一/二/三詔逐級加重 · 損聲譽、王室好感與禮法">抗詔拒命</button></div>' : ''}
           ${ev.kind === 'ai_proposal' ? '<div style="display:flex;gap:5px;margin-top:4px;"><button class="ev-inline-btn" data-prop="accept">同意</button><button class="ev-inline-btn" data-prop="refuse">婉拒</button></div>' : ''}
         </div>
         <button class="ev-dismiss" title="關閉">×</button>
@@ -1540,13 +1546,17 @@ window.LGZ = window.LGZ || {};
 
     const envUsed = state.envoys.filter(e => e.nationId === pid).length;
     const envCap = Dip.getEnvoyCap(state, pid);
+    const envRosterLen = (state.envoyRoster && state.envoyRoster[pid]) ? state.envoyRoster[pid].length : 0;
     const envIdle = Math.max(0, envCap - envUsed);
     const activeBattles = Object.values(state.battles).filter(b => b.atkId === pid || b.defId === pid).length;
     const spLegions = activeLegions.filter(l => (l.skillPoints || 0) > 0);
+    const pendingRewards = LGZ.Talents ? LGZ.Talents.getCourtTalents(state, pid).filter(t => t.pendingReward).length : 0;
     const gLegBtn = document.getElementById('gnav-legions');
     if (gLegBtn) gLegBtn.classList.toggle('has-dot', !state.spectatorMode && spLegions.length > 0);
     const gEnvBtn = document.getElementById('gnav-envoys');
-    if (gEnvBtn) gEnvBtn.classList.toggle('has-dot', !state.spectatorMode && envIdle > 0);
+    if (gEnvBtn) gEnvBtn.classList.toggle('has-dot', !state.spectatorMode && (envIdle > 0 || envRosterLen < envCap));
+    const gTalBtn = document.getElementById('gnav-talents');
+    if (gTalBtn) gTalBtn.classList.toggle('has-dot', !state.spectatorMode && pendingRewards > 0);
 
     const clkEl = document.getElementById('clock-display');
     const cal = getCalendarInfo();
@@ -1612,9 +1622,9 @@ window.LGZ = window.LGZ || {};
       const rq = LGZ.getRitualQualitative ? LGZ.getRitualQualitative(rit) : { title: '天下禮法', summary: '維繫王室威望與諸侯秩序。', color: 'var(--gold)' };
       let nextSumHint = '王室存續時每數年召諸侯朝饗一次';
       if (state.summit && state.summit.phase !== 'idle') {
-        nextSumHint = '天子朝饗進行中（點擊左上「★ 朝饗」）';
-      } else if (state.summit && state.summit.nextAt) {
-        const remDays = Math.max(1, LGZ.secToDays(Math.max(0, state.summit.nextAt - (state.elapsedSec || 0))));
+        nextSumHint = '天子朝饗進行中（點擊左上「朝饗」）';
+      } else if (state.summit && state.summit.nextTimer > 0) {
+        const remDays = Math.max(1, LGZ.secToDays(Math.max(0, state.summit.nextTimer)));
         nextSumHint = `預計約 ${remDays} 日後召開下次朝饗`;
       }
       card.innerHTML = `
@@ -1733,7 +1743,7 @@ window.LGZ = window.LGZ || {};
       const capHint = curCap >= 6 ? '已達常備軍團上限（6 支）' : `再拓 ${nextNeed} 座城邑可增編第 ${curCap + 1} 支軍團`;
       card.innerHTML = `
         <div class="thc-title"><span>軍 · 軍團總覽</span><span style="font-family:var(--mono);">${activeLegions.length}/${curCap} 支</span></div>
-        ${spList.length ? `<div class="thc-row" style="color:#7a5210;"><span>★ 待分配技藝</span><strong>${spList.length} 支軍團</strong></div>` : ''}
+        ${spList.length ? `<div class="thc-row" style="color:#7a5210;"><span>〔待分配技藝〕</span><strong>${spList.length} 支軍團</strong></div>` : ''}
         <div class="thc-row"><span>現役總兵力</span><strong>${totT.toLocaleString()}/${maxT.toLocaleString()}</strong></div>
         <div class="thc-row neg"><span>每月軍糧／軍餉</span><strong>-${milG}糧 · -${milM}金</strong></div>
         <div class="thc-hint">${spList.length ? '點擊前往軍團頁選擇技藝' : capHint}</div>
@@ -1748,13 +1758,15 @@ window.LGZ = window.LGZ || {};
         <div class="thc-hint">點擊管理使節與列國邦交</div>
       `;
     } else if (kind === 'gnav-talents') {
-      const employed = LGZ.Talents ? (state.talents || []).filter(t => t.alive && t.nationId === pid && t.role !== 'idle').length : 0;
+      const courtCnt = LGZ.Talents ? LGZ.Talents.getCourtTalents(state, pid).length : 0;
+      const retCnt = LGZ.Talents ? LGZ.Talents.getCourtRetainers(state, pid).length : 0;
       const idleCnt = LGZ.Talents ? LGZ.Talents.getVisibleIdleTalents(state, pid).length : 0;
       card.innerHTML = `
-        <div class="thc-title"><span>士 · 賢士名錄</span><span style="font-family:var(--mono);">在朝 ${employed}</span></div>
-        <div class="thc-row"><span>在野可徵賢士</span><strong>${idleCnt} 位</strong></div>
+        <div class="thc-title"><span>士 · 賢士名錄</span><span style="font-family:var(--mono);">在朝 ${courtCnt}</span></div>
+        <div class="thc-row"><span>在朝門客（待命）</span><strong>${retCnt} 位</strong></div>
+        <div class="thc-row"><span>境內在野賢士</span><strong>${idleCnt} 位</strong></div>
         <div class="thc-row neg"><span>百官每月俸祿</span><strong>-${eco.payrollPerMonth || 0} 金/月</strong></div>
-        <div class="thc-hint">點擊瀏覽在朝與在野賢士名錄</div>
+        <div class="thc-hint">點擊管理在朝群臣與延攬在野賢士</div>
       `;
     }
     card.classList.remove('hidden');
@@ -2071,14 +2083,65 @@ window.LGZ = window.LGZ || {};
     list.innerHTML = '';
 
     if (tab === 'cities') {
+      const pNat = state.nations[pid];
       const cities = state.nodes.filter(n => n.ownerId === pid && n.level > 0);
       if (!cities.length) {
         list.innerHTML = '<div style="font-size:11.5px;color:var(--ink-muted);padding:12px;text-align:center;">目前無所轄城邑</div>';
         return;
       }
+      const capId = pNat ? pNat.capitalId : -1;
+      cities.sort((a, b) => {
+        const aCap = a.id === capId ? 1 : 0, bCap = b.id === capId ? 1 : 0;
+        if (aCap !== bCap) return bCap - aCap;
+        const aBat = state.battles[a.id] ? 1 : 0, bBat = state.battles[b.id] ? 1 : 0;
+        if (aBat !== bBat) return bBat - aBat;
+        const aSp = (a.isFamous || a.isPass) ? 1 : 0, bSp = (b.isFamous || b.isPass) ? 1 : 0;
+        if (aSp !== bSp) return bSp - aSp;
+        if (a.level !== b.level) return b.level - a.level;
+        return (b.pop || 0) - (a.pop || 0);
+      });
+      const bldgShortMap = { farm: '農', market: '市', academy: '學', barracks: '兵', defense: '防', granary: '倉', mint: '鑄', workshop: '工', temple: '廟' };
       for (const c of cities) {
         const meta = c.isPass ? LGZ.LEVEL_META.pass : LGZ.LEVEL_META[String(c.level)];
         const inBattle = !!state.battles[c.id];
+        const isCap = c.id === capId;
+        const canUp = !c.isPass && !c.task && meta && meta.upReq && (c.pop || 0) >= meta.upReq;
+        const ft = c.isFamous ? LGZ.FAMOUS_TYPES[c.famousType || 'agri'] : null;
+
+        const tags = [];
+        if (isCap) tags.push(`<span class="city-tag cap">${pNat && pNat.isSuzerain ? '王京' : '國都'}</span>`);
+        if (c.isPass) tags.push('<span class="city-tag pass">關隘</span>');
+        if (ft) tags.push(`<span class="city-tag fam">名城·${ft.name}</span>`);
+
+        let gov = null;
+        if (LGZ.Talents) {
+          gov = (state.talents || []).find(t => t.nationId === pid && (
+            (t.role === 'governor' && t.roleTargetId === c.id) ||
+            (t.role === 'monarch' && LGZ.Talents.getMonarchGovernedCity && LGZ.Talents.getMonarchGovernedCity(state, t)?.id === c.id)
+          ));
+        }
+        let govHtml = '';
+        if (gov) {
+          const gRoleKey = (gov.role === 'monarch' && pNat && pNat.isSuzerain) ? 'suzerain' : gov.role;
+          const gTitle = gov.role === 'monarch' ? '國君親治' : '城主';
+          govHtml = `<div class="city-gov-row">${renderPortraitBtn(gov, gRoleKey, pNat ? pNat.color.fill : '#7d7466', 24)}<span><strong>${gTitle}</strong> · ${gov.name}</span></div>`;
+        } else {
+          govHtml = `<div class="city-gov-row"><span class="city-gov-vacant">城主虛席（待派）</span></div>`;
+        }
+
+        const maxSlots = c.isPass ? 0 : (meta.slots || 0);
+        const built = c.buildings || [];
+        const emptySlots = Math.max(0, maxSlots - built.length);
+        const bChips = built.map(b => {
+          const ch = bldgShortMap[b.type] || (LGZ.BUILDINGS[b.type]?.name || b.type).slice(0, 1);
+          return `<span class="city-bldg-chip">${ch}${b.level || 1}</span>`;
+        });
+        if (emptySlots > 0) {
+          bChips.push(`<span class="city-bldg-chip empty">空位 ${emptySlots}/${maxSlots}</span>`);
+        }
+        const bldgHtml = bChips.length ? `<div class="city-bldg-row">${bChips.join('')}</div>` : '';
+
+        const lowMorale = typeof c.morale === 'number' && c.morale < 45;
         let taskHtml = '';
         if (c.task) {
           const pct = Math.min(100, Math.round(c.task.elapsed / Math.max(1, c.task.duration) * 100));
@@ -2095,13 +2158,18 @@ window.LGZ = window.LGZ || {};
         el.className = 'roster-item';
         el.innerHTML = `
           <div class="roster-item-top">
-            <span>${LGZ.getDisplayName(c)}</span>
-            ${inBattle ? '<span class="status-chip battle">交戰中</span>' : `<span class="status-chip">${meta.title}</span>`}
+            <span style="display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;"><span>${LGZ.getDisplayName(c)}</span>${tags.join('')}</span>
+            <span style="display:inline-flex;align-items:center;gap:4px;flex-shrink:0;">
+              ${canUp ? '<span class="city-tag up">可晉升</span>' : ''}
+              ${inBattle ? '<span class="status-chip battle">交戰中</span>' : `<span class="status-chip">${meta.title}</span>`}
+            </span>
           </div>
+          ${govHtml}
           <div class="roster-item-sub">
-            <span>人口 ${Math.floor(c.pop)}/${Eco.getCityPopCap(state, c)}</span>
-            <span>存糧 ${Math.floor(c.grain)}</span>
+            <span>人口 ${Math.floor(c.pop)}/${Eco.getCityPopCap(state, c)} · 存糧 ${Math.floor(c.grain)} · 城防 ${Math.floor(c.defense || 0)}</span>
+            ${lowMorale ? `<span style="color:var(--cinnabar);font-weight:700;">民心 ${Math.round(c.morale)}</span>` : ''}
           </div>
+          ${bldgHtml}
           ${taskHtml}
         `;
         el.addEventListener('click', () => { Sound.click(); closeGovDrawer(); jumpToNodeAndOpen(c.id); });
@@ -2144,7 +2212,7 @@ window.LGZ = window.LGZ || {};
               <div class="roster-item-top">
                 <span>${l.name}</span>
                 <div style="display:flex;align-items:center;gap:6px;">
-                  ${hasSp ? `<button class="preset-btn active" data-pick-sp="${l.id}" style="flex:0;padding:2px 8px;border-color:rgba(181,128,36,0.75);color:#7a5210;background:rgba(255,244,210,0.95);">選擇技藝 (+${l.skillPoints})</button>` : ''}
+                  ${hasSp ? `<button class="preset-btn active" data-pick-sp="${l.id}" style="flex:0 0 auto;padding:2px 8px;border-color:rgba(181,128,36,0.75);color:#7a5210;background:rgba(255,244,210,0.95);">選擇技藝 (+${l.skillPoints})</button>` : ''}
                   <span class="status-chip ${stCls}">${stText}</span>
                 </div>
               </div>
@@ -2173,49 +2241,190 @@ window.LGZ = window.LGZ || {};
       }
     } else if (tab === 'talents' && LGZ.Talents) {
       const pNat = state.nations[pid];
-      const employed = (state.talents || []).filter(t => t.alive && t.nationId === pid && t.role !== 'idle');
+      const courtList = LGZ.Talents.getCourtTalents(state, pid);
       const idleVis = LGZ.Talents.getVisibleIdleTalents(state, pid);
       const monLbl = (pNat && LGZ.getMonarchTitle) ? LGZ.getMonarchTitle(state, pNat) : '國君';
-      const roleNames = { monarch: monLbl, governor: '城主', envoy: '使節', general: '主將', idle: '在野賢士' };
-      const addSec = (lbl, arr) => {
-        const hd = document.createElement('div');
-        hd.className = 'ctx-sec-lbl';
-        hd.style.padding = '3px 2px 1px';
-        hd.textContent = `${lbl}（${arr.length}）`;
-        list.appendChild(hd);
-        if (!arr.length) {
+      const roleNames = { monarch: monLbl, retainer: '門客', governor: '城主', envoy: '使節', general: '主將', idle: '在野' };
+      const subTab = state.talentSubTab === 'wild' ? 'wild' : 'court';
+      const promCost = LGZ.COMMONER_PROMOTE_COST || 18;
+
+      const tabsEl = document.createElement('div');
+      tabsEl.className = 'tal-subtabs';
+      tabsEl.innerHTML = `
+        <button class="tal-subtab-btn ${subTab === 'court' ? 'active' : ''}" data-tsub="court">在朝（${courtList.length}）</button>
+        <button class="tal-subtab-btn ${subTab === 'wild' ? 'active' : ''}" data-tsub="wild">在野（${idleVis.length}）</button>
+      `;
+      tabsEl.querySelectorAll('[data-tsub]').forEach(b => {
+        b.addEventListener('click', () => {
+          Sound.click();
+          state.talentSubTab = b.dataset.tsub;
+          renderRoster('talents');
+        });
+      });
+      list.appendChild(tabsEl);
+
+      if (subTab === 'court') {
+        if (!courtList.length) {
           const emp = document.createElement('div');
-          emp.style.cssText = 'font-size:11px;color:var(--ink-muted);padding:4px 6px;';
-          emp.textContent = '目前無賢士';
+          emp.style.cssText = 'font-size:11.5px;color:var(--ink-muted);padding:10px 6px;text-align:center;';
+          emp.textContent = '目前朝中尚無群臣';
           list.appendChild(emp);
-          return;
-        }
-        for (const t of arr) {
-          const nd = state.nodes[t.nodeId];
-          const homeNd = t.homeNodeId !== undefined ? state.nodes[t.homeNodeId] : null;
-          const sal = LGZ.Talents.getTalentSalary(t);
-          const isMonGov = t.role === 'monarch' && pNat && state.nodes[pNat.capitalId]?.governorId === t.id;
-          const el = document.createElement('div');
-          el.className = 'roster-item';
-          el.innerHTML = `
-            <div style="display:flex;gap:7px;align-items:center;">
-              ${renderPortraitBtn(t, t.role, pNat.color.fill, 34)}
-              <div style="flex:1;min-width:0;">
-                <div class="roster-item-top">
-                  <span>${t.name}</span>
-                  <span class="status-chip ${t.role === 'idle' ? '' : 'ready'}">${roleNames[t.role] || ''}${t.role !== 'monarch' && sal > 0 ? ` · ${sal}金/月` : ''}</span>
+        } else {
+          for (const t of courtList) {
+            const nd = state.nodes[t.nodeId];
+            const sal = LGZ.Talents.getTalentSalary(t);
+            const ageTier = LGZ.Talents.getAgeTier ? LGZ.Talents.getAgeTier(state, t) : { label: '壯年' };
+            const renThr = LGZ.Talents.getRenownThreshold ? LGZ.Talents.getRenownThreshold(t) : 55;
+            const monGovCity = t.role === 'monarch' && LGZ.Talents.getMonarchGovernedCity ? LGZ.Talents.getMonarchGovernedCity(state, t) : null;
+            const monCmdLeg = t.role === 'monarch' && LGZ.Talents.getMonarchCommandLegion ? LGZ.Talents.getMonarchCommandLegion(state, t) : null;
+            const isMonGov = !!monGovCity;
+            const isMonGen = !!monCmdLeg;
+            const roleKey = (t.role === 'monarch' && pNat && pNat.isSuzerain) ? 'suzerain' : t.role;
+
+            let rightTopHtml = '';
+            let rightSubHtml = '';
+            if (t.role === 'monarch') {
+              const badges = [renderRankBadge(t, pNat), `<span class="status-chip ready">${monLbl}</span>`];
+              if (monGovCity) badges.push(`<span class="status-chip ready">${LGZ.getDisplayName(monGovCity)}城主</span>`);
+              if (monCmdLeg) badges.push(`<span class="status-chip ready">親率${monCmdLeg.name}</span>`);
+              rightTopHtml = badges.join('');
+              const mTier = (LGZ.MONARCH_UPKEEP_TIERS && pNat) ? LGZ.MONARCH_UPKEEP_TIERS[pNat.monarchUpkeepTier || 1] : null;
+              rightSubHtml = mTier ? `<span>公室「${mTier.name}」</span>` : '';
+            } else {
+              let roleLabel = roleNames[t.role] || '';
+              if (t.role === 'governor') {
+                const gNd = t.roleTargetId !== null ? state.nodes[t.roleTargetId] : nd;
+                roleLabel = gNd ? `${LGZ.getDisplayName(gNd)}城主` : '城主';
+              } else if (t.role === 'general') {
+                const gLeg = state.legions.find(l => !l.disbanded && (l.id === t.roleTargetId || l.generalId === t.id));
+                roleLabel = gLeg ? `${gLeg.name}主將` : '主將';
+              } else if (t.role === 'envoy') {
+                const ev = (state.envoys || []).find(e => e.nationId === pid && (e.talentId === t.id || e.personId === t.roleTargetId));
+                if (ev && ev.state === 'stationed' && state.nations[ev.targetNationId]) {
+                  roleLabel = `駐${state.nations[ev.targetNationId].name}使節`;
+                } else if (ev) {
+                  roleLabel = '出使途中';
+                } else {
+                  roleLabel = '待命使節';
+                }
+              } else if (t.role === 'retainer') {
+                roleLabel = '在朝門客';
+              }
+              rightTopHtml = `${renderRankBadge(t, pNat)}<span class="status-chip ${t.role === 'retainer' ? '' : 'ready'}">${roleLabel}</span>`;
+              if (t.pendingReward) {
+                rightSubHtml = `<button class="reward-btn" data-reward-tid="${t.id}">論功行賞</button>`;
+              } else {
+                const salPart = sal > 0 ? `<span>${sal}金/月</span>` : '';
+                const renPart = `<span class="tal-renown-txt">名望 ${Math.floor(t.renown || 0)}/${renThr}</span>`;
+                rightSubHtml = `${salPart}${salPart ? '<span>·</span>' : ''}${renPart}`;
+              }
+            }
+            const ageStr = ageTier.age ? `${ageTier.age}歲 · ${ageTier.label}` : ageTier.label;
+
+            const el = document.createElement('div');
+            el.className = 'roster-item';
+            el.innerHTML = `
+              <div class="tal-card-row">
+                ${renderPortraitBtn(t, roleKey, pNat.color.fill, 36)}
+                <div class="tal-card-body">
+                  <div class="tal-card-head">
+                    <div class="tal-left-col">
+                      <div class="tal-name-line"><span>${t.name}</span>${t.resentment > 0 ? '<span class="resent-badge">怨懟</span>' : ''}</div>
+                      <div class="tal-meta-line">${ageStr}${nd ? ` · ${LGZ.getDisplayName(nd)}` : ''}</div>
+                    </div>
+                    <div class="tal-right-col">
+                      <div class="tal-right-top">${rightTopHtml}</div>
+                      ${rightSubHtml ? `<div class="tal-right-sub">${rightSubHtml}</div>` : ''}
+                    </div>
+                  </div>
+                  ${renderTraitPills(t.traits, t.role, isMonGov, t.hobby, isMonGen)}
                 </div>
-                <div class="roster-item-sub"><span>${nd ? LGZ.getDisplayName(nd) : ''}${homeNd ? ` · 籍貫 ${LGZ.getDisplayName(homeNd)}` : ''}</span></div>
-                ${renderTraitPills(t.traits, t.role, isMonGov, t.hobby)}
               </div>
-            </div>
-          `;
-          if (nd) el.addEventListener('click', () => { Sound.click(); closeGovDrawer(); jumpToNodeAndOpen(nd.id); });
-          list.appendChild(el);
+            `;
+            const rewBtn = el.querySelector('[data-reward-tid]');
+            if (rewBtn) {
+              rewBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                Sound.click();
+                openRewardModal(t.id);
+              });
+            }
+            el.addEventListener('click', () => { Sound.click(); openBioModal(t.id); });
+            list.appendChild(el);
+          }
         }
-      };
-      addSec('在朝任職賢士', employed);
-      addSec('在野賢士（含駐軍荒地）', idleVis);
+
+        const retCnt = courtList.filter(t => t.role === 'retainer').length;
+        const bar = document.createElement('div');
+        bar.className = 'tal-action-bar';
+        bar.style.marginTop = '8px';
+        bar.style.marginBottom = '0';
+        bar.innerHTML = `
+          <span>門客待命 <strong>${retCnt}</strong> 人</span>
+          <button class="act-btn promote-btn" id="btn-tal-promote"><span class="pb-main">寒門拔擢</span><span class="pb-cost">${promCost} 金</span></button>
+        `;
+        bar.querySelector('#btn-tal-promote').addEventListener('click', () => {
+          Sound.chime();
+          LGZ.Talents.promoteCommoner(state, pid, pushEvent);
+          updateTopBar();
+          renderRoster('talents');
+        });
+        list.appendChild(bar);
+      } else {
+        const hintBar = document.createElement('div');
+        hintBar.className = 'tal-action-bar';
+        hintBar.innerHTML = `<span>境內城邑與駐軍荒地之在野賢士 · 付費一鍵延攬入朝</span>`;
+        list.appendChild(hintBar);
+
+        if (!idleVis.length) {
+          const emp = document.createElement('div');
+          emp.style.cssText = 'font-size:11.5px;color:var(--ink-muted);padding:12px 8px;text-align:center;line-height:1.6;';
+          emp.textContent = '目前境內無在野賢士。興建學宮可吸引列國賢士遊學前來，亦可於「在朝」頁寒門破格拔擢。';
+          list.appendChild(emp);
+        } else {
+          for (const t of idleVis) {
+            const nd = state.nodes[t.nodeId];
+            const cost = LGZ.Talents.getRecruitCost(t);
+            const rm = LGZ.Talents.getRankMeta(t.rankIdx);
+            const ageTier = LGZ.Talents.getAgeTier ? LGZ.Talents.getAgeTier(state, t) : { label: '壯年' };
+            const ageStr = ageTier.age ? `${ageTier.age}歲 · ${ageTier.label}` : ageTier.label;
+            const willDeficit = (pNat.gold || 0) - cost < 0;
+            const locTxt = nd ? `${LGZ.getDisplayName(nd)}${nd.level < 0 ? '（荒地）' : ''}` : '境內';
+            const el = document.createElement('div');
+            el.className = 'roster-item';
+            el.innerHTML = `
+              <div class="tal-card-row">
+                ${renderPortraitBtn(t, 'idle', '#7d7466', 36)}
+                <div class="tal-card-body">
+                  <div class="tal-card-head">
+                    <div class="tal-left-col">
+                      <div class="tal-name-line"><span>${t.name}</span></div>
+                      <div class="tal-meta-line">${ageStr} · ${locTxt}</div>
+                    </div>
+                    <div class="tal-right-col">
+                      <div class="tal-right-top">
+                        ${renderRankBadge(t, null)}
+                        <button class="act-btn primary" data-recruit="1" style="flex:0 0 auto;padding:3px 8px;font-size:11px;min-width:66px;">延攬 ${cost}金</button>
+                      </div>
+                      <div class="tal-right-sub"><span>月俸 ${rm.retainerSalary}～${rm.salary}金</span>${willDeficit ? '<strong style="color:var(--cinnabar);">赤字</strong>' : ''}</div>
+                    </div>
+                  </div>
+                  ${renderTraitPills(t.traits, 'idle', false, t.hobby)}
+                </div>
+              </div>
+            `;
+            el.querySelector('[data-recruit="1"]').addEventListener('click', (e) => {
+              e.stopPropagation();
+              Sound.chime();
+              LGZ.Talents.recruitWildTalent(state, pid, t.id, pushEvent);
+              updateTopBar();
+              renderRoster('talents');
+            });
+            el.addEventListener('click', () => { Sound.click(); openBioModal(t.id); });
+            list.appendChild(el);
+          }
+        }
+      }
     }
   }
 
@@ -2241,7 +2450,7 @@ window.LGZ = window.LGZ || {};
     const label = sel.length === 1 ? `${sel[0].name}出征` : `${sel.length} 軍聯軍出征`;
     pill.innerHTML = `
       <span>請點擊目標據點（${label}）</span>
-      <button class="preset-btn" id="btn-march-cancel" style="flex:0;padding:3px 9px;">取消</button>
+      <button class="preset-btn" id="btn-march-cancel" style="flex:0 0 auto;padding:3px 9px;">取消</button>
     `;
     pill.classList.remove('hidden');
     const cBtn = document.getElementById('btn-march-cancel');
@@ -2387,7 +2596,7 @@ window.LGZ = window.LGZ || {};
     const pid = state.playerNationId;
     const nat = state.nations[pid];
     const isMine = n.ownerId === pid;
-    const ownerName = n.ownerId >= 0 ? state.nations[n.ownerId].name : (n.ownerId === -2 ? '地方城邦' : '無主荒野');
+    const ownerName = n.ownerId >= 0 ? state.nations[n.ownerId].name : (n.ownerId === -2 ? '地方城邑' : '無主荒野');
     const meta = n.isPass ? LGZ.LEVEL_META.pass : LGZ.LEVEL_META[String(n.level)];
 
     // Header
@@ -2402,7 +2611,7 @@ window.LGZ = window.LGZ || {};
         <div style="font-size:10.5px;color:var(--ink-muted);">${n.biomeName}${n.isRiverside ? ' · 臨河' : ''}${n.isCoastal ? ' · 臨海' : ''}${n.isMountainGap ? ' · 隘口' : ''}</div>
       </div>
       <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
-        ${(() => { const hl = state.legions.filter(l => !l.disbanded && l.nationId === pid && l.nodeId === n.id && l.targetNodeId === null); return hl.length > 0 ? `<button class="city-garrison-pill" id="btn-city-garrison">⚔ ${hl.length} 軍</button>` : ''; })()}
+        ${(() => { const hl = state.legions.filter(l => !l.disbanded && l.nationId === pid && l.nodeId === n.id && l.targetNodeId === null); return hl.length > 0 ? `<button class="city-garrison-pill" id="btn-city-garrison" style="display:inline-flex;align-items:center;gap:3px;"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13l9.5-9.5M10 3h3v3M13 13L3.5 3.5M6 3H3v3"/></svg>${hl.length} 軍</button>` : ''; })()}
         ${(isMine && n.level > 0) ? `<button class="auto-gov-btn ${n.autoGov ? 'active' : ''}" id="btn-city-autogov" data-act-title="單城代政" data-act-body="國庫保留 ≥250 金時，自動升級既有建築與已定型城邑（不亂佔空位，也不擅自決定一級城轉關隘）。" data-act-meta="目前：${n.autoGov ? '已開啟' : '已關閉'}">代政:${n.autoGov ? '開' : '關'}</button>` : ''}
         <button class="ctx-close" id="pop-close">×</button>
       </div>
@@ -2464,11 +2673,18 @@ window.LGZ = window.LGZ || {};
       const guard = state.legions.find(l => !l.disbanded && l.nationId === pid && l.nodeId === n.id && l.targetNodeId === null && l.mobilizeRem <= 0);
       const info = document.createElement('div');
       info.style.cssText = 'font-size:11.5px;color:var(--ink-secondary);line-height:1.55;';
+      const stepsLeft = meta.stepsLeft || Math.abs(n.level);
+      const stepHint = stepsLeft === 1
+        ? '本次拓荒完成後即可就地築邑，納為國土。'
+        : `距離築邑尚須連續拓荒 <strong>${stepsLeft} 階</strong>（每階遞進一級地貌）。`;
+      const phaseLbl = stepsLeft === 3 ? '披荊拓荒 · 1/3 階' : (stepsLeft === 2 ? '闢地拓荒 · 2/3 階' : '拓荒築邑 · 最終階');
       const rFt = n.isFamousRuin ? LGZ.FAMOUS_TYPES[n.famousType || 'agri'] : null;
-      const ruinHint = rFt ? `<div style="color:#7a5210;font-weight:700;margin-bottom:3px;">★ ${rFt.name}遺址：築邑後啟用（${rFt.shortDesc}）</div>` : '';
-      info.innerHTML = ruinHint + (n.task && n.task.kind === 'reclaim'
-        ? `開荒進行中：剩餘 <strong data-live="wild-rem">${LGZ.secToDays(n.task.duration - n.task.elapsed)} 日</strong>${guard ? '' : '（軍團離去，已暫停）'}`
-        : `開荒需耗資 <strong>${meta.clearCost} 金</strong>、工期 <strong>${LGZ.secToDays(meta.clearTime)} 日</strong>，且須有友軍駐紮紮營。`);
+      const ruinHint = rFt ? `<div style="color:#7a5210;font-weight:700;margin-bottom:3px;">〔名邑〕${rFt.name}遺址：築邑後啟用（${rFt.shortDesc}）</div>` : '';
+      info.innerHTML = ruinHint
+        + `<div style="margin-bottom:3px;">地勢荒蕪度：<strong>${meta.title}</strong>。${stepHint}</div>`
+        + (n.task && n.task.kind === 'reclaim'
+          ? `拓荒進行中：剩餘 <strong data-live="wild-rem">${LGZ.secToDays(n.task.duration - n.task.elapsed)} 日</strong>${guard ? '' : '（軍團離去，已暫停）'}`
+          : `本階耗資 <strong>${meta.clearCost} 金</strong>、工期 <strong>${LGZ.secToDays(meta.clearTime)} 日</strong>，須有友軍駐紮紮營。`);
       pop.appendChild(info);
 
       const foreignPaused = n.task && n.task.kind === 'reclaim' && n.task.byNationId !== pid &&
@@ -2478,7 +2694,7 @@ window.LGZ = window.LGZ || {};
         btn.className = 'act-btn primary';
         const remDays = foreignPaused ? LGZ.secToDays(Math.max(1, n.task.duration - n.task.elapsed)) : LGZ.secToDays(meta.clearTime);
         btn.textContent = guard
-          ? (foreignPaused ? `接管開荒（免費 · 續餘 ${remDays} 日）` : `開荒拓地（${meta.clearCost}金 · ${LGZ.secToDays(meta.clearTime)}日）`)
+          ? (foreignPaused ? `接管拓荒（免費 · 續餘 ${remDays} 日）` : `${phaseLbl}（${meta.clearCost}金 · ${LGZ.secToDays(meta.clearTime)}日）`)
           : '須先派遣軍團駐紮此地';
         btn.disabled = !guard || (!foreignPaused && nat.gold < meta.clearCost);
         btn.addEventListener('click', () => {
@@ -2500,7 +2716,7 @@ window.LGZ = window.LGZ || {};
         if (wildTals.length) {
           const wHint = document.createElement('div');
           wHint.style.cssText = 'font-size:11px;color:var(--jade);font-weight:600;';
-          wHint.textContent = `● 發現當地在野隱士 ${wildTals.length} 人（紮營期間可於任免官員時招攬）`;
+          wHint.textContent = `● 發現當地在野隱士 ${wildTals.length} 人（紮營期間可至「士 → 在野」延攬入朝）`;
           pop.appendChild(wHint);
         }
       }
@@ -2521,7 +2737,7 @@ window.LGZ = window.LGZ || {};
         const ft = LGZ.FAMOUS_TYPES[n.famousType || 'agri'];
         const fb = document.createElement('span');
         fb.className = 'famous-badge';
-        fb.textContent = `★ ${ft.name}（${ft.tag}）`;
+        fb.textContent = `名邑 · ${ft.name}（${ft.tag}）`;
         fb.addEventListener('mouseenter', () => {
           showHoverDetail(fb, `${ft.name}（不佔格）`, `${ft.shortDesc}。隨城池歸屬，若遭屠城將永久焚毀。`, '不可升級或拆除');
         });
@@ -2590,14 +2806,14 @@ window.LGZ = window.LGZ || {};
           <div class="talent-strip-main">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
               <strong style="font-size:12px;">${isCapMon ? `${monTitle}親政 · ` : '城主 · '}${gov.name}</strong>
-              ${isCapMon ? '<span class="ctx-badge">國都</span>' : `<button class="preset-btn" style="flex:0;padding:2px 7px;" id="btn-swap-gov" data-act-title="撤換城主" data-act-body="原城主 ${gov.name} 下野後將返回籍貫「${homeNm}」成為在野賢士。" data-act-meta="新任城主將立即赴任">撤換</button>`}
+              <button class="preset-btn" style="flex:0 0 auto;padding:2px 7px;" id="btn-swap-gov" data-act-title="撤換城主" data-act-body="${isCapMon ? '國君將卸下本城兼職、專理朝政，改派在朝門客接管本城。' : `原城主 ${gov.name} 卸任後將退回都城成為在朝門客。`}" data-act-meta="新任城主將立即赴任">撤換</button>
             </div>
             <div style="font-size:10px;color:var(--ink-muted);">${salDesc}</div>
-            ${renderTraitPills(gov.traits, isCapMon ? 'monarch' : 'governor', isCapMon, gov.hobby)}
+            ${renderTraitPills(gov.traits, isCapMon ? 'monarch' : 'governor', isCapMon, gov.hobby, isCapMon && !!(LGZ.Talents.getMonarchCommandLegion && LGZ.Talents.getMonarchCommandLegion(state, gov)))}
           </div>
         `;
       } else {
-        gStrip.innerHTML = `<div class="talent-strip-main"><span style="font-size:11.5px;color:var(--cinnabar);font-weight:600;">城主懸缺</span></div><button class="preset-btn active" style="flex:0;padding:3px 9px;" id="btn-swap-gov">任命城主</button>`;
+        gStrip.innerHTML = `<div class="talent-strip-main"><span style="font-size:11.5px;color:var(--cinnabar);font-weight:600;">城主懸缺</span></div><button class="preset-btn active" style="flex:0 0 auto;padding:3px 9px;" id="btn-swap-gov">任命城主</button>`;
       }
       pop.appendChild(gStrip);
       const swBtn = gStrip.querySelector('#btn-swap-gov');
@@ -2679,7 +2895,7 @@ window.LGZ = window.LGZ || {};
     if (spec.sub === 'build') {
       const sec = document.createElement('div');
       sec.className = 'ctx-sec-lbl';
-      sec.innerHTML = `<span>選擇建築路線</span><button class="preset-btn" style="flex:0;padding:2px 8px;" id="btn-pop-back">返回</button>`;
+      sec.innerHTML = `<span>選擇建築路線</span><button class="preset-btn" style="flex:0 0 auto;padding:2px 8px;" id="btn-pop-back">返回</button>`;
       pop.appendChild(sec);
       sec.querySelector('#btn-pop-back').addEventListener('click', () => { spec.sub = null; renderPopover(); });
 
@@ -2732,7 +2948,7 @@ window.LGZ = window.LGZ || {};
     if (spec.sub === 'promote') {
       const sec = document.createElement('div');
       sec.className = 'ctx-sec-lbl';
-      sec.innerHTML = `<span>選擇城邑晉升方向</span><button class="preset-btn" style="flex:0;padding:2px 8px;" id="btn-pop-back">返回</button>`;
+      sec.innerHTML = `<span>選擇城邑晉升方向</span><button class="preset-btn" style="flex:0 0 auto;padding:2px 8px;" id="btn-pop-back">返回</button>`;
       pop.appendChild(sec);
       sec.querySelector('#btn-pop-back').addEventListener('click', () => { spec.sub = null; renderPopover(); });
 
@@ -2798,7 +3014,7 @@ window.LGZ = window.LGZ || {};
 
       const sec = document.createElement('div');
       sec.className = 'ctx-sec-lbl';
-      sec.innerHTML = `<span>${bm.name} Lv.${b.level}（上限 ${maxL}）</span><button class="preset-btn" style="flex:0;padding:2px 8px;" id="btn-pop-back">返回</button>`;
+      sec.innerHTML = `<span>${bm.name} Lv.${b.level}（上限 ${maxL}）</span><button class="preset-btn" style="flex:0 0 auto;padding:2px 8px;" id="btn-pop-back">返回</button>`;
       pop.appendChild(sec);
       sec.querySelector('#btn-pop-back').addEventListener('click', () => { spec.sub = null; renderPopover(); });
 
@@ -3273,7 +3489,7 @@ window.LGZ = window.LGZ || {};
         <div style="font-size:10.5px;color:var(--ink-muted);">${l.trait.desc} · 駐於 ${LGZ.getDisplayName(curNode)}</div>
       </div>
       <div style="display:flex;align-items:center;gap:4px;">
-        ${isMine ? '<button class="preset-btn" id="btn-leg-back" style="flex:0;padding:2px 7px;">返回</button>' : ''}
+        ${isMine ? '<button class="preset-btn" id="btn-leg-back" style="flex:0 0 auto;padding:2px 7px;">返回</button>' : ''}
         <button class="ctx-close" id="pop-close">×</button>
       </div>
     `;
@@ -3307,22 +3523,26 @@ window.LGZ = window.LGZ || {};
       const gStrip = document.createElement('div');
       gStrip.className = 'legion-pop-head-gen';
       if (gen) {
-        const sal = LGZ.Talents.getTalentSalary(gen);
-        const homeNd = gen.homeNodeId !== undefined ? state.nodes[gen.homeNodeId] : null;
-        const homeNm = homeNd ? LGZ.getDisplayName(homeNd) : '原籍';
+        const isMonGen = gen.role === 'monarch';
+        const monTitle = (lNat && lNat.isSuzerain) ? '天子' : '國君';
+        const portRole = isMonGen ? (lNat && lNat.isSuzerain ? 'suzerain' : 'monarch') : 'general';
+        const sal = isMonGen ? 0 : LGZ.Talents.getTalentSalary(gen);
+        const swapBody = swapLocked
+          ? '須待軍團結束交戰並停止行軍駐紮後，方可更換主將。'
+          : (isMonGen ? `原主將 ${gen.name}（${monTitle}）將卸除軍權返回朝堂。` : `原主將 ${gen.name} 卸任後將退回都城成為在朝門客。`);
         gStrip.innerHTML = `
-          ${renderPortraitBtn(gen, 'general', gCol, 46)}
+          ${renderPortraitBtn(gen, portRole, gCol, 46)}
           <div class="talent-strip-main">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
-              <strong style="font-size:12.5px;">${l.isMinor ? '守將' : '主將'} · ${gen.name}</strong>
-              ${isMine ? `<button class="preset-btn" style="flex:0;padding:2px 7px;" id="btn-swap-gen" ${swapLocked ? 'disabled' : ''} data-act-title="${swapLocked ? swapReason : '撤換主將'}" data-act-body="${swapLocked ? '須待軍團結束交戰並停止行軍駐紮後，方可更換主將。' : `原主將 ${gen.name} 下野後將返回籍貫「${homeNm}」成為在野賢士。`}" data-act-meta="${swapLocked ? '目前無法換將' : '新任主將須支付 3 個月聘金'}">換將</button>` : ''}
+              <strong style="font-size:12.5px;">${isMonGen ? `${monTitle}親征` : (l.isMinor ? '守將' : '主將')} · ${gen.name}</strong>
+              ${isMine ? `<button class="preset-btn" style="flex:0 0 auto;padding:2px 7px;" id="btn-swap-gen" ${swapLocked ? 'disabled' : ''} data-act-title="${swapLocked ? swapReason : '撤換主將'}" data-act-body="${swapBody}" data-act-meta="${swapLocked ? '目前無法換將' : '在朝門客授印免另支聘金'}">換將</button>` : ''}
             </div>
-            ${!l.isMinor ? `<div style="font-size:10px;color:var(--ink-muted);">俸祿 ${sal} 金/月</div>` : ''}
-            ${renderTraitPills(gen.traits, 'general', false, gen.hobby)}
+            ${!l.isMinor ? `<div style="font-size:10px;color:var(--ink-muted);">${isMonGen ? '御駕親征（免另支俸祿）' : `俸祿 ${sal} 金/月`}</div>` : ''}
+            ${renderTraitPills(gen.traits, 'general', isMonGen, gen.hobby)}
           </div>
         `;
       } else {
-        gStrip.innerHTML = `<div class="talent-strip-main"><span style="font-size:11.5px;color:var(--ink-muted);">尚未任命主將</span></div>${isMine ? `<button class="preset-btn active" style="flex:0;padding:3px 9px;" id="btn-swap-gen" ${swapLocked ? 'disabled' : ''} title="${swapLocked ? swapReason : ''}">任命主將</button>` : ''}`;
+        gStrip.innerHTML = `<div class="talent-strip-main"><span style="font-size:11.5px;color:var(--ink-muted);">尚未任命主將</span></div>${isMine ? `<button class="preset-btn active" style="flex:0 0 auto;padding:3px 9px;" id="btn-swap-gen" ${swapLocked ? 'disabled' : ''} title="${swapLocked ? swapReason : ''}">任命主將</button>` : ''}`;
       }
       pop.appendChild(gStrip);
       const sgBtn = gStrip.querySelector('#btn-swap-gen');
@@ -3369,7 +3589,7 @@ window.LGZ = window.LGZ || {};
     if (l.isRoyalGuard) {
       const rgNote = document.createElement('div');
       rgNote.style.cssText = 'font-size:10.5px;color:#7a4f0c;background:rgba(202,155,46,0.16);border:1px solid rgba(181,128,36,0.35);padding:5px 8px;border-radius:8px;font-weight:600;';
-      rgNote.textContent = '★ 王師專屬 · 耗糧大幅減免 · 軍餉 -35% · 攻防 +18% · 免斷糧減益';
+      rgNote.textContent = '〔王師專屬〕耗糧大幅減免 · 軍餉 -35% · 攻防 +18% · 免斷糧減益';
       pop.appendChild(rgNote);
     }
 
@@ -3396,7 +3616,7 @@ window.LGZ = window.LGZ || {};
     if (l.skillPoints > 0) {
       const pLbl = document.createElement('div');
       pLbl.className = 'ctx-sec-lbl';
-      pLbl.innerHTML = `<span style="color:var(--gold);">★ 軍團晉階：選擇技藝（餘 ${l.skillPoints} 點）</span>`;
+      pLbl.innerHTML = `<span style="color:var(--gold);">〔軍團晉階〕選擇技藝（餘 ${l.skillPoints} 點）</span>`;
       pop.appendChild(pLbl);
       const sg = document.createElement('div');
       sg.className = 'skill-grid';
@@ -3458,7 +3678,7 @@ window.LGZ = window.LGZ || {};
     bDis.dataset.actBody = inBattleNow
       ? '軍團正臨陣交鋒，無法臨陣裁撤。'
       : `解散本軍團並將現有 ${Math.round(tot)} 名兵丁按比例歸還全國城邑人口；軍團等級與技藝保留，日後可於軍營 75 折召回。`;
-    bDis.dataset.actMeta = '主將返鄉在野';
+    bDis.dataset.actMeta = '主將退回都城為門客';
     bDis.disabled = inBattleNow || !!state.battles[l.nodeId];
     bDis.addEventListener('click', () => {
       Sound.click();
@@ -3635,7 +3855,7 @@ window.LGZ = window.LGZ || {};
     const atkNat = b.atkId >= 0 ? state.nations[b.atkId] : null;
     const defNat = b.defId >= 0 ? state.nations[b.defId] : null;
     const atkName = atkNat ? atkNat.name : '攻方';
-    const defName = defNat ? defNat.name : '地方城邦';
+    const defName = defNat ? defNat.name : '地方城邑';
 
     const head = document.createElement('div');
     head.className = 'ctx-head';
@@ -3773,7 +3993,7 @@ window.LGZ = window.LGZ || {};
     const atkNat = b.atkId >= 0 ? state.nations[b.atkId] : null;
     const defNat = b.defId >= 0 ? state.nations[b.defId] : null;
     const atkName = atkNat ? atkNat.name : '攻方';
-    const defName = defNat ? defNat.name : '城邦守軍';
+    const defName = defNat ? defNat.name : '城邑守軍';
     const isAtkBarb = !!(atkNat && atkNat.isBarbarian);
     const isDefBarb = !!(defNat && defNat.isBarbarian);
 
@@ -4007,24 +4227,39 @@ window.LGZ = window.LGZ || {};
 
 
   /* ==================== TALENT TRAIT PILLS, LIFE EVENT CARDS & PICKER MODAL ==================== */
+  function renderRankBadge(talent, nat) {
+    if (!talent) return '';
+    if (talent.role === 'monarch') {
+      if (nat && nat.isSuzerain) return `<span class="rank-badge" style="background:rgba(181,128,36,0.22);color:#7a5210;border-color:rgba(181,128,36,0.5);">天子</span>`;
+      if (nat && nat.nomadic) return `<span class="rank-badge" style="background:rgba(120,106,86,0.16);color:#5c5244;border-color:rgba(120,106,86,0.36);">大酋</span>`;
+      const tierKey = (nat && nat.courtTier) || 'nan';
+      const tm = (LGZ.COURT_TIERS && LGZ.COURT_TIERS[tierKey]) || { short: '男' };
+      return `<span class="rank-badge" style="background:rgba(181,128,36,0.20);color:#7a5210;border-color:rgba(181,128,36,0.48);">${tm.short}爵</span>`;
+    }
+    const rm = LGZ.Talents && LGZ.Talents.getRankMeta ? LGZ.Talents.getRankMeta(talent.rankIdx) : { name: '士', bg: 'rgba(43,108,133,0.14)', col: '#1f4e63', border: 'rgba(43,108,133,0.35)' };
+    return `<span class="rank-badge" style="background:${rm.bg};color:${rm.col};border-color:${rm.border};">${rm.name}</span>`;
+  }
+
   function renderPortraitBtn(talent, role, color, size) {
     if (!talent) return '';
-    const svg = LGZ.Portraits.renderSvg(talent.seed, role || talent.role || 'governor', color || '#7d7466', size || 44, talent.culture, talent.hobby);
+    const isElder = (LGZ.Talents && LGZ.Talents.getAgeTier) ? LGZ.Talents.getAgeTier(state, talent).isElder : false;
+    const svg = LGZ.Portraits.renderSvg(talent.seed, role || talent.role || 'governor', color || '#7d7466', size || 44, talent.culture, talent.hobby, talent.rankIdx, isElder);
     return `<span class="portrait-clickable" data-bio-tid="${talent.id}" title="點擊檢視「${talent.name}」人物志">${svg}</span>`;
   }
 
-  function renderTraitPills(traitIds, role, isMonarchGov, hobby) {
+  function renderTraitPills(traitIds, role, isMonarchGov, hobby, isMonarchGen) {
     if (!LGZ.Talents) return '';
     const parts = [];
     for (const tid of (traitIds || [])) {
       const tr = LGZ.Talents.TRAIT_MAP[tid];
       if (!tr) continue;
-      const active = role === 'idle' ? false : LGZ.Talents.isTraitActiveForRole(tr, role, isMonarchGov);
-      const cls = role === 'idle'
+      const isUnassigned = role === 'idle' || role === 'retainer';
+      const active = isUnassigned ? false : LGZ.Talents.isTraitActiveForRole(tr, role, isMonarchGov, isMonarchGen);
+      const cls = isUnassigned
         ? (tr.cat === 'national' ? 'trait-pill active national' : (tr.cat === 'flaw' ? 'trait-pill active flaw' : 'trait-pill'))
         : (active ? `trait-pill active ${tr.cat === 'national' ? 'national' : (tr.cat === 'flaw' ? 'flaw' : '')}` : 'trait-pill inactive');
       const catTag = LGZ.Talents.CAT_LABELS[tr.cat] || '';
-      const stateNote = role === 'idle' ? '在野尚未任職' : (active ? '當前職務生效中' : '目前職務未生效');
+      const stateNote = role === 'idle' ? '在野尚未入朝' : (role === 'retainer' ? '在朝門客（尚未授職）' : (active ? '當前職務生效中' : '目前職務未生效'));
       parts.push(`<span class="${cls}" data-tname="${tr.name}" data-tcat="${catTag}" data-tdesc="${tr.desc}" data-tstate="${stateNote}">${tr.name}</span>`);
     }
     if (hobby && hobby.name) {
@@ -4033,42 +4268,254 @@ window.LGZ = window.LGZ || {};
     return parts.length ? `<div class="trait-row">${parts.join('')}</div>` : '';
   }
 
+  function getTalentLocationTarget(t) {
+    if (!t || !t.alive) return null;
+    const monCmdLeg = t.role === 'monarch' && LGZ.Talents.getMonarchCommandLegion ? LGZ.Talents.getMonarchCommandLegion(state, t) : null;
+    if (monCmdLeg) {
+      return { kind: 'legion', legion: monCmdLeg, label: `親率${monCmdLeg.name}` };
+    }
+    if (t.role === 'general') {
+      const leg = state.legions.find(l => !l.disbanded && (l.id === t.roleTargetId || l.generalId === t.id));
+      if (leg) return { kind: 'legion', legion: leg, label: leg.name };
+    }
+    if (t.role === 'monarch' && LGZ.Talents.getMonarchGovernedCity) {
+      const govCity = LGZ.Talents.getMonarchGovernedCity(state, t);
+      if (govCity) return { kind: 'node', nodeId: govCity.id, label: LGZ.getDisplayName(govCity) };
+    }
+    if (t.role === 'governor') {
+      const gNd = t.roleTargetId !== null ? state.nodes[t.roleTargetId] : state.nodes[t.nodeId];
+      if (gNd) return { kind: 'node', nodeId: gNd.id, label: LGZ.getDisplayName(gNd) };
+    }
+    if (t.role === 'envoy') {
+      const ev = (state.envoys || []).find(e => e.talentId === t.id || e.personId === t.roleTargetId);
+      if (ev) {
+        if (ev.state === 'stationed' && state.nations[ev.targetNationId]) {
+          const hNat = state.nations[ev.targetNationId];
+          return { kind: 'node', nodeId: hNat.capitalId, label: `駐${hNat.name}使館` };
+        }
+        if (typeof ev.x === 'number' && typeof ev.y === 'number') {
+          return { kind: 'world', x: ev.x, y: ev.y, label: '出使軺車' };
+        }
+      }
+    }
+    const nd = state.nodes[t.nodeId];
+    if (nd) return { kind: 'node', nodeId: nd.id, label: LGZ.getDisplayName(nd) };
+    return null;
+  }
+
+  function locateTalentOnMap(t) {
+    const target = getTalentLocationTarget(t);
+    if (!target) return;
+    closeModalById('bio-modal');
+    closeGovDrawer();
+    if (target.kind === 'legion') {
+      const l = target.legion;
+      if (l.nationId === state.playerNationId) {
+        selectLegion(l.id, true, true, false);
+      } else {
+        let wx, wy;
+        if (l.targetNodeId !== null && l.edgeIdx >= 0) {
+          const p = Ter.samplePolyline(state.edges[l.edgeIdx].pts, l.marchT);
+          wx = p.x; wy = p.y;
+        } else {
+          const n = state.nodes[l.nodeId];
+          wx = n.x; wy = n.y;
+        }
+        panToWorld(wx, wy);
+      }
+    } else if (target.kind === 'node') {
+      jumpToNodeAndOpen(target.nodeId);
+    } else if (target.kind === 'world') {
+      panToWorld(target.x, target.y);
+    }
+  }
+
   function openBioModal(talentId) {
     if (!LGZ.Talents) return;
     const t = LGZ.Talents.getTalentById(state, Number(talentId));
     if (!t) return;
+    const pid = state.playerNationId;
     const nat = t.nationId >= 0 ? state.nations[t.nationId] : null;
     const col = nat ? nat.color.fill : '#6e7075';
     const monRoleLbl = (nat && LGZ.getMonarchTitle) ? LGZ.getMonarchTitle(state, nat) : (nat && nat.isSuzerain ? '天子' : '國君');
-    const roleNames = { monarch: monRoleLbl, governor: '城主', envoy: '外交使節', general: '軍團主將', idle: '在野名士' };
+    const roleNames = { monarch: monRoleLbl, retainer: '在朝門客', governor: '城主', envoy: '外交使節', general: '軍團主將', idle: '在野賢士' };
     const curNd = state.nodes[t.nodeId];
     const homeNd = t.homeNodeId !== undefined ? state.nodes[t.homeNodeId] : null;
     const sal = LGZ.Talents.getTalentSalary(t);
+    const ageTier = LGZ.Talents.getAgeTier ? LGZ.Talents.getAgeTier(state, t) : { label: '壯年', isElder: false };
     const monTier = (t.role === 'monarch' && nat && !nat.isSuzerain && !nat.nomadic && LGZ.COURT_TIERS) ? LGZ.COURT_TIERS[nat.courtTier || 'nan'] : null;
-    const isMonGov = t.role === 'monarch' && nat && state.nodes[nat.capitalId]?.governorId === t.id;
+    const monGovCity = t.role === 'monarch' && LGZ.Talents.getMonarchGovernedCity ? LGZ.Talents.getMonarchGovernedCity(state, t) : null;
+    const monCmdLeg = t.role === 'monarch' && LGZ.Talents.getMonarchCommandLegion ? LGZ.Talents.getMonarchCommandLegion(state, t) : null;
+    const isMonGov = !!monGovCity;
+    const isMonGen = !!monCmdLeg;
     const roleKey = (t.role === 'monarch' && nat && nat.isSuzerain) ? 'suzerain' : t.role;
     const suzPers = (nat && nat.isSuzerain && nat.monarch && nat.monarch.suzPersonality && LGZ.SUZERAIN_PERSONALITIES[nat.monarch.suzPersonality]) || null;
     const logs = (t.logs && t.logs.length) ? t.logs : ['尚無生平載錄'];
+    const renThr = LGZ.Talents.getRenownThreshold ? LGZ.Talents.getRenownThreshold(t) : 55;
+    const isMySubject = t.alive && t.nationId === pid && t.role !== 'idle' && t.role !== 'monarch';
+    const dismissCost = isMySubject && LGZ.Talents.getDismissRepCost ? LGZ.Talents.getDismissRepCost(t) : 0;
+    const locTarget = getTalentLocationTarget(t);
+    const monSubRoles = [];
+    if (monGovCity) monSubRoles.push(`${LGZ.getDisplayName(monGovCity)}城主`);
+    if (monCmdLeg) monSubRoles.push(`親率${monCmdLeg.name}`);
+    const roleDetail = t.role === 'monarch'
+      ? `${monRoleLbl}${monSubRoles.length ? `（${monSubRoles.join(' · ')}）` : ''}`
+      : (roleNames[t.role] || '');
     const hobbyBox = t.hobby
       ? `<div style="font-size:11.5px;padding:6px 9px;border-radius:9px;background:rgba(43,124,133,0.10);border:1px solid rgba(43,124,133,0.34);color:#19545c;"><strong>當前近況：${t.hobby.name}</strong><div style="font-size:10.5px;margin-top:2px;color:var(--ink-secondary);">${t.hobby.desc}</div></div>`
       : '';
+    const resentBox = t.resentment > 0
+      ? `<div style="font-size:11.5px;padding:6px 9px;border-radius:9px;background:rgba(181,61,47,0.10);border:1px solid rgba(181,61,47,0.36);color:#8a261e;"><strong>心懷怨懟（${t.resentment >= 2 ? '重度' : '輕度'}）</strong>：正向詞條發揮折損 ${t.resentment >= 2 ? '70%' : '35%'}，須待下次拔擢或厚賞方能化解。</div>`
+      : '';
+
+    const locateBtnHtml = locTarget
+      ? `<button class="act-btn" id="btn-bio-locate" style="flex:0 0 auto;padding:5px 11px;font-size:11.5px;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="4.2"/><path d="M8 1.5v2.2M8 12.3v2.2M1.5 8h2.2M12.3 8h2.2"/><circle cx="8" cy="8" r="1.1" fill="currentColor" stroke="none"/></svg>定位所在</button>`
+      : '';
+
+    const dynName = state.royalDynasty || '周';
+    const bYear = typeof t.birthYear === 'number' ? t.birthYear : Math.max(1, (state.year || 1) - (ageTier.age || 28));
+    const ageLabel = ageTier.age ? `${ageTier.age}歲 · ${ageTier.label}` : ageTier.label;
+    const showRenBar = t.role !== 'monarch' && t.role !== 'idle';
+    const renVal = Math.floor(t.renown || 0);
+    const renPct = showRenBar ? Math.min(100, Math.round((renVal / Math.max(1, renThr)) * 100)) : 0;
+    const salTxt = monTier ? `公室「${monTier.name}」固定用度` : (sal > 0 ? `月俸 ${sal} 金` : (t.role === 'idle' ? '在野布衣' : '無俸祿'));
+    const curLocTxt = locTarget ? locTarget.label : (curNd ? LGZ.getDisplayName(curNd) : '—');
+    const homeTxt = homeNd ? LGZ.getDisplayName(homeNd) : '—';
 
     document.getElementById('bio-modal-title').textContent = `人物志 · ${t.name}`;
-    document.getElementById('bio-modal-body').innerHTML = `
+    const bioBody = document.getElementById('bio-modal-body');
+    bioBody.innerHTML = `
       <div class="envoy-profile" style="align-items:center;">
-        ${LGZ.Portraits.renderSvg(t.seed, roleKey, col, 78, t.culture, t.hobby)}
+        ${LGZ.Portraits.renderSvg(t.seed, roleKey, col, 78, t.culture, t.hobby, t.rankIdx, ageTier.isElder)}
         <div class="envoy-main">
-          <div style="font-size:16px;font-weight:700;letter-spacing:1.5px;">${t.name} <span class="ctx-badge">${t.temperament}</span>${suzPers ? ` <span class="ctx-badge" title="${suzPers.desc}">${suzPers.name}</span>` : ''}</div>
-          <div style="font-size:11.5px;color:var(--ink-secondary);">${nat ? nat.name : '無所屬'} · ${roleNames[t.role] || ''}${monTier ? ` · 依公室「${monTier.name}」供奉` : (sal > 0 ? ` · 俸祿 ${sal} 金/月` : '')}</div>
-          <div style="font-size:11px;color:var(--ink-muted);">所在：${curNd ? LGZ.getDisplayName(curNd) : '—'} ｜ 籍貫：${homeNd ? LGZ.getDisplayName(homeNd) : '—'}</div>
-          ${renderTraitPills(t.traits, t.role, isMonGov, t.hobby)}
+          <div style="font-size:16px;font-weight:700;letter-spacing:1.5px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;"><span>${t.name}</span>${renderRankBadge(t, nat)}<span class="ctx-badge">${ageLabel}</span>${suzPers ? `<span class="ctx-badge" title="${suzPers.desc}">${suzPers.name}</span>` : ''}</div>
+          ${renderTraitPills(t.traits, t.role, isMonGov, t.hobby, isMonGen)}
         </div>
       </div>
+      <div class="bio-info-grid">
+        <div class="bio-info-cell">
+          <div class="bio-info-lbl">仕途與職權</div>
+          <div><strong>${t.role === 'idle' ? '在野賢士' : (nat ? nat.name : '無所屬')}</strong> · ${roleDetail}</div>
+          <div>${salTxt}${showRenBar ? ` ｜ 名望 <strong style="color:#7a5210;">${renVal}/${renThr}</strong>` : ''}</div>
+          ${showRenBar ? `<div class="bio-renown-bar"><div class="bio-renown-fill" style="width:${renPct}%"></div></div>` : ''}
+        </div>
+        <div class="bio-info-cell">
+          <div class="bio-info-lbl">身世與行跡</div>
+          <div>生年：<strong>${dynName}${bYear}年</strong></div>
+          <div>籍貫：${homeTxt} ｜ 所在：${curLocTxt}</div>
+        </div>
+      </div>
+      ${resentBox}
       ${hobbyBox}
+      ${(locTarget || isMySubject) ? `<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+        ${locateBtnHtml}
+        ${(isMySubject && t.pendingReward) ? `<button class="reward-btn" id="btn-bio-reward" style="padding:5px 12px;font-size:12px;">論功行賞</button>` : ''}
+        ${isMySubject ? `<button class="act-btn danger" id="btn-bio-dismiss" style="flex:0 0 auto;padding:5px 12px;font-size:11.5px;white-space:nowrap;">罷黜下野（聲譽 -${dismissCost}）</button>` : ''}
+      </div>` : ''}
       <div class="ctx-sec-lbl"><span>生平大事記（${logs.length}）</span></div>
       <div class="bio-logs">${logs.map(lg => `<div>• ${lg}</div>`).join('')}</div>
     `;
+    const locBtn = bioBody.querySelector('#btn-bio-locate');
+    if (locBtn) {
+      locBtn.addEventListener('click', () => {
+        Sound.click();
+        locateTalentOnMap(t);
+      });
+    }
+    const rBtn = bioBody.querySelector('#btn-bio-reward');
+    if (rBtn) {
+      rBtn.addEventListener('click', () => {
+        Sound.click();
+        closeModalById('bio-modal');
+        openRewardModal(t.id);
+      });
+    }
+    const dBtn = bioBody.querySelector('#btn-bio-dismiss');
+    if (dBtn) {
+      dBtn.addEventListener('click', () => {
+        Sound.gong();
+        if (LGZ.Talents.dismissTalent(state, pid, t.id, pushEvent)) {
+          closeModalById('bio-modal');
+          updateTopBar(); renderRoster();
+          if (state.ctxPopover) renderPopover();
+          if (document.getElementById('gov-modal') && !document.getElementById('gov-modal').classList.contains('hidden')) renderGovModal();
+        }
+      });
+    }
     openOverlayModal('bio-modal');
+  }
+
+  function openRewardModal(talentId) {
+    if (!LGZ.Talents) return;
+    const t = LGZ.Talents.getTalentById(state, Number(talentId));
+    if (!t || !t.alive) return;
+    const pid = state.playerNationId;
+    const pNat = state.nations[pid];
+    const opts = LGZ.Talents.getRewardOptions(t);
+    const rm = LGZ.Talents.getRankMeta(t.rankIdx);
+    const ageTier = LGZ.Talents.getAgeTier ? LGZ.Talents.getAgeTier(state, t) : { label: '壯年', isElder: false };
+    const finish = (choice) => {
+      Sound.chime();
+      LGZ.Talents.resolveReward(state, t.id, choice, pushEvent);
+      closeModalById('life-event-modal');
+      updateTopBar(); renderRoster();
+      if (document.getElementById('gov-modal') && !document.getElementById('gov-modal').classList.contains('hidden')) renderGovModal();
+    };
+    document.getElementById('life-event-title').textContent = `論功行賞 · ${t.name}`;
+    const body = document.getElementById('life-event-body');
+    body.innerHTML = `
+      <div class="envoy-profile" style="align-items:center;">
+        ${LGZ.Portraits.renderSvg(t.seed, t.role, pNat ? pNat.color.fill : '#a8382e', 68, t.culture, t.hobby, t.rankIdx, ageTier.isElder)}
+        <div class="envoy-main">
+          <div style="font-size:15px;font-weight:700;">${t.name} ${renderRankBadge(t, pNat)} <span class="ctx-badge">${ageTier.label}</span></div>
+          <div style="font-size:12px;color:var(--ink-secondary);line-height:1.55;">功績卓著、名望已達門檻，合該論功行賞。${opts.mustPromote ? `其現居「${rm.name}」位，依例須拔擢晉位「${opts.nextRankName}」。` : '請君上裁奪賞格：'}</div>
+        </div>
+      </div>
+      <div id="reward-choice-col" style="display:flex;flex-direction:column;gap:7px;"></div>
+    `;
+    const col = body.querySelector('#reward-choice-col');
+    const addChoice = (label, subTxt, cls, key) => {
+      const b = document.createElement('button');
+      b.className = `act-btn ${cls || ''}`;
+      b.style.cssText = 'flex-direction:column;align-items:flex-start;padding:8px 12px;text-align:left;gap:2px;';
+      b.innerHTML = `<span style="font-size:13px;font-weight:700;">${label}</span><span style="font-size:11px;opacity:0.86;">${subTxt}</span>`;
+      b.addEventListener('click', () => finish(key));
+      col.appendChild(b);
+    };
+    if (opts.mustPromote) {
+      addChoice(`拔擢晉升為「${opts.nextRankName}」`, `免即刻賞銀 · 往後任職月俸調整為 ${opts.nextSalary} 金`, 'primary', 'promote');
+    } else {
+      if (opts.canPromote) {
+        addChoice(`拔擢位階：晉升「${opts.nextRankName}」`, `不耗現銀 · 往後任職月俸升至 ${opts.nextSalary} 金 · 化解一切怨懟`, 'primary', 'promote');
+      }
+      if (opts.generous) {
+        addChoice(`厚賞金糧（-${opts.generous.gold}金 · -${opts.generous.grain}糧）`, '維持原階不增月俸 · 臣心大悅並化解怨懟', '', 'generous');
+      }
+      if (opts.modest) {
+        addChoice(`薄賞金糧（-${opts.modest.gold}金 · -${opts.modest.grain}糧）`, '節省國庫 · 屢次薄賞將漸生怨懟', '', 'modest');
+      }
+      addChoice('吝賞不封（0 金 0 糧）', '心生怨懟，正向詞條發揮大幅折損', 'danger', 'stingy');
+    }
+    openOverlayModal('life-event-modal');
+  }
+
+  function openRetireModal(info) {
+    if (!info) return;
+    document.getElementById('life-event-title').textContent = `老臣致仕 · ${info.name}`;
+    const logs = (info.logs && info.logs.length) ? info.logs : ['一生勤謹任事，功成身退。'];
+    document.getElementById('life-event-body').innerHTML = `
+      <div class="envoy-profile" style="align-items:center;">
+        ${LGZ.Portraits.renderSvg(info.seed, info.role || 'governor', info.color || '#7d7466', 74, info.culture, info.hobby, info.rankIdx, true)}
+        <div class="envoy-main">
+          <div style="font-size:16px;font-weight:700;">${info.name} <span class="ctx-badge">${info.rankName || '士'}</span> <span class="ctx-badge">垂暮榮退</span></div>
+          <div style="font-size:12px;color:var(--ink-secondary);line-height:1.6;">年屆致仕，卸印歸田。朝廷依禮發放養老金 <strong style="color:var(--cinnabar);">-${info.pension} 金</strong>。</div>
+          ${renderTraitPills(info.traits, 'idle', false, info.hobby)}
+        </div>
+      </div>
+      <div class="ctx-sec-lbl"><span>平生大事記（${logs.length}）</span></div>
+      <div class="bio-logs" style="max-height:170px;">${logs.map(lg => `<div>• ${lg}</div>`).join('')}</div>
+    `;
+    openOverlayModal('life-event-modal');
   }
 
   let monarchToastTimer = null;
@@ -4175,14 +4622,14 @@ window.LGZ = window.LGZ || {};
       <div class="speech-row" style="border-color:rgba(181,128,36,0.42);background:rgba(255,250,238,0.82);">
         ${pMt ? renderPortraitBtn(pMt, 'monarch', pNat ? pNat.color.fill : '#a8382e', 52) : LGZ.Portraits.renderSvg(pMon.seed, 'monarch', pNat ? pNat.color.fill : '#a8382e', 52)}
         <div class="speech-bubble">
-          <div class="speech-who">${pMon.title} · ${pMon.name} <span class="ctx-badge">聘金 -${hireCost || 0} 金</span></div>
+          <div class="speech-who">${pMon.title} · ${pMon.name} <span class="ctx-badge">${hireCost > 0 ? `禮金 -${hireCost} 金` : '在朝授印'}</span></div>
           <div style="margin-top:2px;line-height:1.55;">${monQuote}</div>
         </div>
       </div>
       <div class="speech-row">
         ${renderPortraitBtn(talent, effRole, pNat ? pNat.color.fill : '#a8382e', 64)}
         <div class="speech-bubble">
-          <div class="speech-who">${talent.name} <span class="ctx-badge">${talent.temperament}</span> <span style="font-size:10.5px;color:var(--ink-muted);font-weight:500;">${targetLabel ? `赴任${targetLabel}` : ''} · 俸祿 ${sal}金/月</span></div>
+          <div class="speech-who">${talent.name} ${renderRankBadge(talent, pNat)} <span class="ctx-badge">${talent.temperament}</span> <span style="font-size:10.5px;color:var(--ink-muted);font-weight:500;">${targetLabel ? `赴任${targetLabel}` : ''} · 俸祿 ${sal}金/月</span></div>
           <div style="margin:4px 0 6px;line-height:1.6;">${quote}</div>
           ${renderTraitPills(talent.traits, effRole, false, talent.hobby)}
         </div>
@@ -4216,7 +4663,7 @@ window.LGZ = window.LGZ || {};
       return;
     }
     const sp = Mil.getSackPreview ? Mil.getSackPreview(n) : { gold: 100, grain: 80, popLoss: 100 };
-    const famTag = n.isFamous ? ` · ★${LGZ.FAMOUS_TYPES[n.famousType || 'agri'].name}` : '';
+    const famTag = n.isFamous ? ` · 名邑 ${LGZ.FAMOUS_TYPES[n.famousType || 'agri'].name}` : '';
     document.getElementById('capture-title').textContent = `攻克城邑 · ${LGZ.getDisplayName(n)}`;
     const body = document.getElementById('capture-body');
     body.innerHTML = `
@@ -4328,38 +4775,32 @@ window.LGZ = window.LGZ || {};
     if (closeBtn) closeBtn.style.display = mandatory ? 'none' : '';
 
     const effRole = role === 'envoy_replace' ? 'envoy' : role;
-    const pool = LGZ.Talents.getVisibleIdleTalents(state, pid);
+    const pool = LGZ.Talents.getCourtRetainers(state, pid);
     pool.sort((a, b) => LGZ.Talents.scoreTalentForRole(b, effRole) - LGZ.Talents.scoreTalentForRole(a, effRole));
+    const idleVisCount = LGZ.Talents.getVisibleIdleTalents(state, pid).length;
+    const promCost = LGZ.COMMONER_PROMOTE_COST || 18;
 
     let targetLabel = '';
     if (role === 'governor') {
       const nd = state.nodes[targetId];
       targetLabel = nd ? LGZ.getDisplayName(nd) : '';
       title.textContent = `任命城主 · ${targetLabel}`;
-      sub.textContent = '治理、守城與【全國】詞條生效 · 基礎俸祿 10 金/月 · 新官上任另支 3 個月聘金（不足將轉赤字）';
+      sub.textContent = '僅自本國「在朝門客」遴選授印（免另支聘金）· 原任將退回都城為門客';
     } else if (role === 'envoy' || role === 'envoy_replace') {
       targetLabel = '使館';
       title.textContent = role === 'envoy_replace' ? '撤換並遴選新任使節' : '遴選新任使節';
-      sub.textContent = '辯論外交與【全國】詞條生效 · 基礎俸祿 13 金/月 · 新官上任另支 3 個月聘金（不足將轉赤字）';
+      sub.textContent = '僅自本國「在朝門客」授節出使（免另支聘金）· 辯論外交與【全國】詞條生效';
     } else if (role === 'general') {
       const leg = state.legions.find(l => l.id === targetId);
       targetLabel = leg ? leg.name : '';
       title.textContent = mandatory ? `新軍成軍 · 必須任命主將 · ${targetLabel}` : `任命軍團主將 · ${targetLabel}`;
       sub.textContent = mandatory
-        ? '軍團成軍須先授印主將方得領軍出征 · 基礎俸祿 16 金/月 · 另支 3 個月聘金（不足將轉赤字）'
-        : '野戰軍事與【全國】詞條生效 · 基礎俸祿 16 金/月 · 新官上任另支 3 個月聘金（不足將轉赤字）';
+        ? '軍團成軍須先自在朝門客授印主將；若無門客可即席「寒門破格拔擢」'
+        : '僅自本國「在朝門客」授印領軍（免另支聘金）· 原將退回都城為門客';
     }
 
-    const calcHireCost = (t) => {
-      const baseSal = effRole === 'governor' ? 10 : (effRole === 'envoy' ? 13 : 16);
-      const hasNat = t && (t.traits || []).some(id => LGZ.Talents.TRAIT_MAP[id]?.cat === 'national');
-      return (baseSal + (hasNat ? 6 : 0)) * 3;
-    };
-
-    const completeHire = (t, isPromoted) => {
+    const completeAssign = (t, isPromoted, hireCost) => {
       Sound.chime();
-      const hireCost = calcHireCost(t);
-      pNat.gold = Math.max(-9999, pNat.gold - hireCost);
       if (role === 'governor') LGZ.Talents.assignGovernor(state, pid, targetId, t.id);
       else if (role === 'envoy') LGZ.Talents.assignEnvoyTalent(state, pid, t.id);
       else if (role === 'envoy_replace') LGZ.Talents.replaceEnvoyTalent(state, pid, targetId, t.id);
@@ -4372,50 +4813,152 @@ window.LGZ = window.LGZ || {};
       updateTopBar(); renderRoster(); updateCommandPill();
       if (state.ctxPopover) renderPopover();
       if (document.getElementById('gov-modal') && !document.getElementById('gov-modal').classList.contains('hidden')) renderGovModal();
-      enqueueDecisionModal({ kind: 'appointment', talent: t, role: effRole, targetLabel, isPromoted, hireCost }, true);
+      if (t.role === 'monarch') {
+        const monTitle = (pNat && LGZ.getMonarchTitle) ? LGZ.getMonarchTitle(state, pNat) : '國君';
+        pushEvent({
+          title: role === 'governor'
+            ? `${monTitle}「${t.name}」親理「${targetLabel}」城政`
+            : `${monTitle}「${t.name}」御駕親征，親率「${targetLabel}」`,
+          severity: 'world',
+          nodeId: role === 'governor' ? targetId : (pNat ? pNat.capitalId : 0),
+          nationId: pid
+        });
+      } else {
+        enqueueDecisionModal({ kind: 'appointment', talent: t, role: effRole, targetLabel, isPromoted, hireCost: hireCost || 0 }, true);
+      }
       closeModalById('talent-modal');
     };
 
     list.innerHTML = '';
+    // Allow Monarch Personal Governance (國君親政) when appointing a city governor
+    if (role === 'governor' && pNat && !pNat.eliminated) {
+      const mt = LGZ.Talents.getMonarchTalent(state, pid);
+      const targetNd = state.nodes[targetId];
+      if (mt && mt.alive && targetNd && targetNd.governorId !== mt.id) {
+        const monTitle = (LGZ.getMonarchTitle) ? LGZ.getMonarchTitle(state, pNat) : '國君';
+        const prevCity = LGZ.Talents.getMonarchGovernedCity ? LGZ.Talents.getMonarchGovernedCity(state, mt) : null;
+        const mCard = document.createElement('div');
+        mCard.className = 'talent-card';
+        mCard.style.borderColor = 'rgba(181,128,36,0.48)';
+        mCard.style.background = 'rgba(255,250,238,0.78)';
+        mCard.innerHTML = `
+          ${renderPortraitBtn(mt, pNat.isSuzerain ? 'suzerain' : 'monarch', pNat.color.fill, 50)}
+          <div class="talent-strip-main">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong style="font-size:13px;">${monTitle} · ${mt.name} ${renderRankBadge(mt, pNat)}</strong>
+              <span style="font-size:10.5px;color:#7a5210;font-weight:600;">國君親政（免另支俸祿）</span>
+            </div>
+            ${prevCity ? `<div style="font-size:10.5px;color:var(--ink-muted);">目前正兼理「${LGZ.getDisplayName(prevCity)}」，改理此城將卸下原城</div>` : ''}
+            ${renderTraitPills(mt.traits, 'governor', true, mt.hobby)}
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;flex-shrink:0;">
+            <button class="act-btn primary" style="flex:0 0 auto;min-width:74px;padding:6px 10px;white-space:nowrap;">親理城政</button>
+          </div>
+        `;
+        mCard.querySelector('button').addEventListener('click', () => completeAssign(mt, false, 0));
+        list.appendChild(mCard);
+      }
+    }
+    // Allow Monarch Field Command (御駕親征) when appointing a legion general
+    if (role === 'general' && pNat && !pNat.eliminated) {
+      const mt = LGZ.Talents.getMonarchTalent(state, pid);
+      const curLeg = state.legions.find(l => l.id === targetId);
+      if (mt && mt.alive && curLeg && curLeg.generalId !== mt.id) {
+        const monTitle = (LGZ.getMonarchTitle) ? LGZ.getMonarchTitle(state, pNat) : '國君';
+        const alreadyCmd = mt.commandLegionId ? state.legions.find(l => l.id === mt.commandLegionId && !l.disbanded) : null;
+        const mCard = document.createElement('div');
+        mCard.className = 'talent-card';
+        mCard.style.borderColor = 'rgba(181,128,36,0.48)';
+        mCard.style.background = 'rgba(255,250,238,0.78)';
+        mCard.innerHTML = `
+          ${renderPortraitBtn(mt, pNat.isSuzerain ? 'suzerain' : 'monarch', pNat.color.fill, 50)}
+          <div class="talent-strip-main">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong style="font-size:13px;">${monTitle} · ${mt.name} ${renderRankBadge(mt, pNat)}</strong>
+              <span style="font-size:10.5px;color:#7a5210;font-weight:600;">御駕親征（全滅有陣亡風險）</span>
+            </div>
+            ${alreadyCmd ? `<div style="font-size:10.5px;color:var(--ink-muted);">目前正親率「${alreadyCmd.name}」，改領此軍將卸下原軍</div>` : ''}
+            ${renderTraitPills(mt.traits, 'general', false, mt.hobby)}
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:center;flex-shrink:0;">
+            <button class="act-btn primary" style="flex:0 0 auto;min-width:74px;padding:6px 10px;white-space:nowrap;">御駕親征</button>
+          </div>
+        `;
+        mCard.querySelector('button').addEventListener('click', () => completeAssign(mt, false, 0));
+        list.appendChild(mCard);
+      }
+    }
     if (!pool.length) {
-      const baseHire = (effRole === 'governor' ? 10 : (effRole === 'envoy' ? 13 : 16)) * 3;
       const emptyBox = document.createElement('div');
       emptyBox.style.cssText = 'padding:16px 14px;text-align:center;background:rgba(255,255,255,0.62);border:1px dashed rgba(120,106,86,0.3);border-radius:12px;display:flex;flex-direction:column;gap:9px;align-items:center;';
       emptyBox.innerHTML = `
-        <div style="font-size:12.5px;color:var(--ink-secondary);">目前國內與駐軍荒地皆無在野賢士可供遴選。</div>
-        <button class="act-btn primary" id="btn-promote-new" style="flex:0;padding:7px 18px;">拔擢新進賢士上任（聘金約 ${baseHire} 金）</button>
+        <div style="font-size:12.5px;color:var(--ink-secondary);">目前朝中尚無閒置「在朝門客」可供授印。</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+          <button class="act-btn primary promote-btn" id="btn-promote-new"><span class="pb-main">寒門拔擢</span><span class="pb-cost">${promCost} 金</span></button>
+          ${(!mandatory && idleVisCount > 0) ? `<button class="act-btn" id="btn-goto-wild" style="flex:0 0 auto;padding:7px 14px;white-space:nowrap;">前往「士 → 在野」延攬（${idleVisCount} 人）</button>` : ''}
+        </div>
       `;
       emptyBox.querySelector('#btn-promote-new').addEventListener('click', () => {
-        const fresh = LGZ.Talents.createTalent(state, { nationId: pid, nodeId: pNat.capitalId, homeNodeId: pNat.capitalId, role: 'idle', nameRole: effRole === 'general' ? 'general' : 'civil' });
-        completeHire(fresh, true);
+        const res = LGZ.Talents.promoteCommoner(state, pid, pushEvent, effRole === 'general' ? 'general' : 'civil');
+        if (res && res.talent) completeAssign(res.talent, true, res.cost);
       });
+      const goWild = emptyBox.querySelector('#btn-goto-wild');
+      if (goWild) {
+        goWild.addEventListener('click', () => {
+          Sound.click();
+          closeModalById('talent-modal');
+          state.talentSubTab = 'wild';
+          openGovModal('talents', false);
+        });
+      }
       list.appendChild(emptyBox);
     } else {
       for (const t of pool) {
-        const nd = state.nodes[t.nodeId];
-        const locTxt = nd ? `${LGZ.getDisplayName(nd)}${nd.level < 0 ? '（駐軍荒地）' : ''}` : '都城';
-        const hireCost = calcHireCost(t);
-        const estSal = Math.round(hireCost / 3);
-        const willDeficit = pNat.gold - hireCost < 0;
+        const rm = LGZ.Talents.getRankMeta(t.rankIdx);
+        const ageTier = LGZ.Talents.getAgeTier ? LGZ.Talents.getAgeTier(state, t) : { label: '壯年' };
+        const hasNat = (t.traits || []).some(id => LGZ.Talents.TRAIT_MAP[id]?.cat === 'national');
+        const activeSal = (rm.salary || 12) + (hasNat ? 6 : 0);
         const card = document.createElement('div');
         card.className = 'talent-card';
         card.innerHTML = `
           ${renderPortraitBtn(t, effRole, pNat.color.fill, 50)}
           <div class="talent-strip-main">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
-              <strong style="font-size:13px;">${t.name} <span class="ctx-badge" style="font-weight:500;">${t.temperament}</span></strong>
-              <span style="font-size:10.5px;color:var(--ink-muted);">所在：${locTxt} · 俸 ${estSal}金/月</span>
+              <strong style="font-size:13px;">${t.name} ${renderRankBadge(t, pNat)} <span class="ctx-badge" style="font-weight:500;">${ageTier.label}</span>${t.resentment > 0 ? ' <span class="resent-badge">心懷怨懟</span>' : ''}</strong>
+              <span style="font-size:10.5px;color:var(--ink-muted);">在朝門客 · 任職月俸 ${activeSal} 金</span>
             </div>
             ${renderTraitPills(t.traits, effRole, false, t.hobby)}
           </div>
           <div style="display:flex;flex-direction:column;align-items:center;flex-shrink:0;">
-            <button class="act-btn primary" style="flex:0;min-width:78px;padding:6px 9px;">任用 ${hireCost}金</button>
-            ${willDeficit ? '<div class="hire-deficit-warn">將轉赤字</div>' : ''}
+            <button class="act-btn primary" style="flex:0 0 auto;min-width:74px;padding:6px 10px;white-space:nowrap;">授印任用</button>
           </div>
         `;
-        card.querySelector('button').addEventListener('click', () => completeHire(t, false));
+        card.querySelector('button').addEventListener('click', () => completeAssign(t, false, 0));
         list.appendChild(card);
       }
+      const foot = document.createElement('div');
+      foot.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-top:1px dashed rgba(120,106,86,0.24);margin-top:2px;flex-wrap:wrap;';
+      foot.innerHTML = `
+        <span style="font-size:11px;color:var(--ink-muted);">欲另覓新人，可拔擢寒門或至「士 → 在野」延攬</span>
+        <div style="display:flex;gap:6px;">
+          <button class="act-btn promote-btn" id="btn-promote-foot"><span class="pb-main">寒門拔擢</span><span class="pb-cost">${promCost} 金</span></button>
+          ${(!mandatory && idleVisCount > 0) ? `<button class="act-btn" id="btn-goto-wild-foot" style="flex:0 0 auto;padding:4px 10px;font-size:11.5px;white-space:nowrap;">在野賢士（${idleVisCount}）</button>` : ''}
+        </div>
+      `;
+      foot.querySelector('#btn-promote-foot').addEventListener('click', () => {
+        const res = LGZ.Talents.promoteCommoner(state, pid, pushEvent, effRole === 'general' ? 'general' : 'civil');
+        if (res && res.talent) completeAssign(res.talent, true, res.cost);
+      });
+      const gwFoot = foot.querySelector('#btn-goto-wild-foot');
+      if (gwFoot) {
+        gwFoot.addEventListener('click', () => {
+          Sound.click();
+          closeModalById('talent-modal');
+          state.talentSubTab = 'wild';
+          openGovModal('talents', false);
+        });
+      }
+      list.appendChild(foot);
     }
     openOverlayModal('talent-modal');
   }
@@ -4508,14 +5051,16 @@ window.LGZ = window.LGZ || {};
       ? `領邑達 ${nextMeta.minCities} 城將自動晉升「${nextMeta.name}」（尚差 ${Math.max(1, nextMeta.minCities - myM.cities)} 城）`
       : '已居上公尊爵（朝饗威望 +5 · 每月聲譽 +0.35）';
 
+    const courtAll = LGZ.Talents ? LGZ.Talents.getCourtTalents(state, pid) : [];
+    const retAll = LGZ.Talents ? LGZ.Talents.getCourtRetainers(state, pid) : [];
     const svg = mt ? renderPortraitBtn(mt, nat.isSuzerain ? 'suzerain' : 'monarch', nat.color.fill, 84) : LGZ.Portraits.renderSvg(m.seed, nat.isSuzerain ? 'suzerain' : 'monarch', nat.color.fill, 84, nat.culture);
     body.innerHTML = `
       <div class="envoy-profile" style="align-items:center;">
         ${svg}
         <div class="envoy-main">
-          <div style="font-size:18px;font-weight:700;letter-spacing:2px;color:var(--ink-primary);">${monTitle} · ${m.name}</div>
+          <div style="font-size:18px;font-weight:700;letter-spacing:2px;color:var(--ink-primary);">${monTitle} · ${m.name} ${mt ? renderRankBadge(mt, nat) : ''}</div>
           <div style="font-size:12px;color:var(--ink-secondary);">在位第 <strong>${reignYears}</strong> 年 ｜ 都城：<strong>${cap ? LGZ.getDisplayName(cap) : '—'}</strong></div>
-          <div style="font-size:11.5px;color:var(--ink-muted);">${cal.dyn}曆 ${cal.absYear} 年（${cal.eraNm}${cal.eraYr === 1 ? '元' : cal.eraYr}年） · 爵位 ${curTierMeta.name} · 聲譽 ${Math.round(nat.reputation || 0)} · 文教 ${cs.score}</div>
+          <div style="font-size:11.5px;color:var(--ink-muted);">${cal.dyn}曆 ${cal.absYear} 年（${cal.eraNm}${cal.eraYr === 1 ? '元' : cal.eraYr}年） · 在朝 ${courtAll.length} 人（門客 ${retAll.length}） · 聲譽 ${Math.round(nat.reputation || 0)} · 文教 ${cs.score}</div>
           ${mt ? renderTraitPills(mt.traits, 'monarch', true, mt.hobby) : ''}
         </div>
       </div>
@@ -4525,8 +5070,8 @@ window.LGZ = window.LGZ || {};
         <div class="ctx-stat-box"><div class="k">常備軍力</div><div class="v">${Math.floor(myM.troops)} 人</div><div class="rank-hint-tag">${milHint}</div></div>
       </div>
       <div class="ctx-stats-row">
-        <div class="ctx-stat-box"><div class="k">百官俸祿</div><div class="v">-${payrollMo} 金/月</div></div>
-        <div class="ctx-stat-box"><div class="k">公室用度（${curTierMeta.short}爵）</div><div class="v">-${courtCur.goldPerMonth}金 · -${courtCur.grainPerMonth}糧</div><div class="rank-hint-tag">${curTierMeta.name}</div></div>
+        <div class="ctx-stat-box"><div class="k">百官俸祿</div><div class="v">-${payrollMo} 金/月</div><div class="rank-hint-tag">在朝 ${courtAll.length} 人</div></div>
+        <div class="ctx-stat-box"><div class="k">公室常費（${curTierMeta.short}爵）</div><div class="v">-${courtCur.goldPerMonth}金 · -${courtCur.grainPerMonth}糧</div><div class="rank-hint-tag">固定用度 · 無抽成</div></div>
         <div class="ctx-stat-box"><div class="k">每月淨稅</div><div class="v">${goldMo >= 0 ? '+' : ''}${goldMo} 金</div></div>
       </div>
       <div style="font-size:11px;color:var(--ink-muted);padding:4px 6px;background:rgba(120,106,86,0.08);border-radius:8px;">${nextHint}</div>
@@ -4537,6 +5082,22 @@ window.LGZ = window.LGZ || {};
   function openSummitModal() {
     renderSummitModal();
     openOverlayModal('summit-modal');
+  }
+
+  function renderSummitStepper(activeAct) {
+    const steps = [
+      { n: 1, lbl: '一幕・獻貢' },
+      { n: 2, lbl: '二幕・議政' },
+      { n: 3, lbl: '三幕・御宴' },
+      { n: 4, lbl: '賜胙禮成' }
+    ];
+    const el = document.createElement('div');
+    el.className = 'summit-stepper';
+    el.innerHTML = steps.map(s => {
+      const cls = s.n < activeAct ? 'done' : (s.n === activeAct ? 'active' : '');
+      return `<div class="summit-step ${cls}">${s.lbl}</div>`;
+    }).join('');
+    return el;
   }
 
   function renderSummitModal() {
@@ -4562,8 +5123,8 @@ window.LGZ = window.LGZ || {};
         ${suzTal ? renderPortraitBtn(suzTal, 'suzerain', '#8a5a18', 64) : LGZ.Portraits.renderSvg(suzM.seed, 'suzerain', '#8a5a18', 64)}
         <div class="throne-name">${suzM.title} · ${suzM.name}</div>
         <div class="throne-decree">${sm.playerDecision === 'joined'
-          ? '「使節已發，待列國諸侯齊聚王都，即刻啟幕。」'
-          : '「天子遣使頒詔，召天下藩屬赴王都朝饗，共申禮樂。」'}</div>
+          ? '「貢禮與使節皆已備妥，待列國諸侯齊聚王都，即刻啟幕。」'
+          : '「天子遣使頒詔，召天下藩屬備貢赴王都朝饗，共申禮樂。」'}</div>
       `;
       body.appendChild(empBanner);
 
@@ -4573,19 +5134,51 @@ window.LGZ = window.LGZ || {};
         const activeEnvs = state.envoys.filter(e => e.nationId === pid);
         const envCap = Dip.getEnvoyCap(state, pid);
 
+        // Tribute Tier Selector (備貢檔次)
+        const tribOpts = LGZ.SummitTexts.getTributeOptions(state, pid);
+        if (!sm.playerTributeTier || !tribOpts.some(o => o.id === sm.playerTributeTier && o.canAfford)) {
+          const defOpt = tribOpts.find(o => o.id === 'standard' && o.canAfford) || tribOpts.find(o => o.canAfford) || tribOpts[2];
+          sm.playerTributeTier = defOpt ? defOpt.id : 'meager';
+        }
+        const tribSec = document.createElement('div');
+        tribSec.className = 'ctx-sec-lbl';
+        tribSec.innerHTML = '<span>擇定朝貢檔次（赴會即刻撥付）</span>';
+        body.appendChild(tribSec);
+
+        const tribGrid = document.createElement('div');
+        tribGrid.className = 'tribute-grid';
+        for (const opt of tribOpts) {
+          const card = document.createElement('button');
+          card.className = `tribute-card${sm.playerTributeTier === opt.id ? ' selected' : ''}`;
+          card.disabled = !opt.canAfford;
+          const relTxt = `王室${opt.relDelta >= 0 ? '+' : ''}${opt.relDelta} · 聲譽${opt.repDelta >= 0 ? '+' : ''}${opt.repDelta}`;
+          card.innerHTML = `
+            <div class="tc-hd"><span>${opt.name}</span><span class="ctx-badge">${opt.badge}</span></div>
+            <div class="tc-cost">${opt.gold}金 · ${opt.grain}糧</div>
+            <div class="tc-eff">${relTxt}</div>
+          `;
+          card.addEventListener('click', () => {
+            Sound.click();
+            sm.playerTributeTier = opt.id;
+            renderSummitModal();
+          });
+          tribGrid.appendChild(card);
+        }
+        body.appendChild(tribGrid);
+
         const btnRow = document.createElement('div');
-        btnRow.style.cssText = 'display:flex;gap:8px;';
+        btnRow.style.cssText = 'display:flex;gap:8px;margin-top:2px;';
         const bSend = document.createElement('button');
         bSend.className = 'act-btn primary';
         bSend.style.flex = '1';
-        bSend.textContent = '遣使赴會';
+        bSend.textContent = '備貢遣使赴會';
         const bDec = document.createElement('button');
         bDec.className = 'act-btn danger';
         bDec.style.flex = '1';
         bDec.textContent = '稱病缺席';
         bDec.dataset.actTitle = '稱病缺席';
         bDec.dataset.actBody = '託病不赴天子朝饗，將折損國際聲譽並引起王室不悅。';
-        bDec.dataset.actMeta = '聲譽 -5 · 王室不悅';
+        bDec.dataset.actMeta = '聲譽 -3 · 王室邦交 -8';
         bDec.addEventListener('click', () => {
           Sound.click();
           Dip.declineSummit(state, pid);
@@ -4602,10 +5195,21 @@ window.LGZ = window.LGZ || {};
 
         const pkHead = document.createElement('div');
         pkHead.style.cssText = 'font-size:11.5px;color:var(--ink-secondary);margin-top:4px;';
-        pkHead.textContent = '請擇一使節赴王都朝饗：';
+        pkHead.textContent = '請擇一使節攜貢赴王都朝饗：';
         pickerWrap.appendChild(pkHead);
 
         const slots = roster.slice(0, envCap);
+        if (!slots.length) {
+          const emptyRow = document.createElement('div');
+          emptyRow.style.cssText = 'font-size:11.5px;color:var(--ink-secondary);padding:8px;text-align:center;background:rgba(255,255,255,0.6);border-radius:8px;display:flex;flex-direction:column;gap:6px;align-items:center;';
+          emptyRow.innerHTML = '<span>目前使館尚無在任使節，請先任命一位使節。</span><button class="act-btn primary" id="btn-summit-hire-envoy" style="flex:0 0 auto;padding:5px 12px;">立即遴選使節</button>';
+          emptyRow.querySelector('#btn-summit-hire-envoy').addEventListener('click', () => {
+            Sound.click();
+            closeModalById('summit-modal');
+            openTalentPicker('envoy', null, { mandatory: false });
+          });
+          pickerWrap.appendChild(emptyRow);
+        }
         for (const person of slots) {
           const ev = activeEnvs.find(e => e.personId === person.id) || null;
           const eTal = (LGZ.Talents && person.talentId) ? LGZ.Talents.getTalentById(state, person.talentId) : null;
@@ -4619,7 +5223,7 @@ window.LGZ = window.LGZ || {};
               <span class="envoy-pick-impact safe">無影響</span>
             `;
             row.addEventListener('click', () => {
-              if (Dip.joinSummitWithEnvoy(state, null, pushEvent, person)) { Sound.chime(); updateTopBar(); closeModalById('summit-modal'); }
+              if (Dip.joinSummitWithEnvoy(state, null, pushEvent, person, sm.playerTributeTier)) { Sound.chime(); updateTopBar(); closeModalById('summit-modal'); }
             });
           } else if ((ev.state === 'stationed' || ev.state === 'audience') && suzNat && ev.targetNationId === suzNat.id) {
             const mTxt = ev.mission === 'spy' ? `諜報 Lv.${ev.networkDepth}` : `通商 Lv.${ev.networkDepth}`;
@@ -4629,7 +5233,7 @@ window.LGZ = window.LGZ || {};
               <span class="envoy-pick-impact safe">就近赴會 · 無影響</span>
             `;
             row.addEventListener('click', () => {
-              if (Dip.joinSummitWithEnvoy(state, ev.id, pushEvent)) { Sound.chime(); updateTopBar(); closeModalById('summit-modal'); }
+              if (Dip.joinSummitWithEnvoy(state, ev.id, pushEvent, null, sm.playerTributeTier)) { Sound.chime(); updateTopBar(); closeModalById('summit-modal'); }
             });
           } else if (ev.state === 'stationed' || ev.state === 'audience') {
             const tn = state.nations[ev.targetNationId]?.name || '他國';
@@ -4640,7 +5244,7 @@ window.LGZ = window.LGZ || {};
               <span class="envoy-pick-impact loss">中斷${ev.mission === 'spy' ? '諜報' : '商網'}</span>
             `;
             row.addEventListener('click', () => {
-              if (Dip.joinSummitWithEnvoy(state, ev.id, pushEvent)) { Sound.chime(); updateTopBar(); closeModalById('summit-modal'); }
+              if (Dip.joinSummitWithEnvoy(state, ev.id, pushEvent, null, sm.playerTributeTier)) { Sound.chime(); updateTopBar(); closeModalById('summit-modal'); }
             });
           } else {
             row.className = 'envoy-pick-row';
@@ -4661,96 +5265,246 @@ window.LGZ = window.LGZ || {};
         });
       }
     } else if (sm.phase === 'session') {
-      title.textContent = `天子朝饗 · ${sm.themeName || '賦詩言志'}`;
+      const curAct = sm.act || 2; // Fallback for older saves mid-session
+      body.appendChild(renderSummitStepper(curAct));
+
       const suz = state.nations.find(n => n.isSuzerain);
       const suzM = suz && suz.monarch ? suz.monarch : { title: '天子', name: '姬雍', seed: 7777 };
-      const cs = LGZ.SummitTexts.getCultureScore(state, pid);
-      const tierLbl = cs.score >= 4 ? '高階雅頌' : (cs.score >= 2 ? '中階策論' : '初階草莽');
-
-      // Elevated Emperor Throne Banner (centered, grand gold double-frame)
       const suzPers = (suzM.suzPersonality && LGZ.SUZERAIN_PERSONALITIES && LGZ.SUZERAIN_PERSONALITIES[suzM.suzPersonality]) || null;
       const suzTal = (suz && LGZ.Talents) ? LGZ.Talents.getMonarchTalent(state, suz.id) : null;
-      const empThrone = document.createElement('div');
-      empThrone.className = 'emperor-throne';
-      empThrone.innerHTML = `
-        <span class="throne-tag">天子御諭 · 出席 ${sm.arrivedIds.length}/${sm.invitedIds.length} 國</span>
-        ${suzTal ? renderPortraitBtn(suzTal, 'suzerain', '#8a5a18', 72) : LGZ.Portraits.renderSvg(suzM.seed, 'suzerain', '#8a5a18', 72)}
-        <div class="throne-name">${suzM.title} · ${suzM.name}${suzPers ? ` <span class="throne-seal" title="${suzPers.desc}">${suzPers.name}</span>` : ''}</div>
-        <div class="throne-decree">「${sm.themeDecree || '諸侯既至，各陳其志，以昭天下禮樂。'}」</div>
-      `;
-      body.appendChild(empThrone);
 
-      // AI Delegates Reciting below the throne (indented vassal rank)
-      if (sm.aiSpeeches.length) {
-        const delSec = document.createElement('div');
-        delSec.className = 'ctx-sec-lbl';
-        delSec.innerHTML = '<span>階下諸侯使節陳詞</span>';
-        body.appendChild(delSec);
-        const delWrap = document.createElement('div');
-        delWrap.className = 'summit-delegates';
-        for (const sp of sm.aiSpeeches) {
-          const nObj = state.nations[sp.nationId];
-          const sRow = document.createElement('div');
-          sRow.className = 'speech-row';
-          sRow.innerHTML = `
-            ${LGZ.Portraits.renderSvg(sp.envoySeed || 101, 'envoy', nObj ? nObj.color.fill : '#666', 44)}
-            <div class="speech-bubble">
-              <div class="speech-who">${nObj ? nObj.name : ''}使 · ${sp.envoyName || '使節'} <span class="ctx-badge" style="margin-left:4px;">${sp.poem.title}</span></div>
-              <div>${sp.poem.text}</div>
+      if (curAct === 1) {
+        /* ---------- ACT 1: 獻貢呈禮 ---------- */
+        title.textContent = '王庭朝饗 · 第一幕・獻貢呈禮';
+        const empThrone = document.createElement('div');
+        empThrone.className = 'emperor-throne';
+        empThrone.innerHTML = `
+          <span class="throne-tag">第一幕・丹墀獻貢 · 出席 ${sm.arrivedIds.length}/${sm.invitedIds.length} 國</span>
+          ${suzTal ? renderPortraitBtn(suzTal, 'suzerain', '#8a5a18', 68) : LGZ.Portraits.renderSvg(suzM.seed, 'suzerain', '#8a5a18', 68)}
+          <div class="throne-name">${suzM.title} · ${suzM.name}${suzPers ? ` <span class="throne-seal" title="${suzPers.desc}">${suzPers.name}</span>` : ''}</div>
+          <div class="throne-decree">${sm.act1Overview || '「諸侯貢禮已陳於丹墀，且觀各邦誠意。」'}</div>
+        `;
+        body.appendChild(empThrone);
+
+        const listSec = document.createElement('div');
+        listSec.className = 'ctx-sec-lbl';
+        listSec.innerHTML = '<span>列國獻貢名錄與御評</span>';
+        body.appendChild(listSec);
+
+        for (const tr of (sm.tributes || [])) {
+          const isMe = tr.nationId === pid;
+          const tNat = state.nations[tr.nationId];
+          const card = document.createElement('div');
+          card.className = 'dip-card';
+          if (isMe) card.style.borderColor = 'var(--gold)';
+          const badgeStyle = tr.tierId === 'generous'
+            ? 'background:rgba(47,125,91,0.16);color:#1d593e;'
+            : (tr.tierId === 'meager' ? 'background:var(--cinnabar-soft);color:#8c231a;' : '');
+          card.innerHTML = `
+            <div class="envoy-profile" style="align-items:center;">
+              ${LGZ.Portraits.renderSvg(tr.envoySeed || 101, 'envoy', tNat ? tNat.color.fill : '#777', 42)}
+              <div class="envoy-main">
+                <div class="dip-card-head">
+                  <strong>${tr.nationName} · ${tr.envoyName}${isMe ? '（我方）' : ''}</strong>
+                  <span class="ctx-badge" style="${badgeStyle}">${tr.tierName}（${tr.gold}金/${tr.grain}糧）</span>
+                </div>
+                <div style="font-size:11px;color:var(--ink-primary);font-style:italic;">天子評：${tr.remark}</div>
+                <div style="font-size:10.5px;color:var(--ink-secondary);">王室邦交 ${tr.relDelta >= 0 ? '+' : ''}${tr.relDelta} · 聲譽 ${tr.repDelta >= 0 ? '+' : ''}${tr.repDelta} · 議政印象 ${tr.scoreBonus >= 0 ? '+' : ''}${tr.scoreBonus}</div>
+              </div>
             </div>
           `;
-          delWrap.appendChild(sRow);
+          body.appendChild(card);
         }
-        body.appendChild(delWrap);
-      }
 
-      // Player Envoy Header + Culture Tier Indicator
-      const pEv = state.envoys.find(e => e.nationId === pid && e.mission === 'summit');
-      const pNat = state.nations[pid];
-      const chooseRow = document.createElement('div');
-      chooseRow.style.cssText = 'display:flex;align-items:center;gap:9px;margin-top:4px;';
-      chooseRow.innerHTML = `
-        ${LGZ.Portraits.renderSvg(pEv ? pEv.seed : 202, 'envoy', pNat.color.fill, 44)}
-        <div style="font-size:11.5px;color:var(--ink-primary);">
-          <strong>我方使節 · ${pEv ? pEv.name : '特使'}</strong> 出列陳詞<br>
-          <span style="font-size:10.5px;color:var(--ink-muted);">文教禮儀 ${cs.score}（最高學宮 Lv.${cs.maxAc} ＋ 禮賓館 Lv.${cs.embLvl}）</span>
-        </div>
-      `;
-      body.appendChild(chooseRow);
-
-      for (const pm of sm.poemOptions) {
-        const btn = document.createElement('button');
-        btn.className = `poem-btn ${pm.style}`;
-        btn.innerHTML = `<div style="font-weight:700;font-size:12.5px;margin-bottom:2px;">${pm.title}</div><div style="font-size:11.5px;color:var(--ink-secondary);line-height:1.5;">${pm.text}</div>`;
-        btn.addEventListener('click', () => {
-          Sound.gong();
-          Dip.finalizeSummit(state, pm, pushEvent);
+        const bNext = document.createElement('button');
+        bNext.className = 'act-btn primary';
+        bNext.textContent = '禮畢，進入第二幕・朝堂議政 →';
+        bNext.addEventListener('click', () => {
+          Sound.chime();
+          Dip.advanceSummitToAct2(state);
           renderSummitModal();
           updateTopBar();
         });
-        body.appendChild(btn);
+        body.appendChild(bNext);
+
+      } else if (curAct === 2) {
+        /* ---------- ACT 2: 朝堂議政 / 諸侯會盟 ---------- */
+        title.textContent = `王庭朝饗 · 第二幕・${sm.themeName || '朝堂議政'}`;
+        const cs = LGZ.SummitTexts.getCultureScore(state, pid);
+        const atmos = sm.act2Atmos || { tag: '朝堂議政', note: '' };
+
+        const empThrone = document.createElement('div');
+        empThrone.className = 'emperor-throne';
+        empThrone.innerHTML = `
+          <span class="throne-tag">${atmos.tag} · 出席 ${sm.arrivedIds.length}/${sm.invitedIds.length} 國</span>
+          ${suzTal ? renderPortraitBtn(suzTal, 'suzerain', '#8a5a18', 70) : LGZ.Portraits.renderSvg(suzM.seed, 'suzerain', '#8a5a18', 70)}
+          <div class="throne-name">${suzM.title} · ${suzM.name}${suzPers ? ` <span class="throne-seal" title="${suzPers.desc}">${suzPers.name}</span>` : ''}</div>
+          <div class="throne-decree">「${sm.themeDecree || '諸侯既至，各陳其志，以昭天下禮樂。'}」</div>
+          ${atmos.note ? `<div style="font-size:11px;color:var(--ink-secondary);margin-top:2px;">${atmos.note}</div>` : ''}
+        `;
+        body.appendChild(empThrone);
+
+        if (sm.aiSpeeches && sm.aiSpeeches.length) {
+          const delSec = document.createElement('div');
+          delSec.className = 'ctx-sec-lbl';
+          delSec.innerHTML = '<span>階下諸侯使節陳詞</span>';
+          body.appendChild(delSec);
+          const delWrap = document.createElement('div');
+          delWrap.className = 'summit-delegates';
+          for (const sp of sm.aiSpeeches) {
+            const nObj = state.nations[sp.nationId];
+            const sRow = document.createElement('div');
+            sRow.className = 'speech-row';
+            sRow.innerHTML = `
+              ${LGZ.Portraits.renderSvg(sp.envoySeed || 101, 'envoy', nObj ? nObj.color.fill : '#666', 44)}
+              <div class="speech-bubble">
+                <div class="speech-who">${nObj ? nObj.name : ''}使 · ${sp.envoyName || '使節'} <span class="ctx-badge" style="margin-left:4px;">${sp.poem.title}</span></div>
+                <div>${sp.poem.text}</div>
+              </div>
+            `;
+            delWrap.appendChild(sRow);
+          }
+          body.appendChild(delWrap);
+        }
+
+        const pEv = state.envoys.find(e => e.nationId === pid && e.mission === 'summit');
+        const pNat = state.nations[pid];
+        const chooseRow = document.createElement('div');
+        chooseRow.style.cssText = 'display:flex;align-items:center;gap:9px;margin-top:4px;';
+        chooseRow.innerHTML = `
+          ${LGZ.Portraits.renderSvg(pEv ? pEv.seed : 202, 'envoy', pNat.color.fill, 44)}
+          <div style="font-size:11.5px;color:var(--ink-primary);">
+            <strong>我方使節 · ${pEv ? pEv.name : '特使'}</strong> 出列陳詞<br>
+            <span style="font-size:10.5px;color:var(--ink-muted);">文教禮儀 ${cs.score}（最高學宮 Lv.${cs.maxAc} ＋ 禮賓館 Lv.${cs.embLvl}）</span>
+          </div>
+        `;
+        body.appendChild(chooseRow);
+
+        for (const pm of (sm.poemOptions || [])) {
+          const btn = document.createElement('button');
+          btn.className = `poem-btn ${pm.style}`;
+          btn.innerHTML = `<div style="font-weight:700;font-size:12.5px;margin-bottom:2px;">${pm.title}</div><div style="font-size:11.5px;color:var(--ink-secondary);line-height:1.5;">${pm.text}</div>`;
+          btn.addEventListener('click', () => {
+            Sound.gong();
+            Dip.resolveSummitAct2(state, pm, pushEvent);
+            renderSummitModal();
+            updateTopBar();
+          });
+          body.appendChild(btn);
+        }
+
+      } else {
+        /* ---------- ACT 3: 御宴閒譚 ---------- */
+        title.textContent = '王庭朝饗 · 第三幕・御宴閒譚';
+        const pVerdict = (sm.verdicts || []).find(v => v.nationId === pid);
+        if (pVerdict) {
+          const vStrip = document.createElement('div');
+          vStrip.className = 'dip-card';
+          vStrip.style.borderColor = 'var(--gold)';
+          vStrip.innerHTML = `
+            <div class="dip-card-head">
+              <strong>二幕御評 · 《${pVerdict.poemTitle}》</strong>
+              <span class="ctx-badge" style="${pVerdict.tier === '天子不悅' ? 'background:var(--cinnabar-soft);color:#8c231a;' : ''}">${pVerdict.tier}</span>
+            </div>
+            <div style="font-size:11px;color:var(--ink-primary);font-style:italic;">天子評：${pVerdict.remark}</div>
+            <div style="font-size:10.5px;color:var(--ink-secondary);">賜金 +${pVerdict.gold} · 賜糧 +${pVerdict.grain} · 聲譽 ${pVerdict.repDelta >= 0 ? '+' : ''}${pVerdict.repDelta}</div>
+          `;
+          body.appendChild(vStrip);
+        }
+
+        const ev3 = sm.act3Event;
+        const bCard = document.createElement('div');
+        bCard.className = 'banquet-card';
+        if (ev3) {
+          bCard.innerHTML = `
+            <div class="ctx-sec-lbl" style="margin:0;"><span>席間奇遇 · ${ev3.title}</span></div>
+            <div class="speech-row" style="margin:0;">
+              ${LGZ.Portraits.renderSvg(ev3.speakerSeed || 5151, ev3.speakerRole || 'envoy', ev3.speakerColor || '#8a5a18', 54)}
+              <div class="speech-bubble">
+                <div class="speech-who">${ev3.speakerName}</div>
+                <div style="line-height:1.6;">${ev3.scene}</div>
+              </div>
+            </div>
+          `;
+          if (!sm.act3Outcome) {
+            for (const ch of (ev3.choices || [])) {
+              const cBtn = document.createElement('button');
+              cBtn.className = 'banquet-choice-btn';
+              cBtn.innerHTML = `
+                <strong style="font-size:12.5px;color:var(--ink-primary);">${ch.label}</strong>
+                <span style="font-size:11px;color:var(--ink-secondary);">${ch.hint}</span>
+              `;
+              cBtn.addEventListener('click', () => {
+                Sound.chime();
+                Dip.resolveSummitAct3(state, ch.id, pushEvent);
+                renderSummitModal();
+                updateTopBar();
+              });
+              bCard.appendChild(cBtn);
+            }
+          } else {
+            const outBox = document.createElement('div');
+            outBox.style.cssText = 'padding:8px 10px;border-radius:9px;background:rgba(47,125,91,0.10);border:1px solid rgba(47,125,91,0.30);display:flex;flex-direction:column;gap:4px;';
+            outBox.innerHTML = `
+              <div style="font-size:12px;color:var(--ink-primary);line-height:1.55;">${sm.act3Outcome.desc}</div>
+              <div style="font-size:11px;font-weight:700;color:#1d593e;">${(sm.act3Outcome.effects || []).join(' · ')}</div>
+            `;
+            bCard.appendChild(outBox);
+          }
+        }
+        body.appendChild(bCard);
+
+        if (sm.act3Outcome || !ev3) {
+          const bFin = document.createElement('button');
+          bFin.className = 'act-btn primary';
+          bFin.textContent = '恭受賜胙・禮成退朝 →';
+          bFin.addEventListener('click', () => {
+            Sound.gong();
+            Dip.completeSummitFinale(state, pushEvent);
+            renderSummitModal();
+            updateTopBar();
+          });
+          body.appendChild(bFin);
+        }
       }
+
     } else if (sm.phase === 'result') {
-      title.textContent = '朝饗落幕 · 天子封賞榜';
+      /* ---------- FINALE: 賜胙禮成 ---------- */
+      title.textContent = '賜胙禮成 · 朝饗封賞榜';
+      body.appendChild(renderSummitStepper(4));
+
       const suz = state.nations.find(n => n.isSuzerain);
       const suzM = suz && suz.monarch ? suz.monarch : { title: '天子', name: '姬雍', seed: 7777 };
       const suzTal = (suz && LGZ.Talents) ? LGZ.Talents.getMonarchTalent(state, suz.id) : null;
-      const resThrone = document.createElement('div');
-      resThrone.className = 'emperor-throne';
-      resThrone.style.padding = '10px 14px';
-      resThrone.innerHTML = `
-        <span class="throne-tag">御批封賞榜 · 天下禮法 ${sm.ritualDelta >= 0 ? '+' : ''}${sm.ritualDelta}</span>
-        <div style="display:flex;align-items:center;gap:10px;">
-          ${suzTal ? renderPortraitBtn(suzTal, 'suzerain', '#8a5a18', 54) : LGZ.Portraits.renderSvg(suzM.seed, 'suzerain', '#8a5a18', 54)}
-          <div style="text-align:left;">
-            <div class="throne-name" style="justify-content:flex-start;font-size:14px;">${suzM.title} · ${suzM.name}</div>
-            <div style="font-size:11.5px;color:var(--ink-secondary);">本次共 ${sm.arrivedIds.length}/${sm.invitedIds.length} 國赴會，依眾使陳詞論功行賞如下：</div>
-          </div>
-        </div>
-      `;
-      body.appendChild(resThrone);
+      const fin = sm.finaleSummary;
 
-      for (const v of sm.verdicts) {
+      if (fin) {
+        const sacBox = document.createElement('div');
+        sacBox.className = 'sacrificial-box';
+        sacBox.innerHTML = `
+          <div style="display:flex;align-items:center;gap:10px;">
+            ${suzTal ? renderPortraitBtn(suzTal, 'suzerain', '#8a5a18', 56) : LGZ.Portraits.renderSvg(suzM.seed, 'suzerain', '#8a5a18', 56)}
+            <div style="flex:1;min-width:0;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                <strong style="font-size:14px;color:#7a231b;">賜胙禮成 · ${suzM.title} ${suzM.name}</strong>
+                <span class="ctx-badge">天下禮法 ${sm.ritualDelta >= 0 ? '+' : ''}${sm.ritualDelta}</span>
+              </div>
+              <div style="font-size:12px;color:var(--ink-primary);line-height:1.6;margin-top:3px;">${fin.line}</div>
+            </div>
+          </div>
+          <div style="font-size:11.5px;font-weight:700;color:#7a5210;background:rgba(255,255,255,0.65);padding:5px 9px;border-radius:7px;">
+            賜胙恩典：+${fin.blessingGold} 金 · +${fin.blessingGrain} 糧${fin.blessingRep ? ` · 聲譽 +${fin.blessingRep}` : ''} · 使節「${fin.envoyName}」名望 +${fin.envoyRenown}
+          </div>
+        `;
+        body.appendChild(sacBox);
+      }
+
+      const rankSec = document.createElement('div');
+      rankSec.className = 'ctx-sec-lbl';
+      rankSec.innerHTML = `<span>諸侯朝饗總評榜（出席 ${sm.arrivedIds.length}/${sm.invitedIds.length} 國）</span>`;
+      body.appendChild(rankSec);
+
+      for (const v of (sm.verdicts || [])) {
         const row = document.createElement('div');
         row.className = 'dip-card';
         const isMe = v.nationId === pid;
@@ -4758,14 +5512,14 @@ window.LGZ = window.LGZ || {};
         const vNat = state.nations[v.nationId];
         row.innerHTML = `
           <div class="envoy-profile" style="align-items:center;">
-            ${LGZ.Portraits.renderSvg(v.envoySeed || 101, 'envoy', vNat ? vNat.color.fill : '#777', 44)}
+            ${LGZ.Portraits.renderSvg(v.envoySeed || 101, 'envoy', vNat ? vNat.color.fill : '#777', 42)}
             <div class="envoy-main">
               <div class="dip-card-head">
                 <strong>${v.nationName} · ${v.envoyName || '使節'}${isMe ? '（我方）' : ''} · ${v.poemTitle}</strong>
                 <span class="ctx-badge" style="${v.tier === '天子不悅' ? 'background:var(--cinnabar-soft);color:#8c231a;' : ''}">${v.tier}</span>
               </div>
+              <div style="font-size:10.5px;color:var(--ink-muted);">獻貢：${v.tributeName || '依禮常貢'} ｜ 議政賜金 +${v.gold} · 賜糧 +${v.grain} · 聲譽 ${v.repDelta >= 0 ? '+' : ''}${v.repDelta}</div>
               ${v.remark ? `<div style="font-size:11px;color:var(--ink-primary);font-style:italic;">天子評：${v.remark}</div>` : ''}
-              <div style="font-size:11px;color:var(--ink-secondary);">賜金 +${v.gold} · 賜糧 +${v.grain} · 聲譽 ${v.repDelta >= 0 ? '+' : ''}${v.repDelta}</div>
             </div>
           </div>
         `;
@@ -5308,6 +6062,20 @@ window.LGZ = window.LGZ || {};
         }
         list.appendChild(card);
       }
+      const vacantSlots = Math.max(0, envCap - roster.length);
+      if (vacantSlots > 0) {
+        const vac = document.createElement('div');
+        vac.className = 'vacant-slot-card';
+        vac.innerHTML = `
+          <div style="font-size:12px;color:var(--ink-secondary);">禮賓館尚有 <strong>${vacantSlots}</strong> 席使節空缺待補</div>
+          <button class="act-btn primary" style="flex:0 0 auto;padding:5px 14px;font-size:12px;">＋ 任命新使節</button>
+        `;
+        vac.querySelector('button').addEventListener('click', () => {
+          Sound.click();
+          openTalentPicker('envoy', null, { mandatory: false });
+        });
+        list.appendChild(vac);
+      }
   }
 
   /* ==================== SYSTEM & SAVE/LOAD MODAL ==================== */
@@ -5526,7 +6294,7 @@ window.LGZ = window.LGZ || {};
       updateTopBar();
       updateCommandPill();
       const gm = document.getElementById('gov-modal');
-      if (gm && !gm.classList.contains('hidden')) renderGovModal();
+      if (gm && !gm.classList.contains('hidden') && !gm.matches(':hover')) renderGovModal();
       if (builtSomething && state.ctxPopover && state.ctxPopover.kind === 'node') {
         renderPopover();
       } else {
@@ -6294,10 +7062,10 @@ window.LGZ = window.LGZ || {};
       if (hit && !state.ctxPopover) {
         const vis = getNodeVisibility(hit);
         const isClear = (vis === 'clear');
-        const owner = hit.ownerId >= 0 ? state.nations[hit.ownerId].name : (hit.ownerId === -2 ? '地方城邦' : '荒野');
+        const owner = hit.ownerId >= 0 ? state.nations[hit.ownerId].name : (hit.ownerId === -2 ? '地方城邑' : '荒野');
         let famNote = '';
-        if (hit.isFamous) famNote = ` · ★${LGZ.FAMOUS_TYPES[hit.famousType || 'agri'].name}`;
-        else if (hit.isFamousRuin) famNote = ` · ★${LGZ.FAMOUS_TYPES[hit.famousType || 'agri'].name}遺址`;
+        if (hit.isFamous) famNote = ` · 名邑 ${LGZ.FAMOUS_TYPES[hit.famousType || 'agri'].name}`;
+        else if (hit.isFamousRuin) famNote = ` · 名邑 ${LGZ.FAMOUS_TYPES[hit.famousType || 'agri'].name}遺址`;
         let lensExtra = '';
         if (isClear && hit.level > 0 && state.mapLens !== 'terrain') {
           const y = Eco.getCityYields(state, hit);

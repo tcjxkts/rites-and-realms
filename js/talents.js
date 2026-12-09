@@ -198,6 +198,174 @@ window.LGZ = window.LGZ || {};
     return (state.nodes && state.nodes.length) ? state.nodes[0].id : 0;
   }
 
+  function getRankMeta(rankIdx) {
+    const arr = LGZ.SUBJECT_RANKS || [
+      { idx: 0, key: 'li', name: '隸', title: '隸臣', salary: 6, retainerSalary: 3, hireCost: 16, bg: 'rgba(120,106,86,0.14)', col: '#5c5244', border: 'rgba(120,106,86,0.34)' },
+      { idx: 1, key: 'shu', name: '庶', title: '庶士', salary: 9, retainerSalary: 5, hireCost: 24, bg: 'rgba(63,115,72,0.14)', col: '#2e5936', border: 'rgba(63,115,72,0.34)' },
+      { idx: 2, key: 'shi', name: '士', title: '士', salary: 12, retainerSalary: 7, hireCost: 36, bg: 'rgba(43,108,133,0.14)', col: '#1f4e63', border: 'rgba(43,108,133,0.35)' },
+      { idx: 3, key: 'dafu', name: '大夫', title: '大夫', salary: 18, retainerSalary: 11, hireCost: 60, bg: 'rgba(181,128,36,0.18)', col: '#7a5210', border: 'rgba(181,128,36,0.45)' },
+      { idx: 4, key: 'qing', name: '卿', title: '卿相', salary: 26, retainerSalary: 16, hireCost: 90, bg: 'rgba(168,56,46,0.16)', col: '#8a261e', border: 'rgba(168,56,46,0.42)' }
+    ];
+    const i = Math.max(0, Math.min(arr.length - 1, (rankIdx === undefined || rankIdx === null) ? 2 : rankIdx));
+    return arr[i];
+  }
+
+  function getRecruitCost(talent) {
+    if (!talent) return 36;
+    const meta = getRankMeta(talent.rankIdx);
+    const hasNat = (talent.traits || []).some(tid => TRAIT_MAP[tid] && TRAIT_MAP[tid].cat === 'national');
+    return (meta.hireCost || 36) + (hasNat ? 18 : 0);
+  }
+
+  function getCurrentYear(state) {
+    const daySec = LGZ.DAY_SEC || (150 / 90);
+    const elapsedYears = Math.floor(Math.floor((state.elapsedSec || 0) / daySec) / 360);
+    return (state.baseYear || 400) + elapsedYears;
+  }
+
+  function getTalentAge(state, t) {
+    if (!t) return 28;
+    const curYr = getCurrentYear(state);
+    if (t.birthYear === undefined || t.birthYear === null) return 28;
+    return Math.max(16, curYr - t.birthYear);
+  }
+
+  function getAgeTier(state, t) {
+    const age = getTalentAge(state, t);
+    if (age < 30) return { key: 'young', label: '弱冠', isElder: false, age };
+    if (age < 45) return { key: 'prime', label: '壯年', isElder: false, age };
+    if (age < 58) return { key: 'mature', label: '知命', isElder: false, age };
+    return { key: 'elder', label: '垂暮', isElder: true, age };
+  }
+
+  function initLifespanFields(state, t, rng, ageMin, ageMax) {
+    const r = rng || Math.random;
+    const curYr = getCurrentYear(state);
+    const initAge = ageMin + Math.floor(r() * Math.max(1, ageMax - ageMin + 1));
+    t.birthYear = curYr - initAge;
+    t.retireAge = 60 + Math.floor(r() * 9); // 60..68
+    t.deathAge = Math.max(t.retireAge + 2, 66 + Math.floor(r() * 17)); // 66..82
+    t.suddenDeathAge = (r() < 0.11) ? (42 + Math.floor(r() * 18)) : null; // ~11% sudden death in office
+    t.deathCause = r() < 0.5 ? 'illness' : 'exhaustion';
+  }
+
+  function getRenownThreshold(t) {
+    const r = (t && t.rankIdx !== undefined && t.rankIdx !== null) ? t.rankIdx : 2;
+    if (r === 0) return 20;
+    if (r === 1) return 35;
+    if (r === 2) return 55;
+    if (r === 3) return 85;
+    return 70;
+  }
+
+  function getDismissRepCost(t) {
+    const r = (t && t.rankIdx !== undefined && t.rankIdx !== null) ? t.rankIdx : 2;
+    return [1, 2, 4, 7, 12][Math.max(0, Math.min(4, r))];
+  }
+
+  function getRetirementPension(t) {
+    const r = (t && t.rankIdx !== undefined && t.rankIdx !== null) ? t.rankIdx : 2;
+    return [20, 35, 55, 95, 150][Math.max(0, Math.min(4, r))];
+  }
+
+  function getRewardOptions(t) {
+    const r = (t && t.rankIdx !== undefined && t.rankIdx !== null) ? t.rankIdx : 2;
+    const nextMeta = r < 4 ? getRankMeta(r + 1) : null;
+    if (r <= 1) {
+      return {
+        mustPromote: true,
+        nextRankName: nextMeta ? nextMeta.name : '士',
+        nextSalary: nextMeta ? nextMeta.salary : 12,
+        generous: null, modest: null
+      };
+    }
+    const genGold = r === 2 ? 40 : (r === 3 ? 65 : 90);
+    const genGrain = r === 2 ? 50 : (r === 3 ? 80 : 110);
+    return {
+      mustPromote: false,
+      canPromote: r < 4,
+      nextRankName: nextMeta ? nextMeta.name : null,
+      nextSalary: nextMeta ? nextMeta.salary : null,
+      generous: { gold: genGold, grain: genGrain },
+      modest: { gold: Math.round(genGold * 0.45), grain: Math.round(genGrain * 0.45) }
+    };
+  }
+
+  function resolveReward(state, talentId, choice, onEvent) {
+    const t = getTalentById(state, talentId);
+    if (!t || !t.alive || t.role === 'monarch' || t.nationId < 0) return false;
+    const nat = state.nations[t.nationId];
+    if (!nat) return false;
+    const thr = getRenownThreshold(t);
+    const opts = getRewardOptions(t);
+    t.renown = Math.max(0, Math.round(((t.renown || 0) - thr) * 10) / 10);
+    t.pendingReward = false;
+
+    if (choice === 'promote' && (opts.mustPromote || opts.canPromote)) {
+      t.rankIdx = Math.min(4, (t.rankIdx ?? 2) + 1);
+      t.resentment = 0;
+      t.modestCount = 0;
+      const newMeta = getRankMeta(t.rankIdx);
+      addTalentLog(state, t, `論功行賞，蒙君拔擢晉位「${newMeta.name}」`);
+      if (onEvent && t.nationId === state.playerNationId) {
+        onEvent({ title: `拔擢「${t.name}」晉位「${newMeta.name}」（月俸 ${getTalentSalary(t)} 金）`, severity: 'world', nodeId: nat.capitalId, nationId: t.nationId });
+      }
+      return true;
+    }
+    if (choice === 'generous' && opts.generous) {
+      nat.gold = Math.max(-9999, (nat.gold || 0) - opts.generous.gold);
+      nat.grain = Math.max(0, (nat.grain || 0) - opts.generous.grain);
+      t.resentment = 0;
+      t.modestCount = 0;
+      addTalentLog(state, t, `蒙君厚賞金糧（${opts.generous.gold}金·${opts.generous.grain}糧），感激涕零`);
+      if (onEvent && t.nationId === state.playerNationId) {
+        onEvent({ title: `厚賞「${t.name}」${opts.generous.gold} 金、${opts.generous.grain} 糧，臣心大悅`, severity: 'world', nodeId: nat.capitalId, nationId: t.nationId });
+      }
+      return true;
+    }
+    if (choice === 'modest' && opts.modest) {
+      nat.gold = Math.max(-9999, (nat.gold || 0) - opts.modest.gold);
+      nat.grain = Math.max(0, (nat.grain || 0) - opts.modest.grain);
+      t.modestCount = (t.modestCount || 0) + 1;
+      if (t.modestCount >= 2) {
+        t.resentment = Math.min(2, (t.resentment || 0) + 1);
+        t.modestCount = 0;
+        addTalentLog(state, t, `屢獲薄賞，心中頗生怨懟`);
+      } else {
+        addTalentLog(state, t, `獲薄賞金糧（${opts.modest.gold}金·${opts.modest.grain}糧），聊以慰藉`);
+      }
+      return true;
+    }
+    // 'stingy' (吝賞不封)
+    t.resentment = Math.min(2, (t.resentment || 0) + 1);
+    addTalentLog(state, t, '有功未賞，心生怨懟、意氣漸消');
+    if (onEvent && t.nationId === state.playerNationId) {
+      onEvent({ title: `吝賞「${t.name}」，其心生怨懟（能力發揮大減）`, severity: 'important', nodeId: nat.capitalId, nationId: t.nationId });
+    }
+    return true;
+  }
+
+  function addRenown(state, talent, delta) {
+    if (!talent || !talent.alive || talent.role === 'monarch' || talent.role === 'idle') return;
+    let d = delta || 0;
+    if (d > 0 && getTalentAge(state, talent) >= 50) d *= 1.25; // 德高望重
+    talent.renown = Math.max(0, Math.round(((talent.renown || 0) + d) * 10) / 10);
+    if (talent.nationId >= 0 && !talent.pendingReward && talent.renown >= getRenownThreshold(talent)) {
+      if (talent.nationId === state.playerNationId) {
+        talent.pendingReward = true;
+      } else {
+        // AI auto-resolves rewards reasonably
+        const nat = state.nations[talent.nationId];
+        const opts = getRewardOptions(talent);
+        if (opts.mustPromote) resolveReward(state, talent.id, 'promote', null);
+        else if (opts.canPromote && (talent.rankIdx < 3 || Math.random() < 0.4)) resolveReward(state, talent.id, 'promote', null);
+        else if (nat && opts.generous && nat.gold >= opts.generous.gold + 40) resolveReward(state, talent.id, 'generous', null);
+        else if (opts.modest) resolveReward(state, talent.id, 'modest', null);
+        else resolveReward(state, talent.id, 'stingy', null);
+      }
+    }
+  }
+
   function syncIds(state) {
     for (const t of (state.talents || [])) {
       if (t.id >= nextTalentId) nextTalentId = t.id + 1;
@@ -206,6 +374,20 @@ window.LGZ = window.LGZ || {};
         t.homeNodeId = (nd && nd.level > 0) ? nd.id : pickRandomCityNodeId(state);
       }
       if (!t.culture) t.culture = 'huaxia';
+      if (t.role === 'monarch') {
+        t.rankIdx = null;
+      } else if (t.rankIdx === undefined || t.rankIdx === null) {
+        t.rankIdx = 2;
+      }
+      if (t.renown === undefined || t.renown === null) t.renown = 0;
+      if (t.resentment === undefined || t.resentment === null) t.resentment = 0;
+      if (t.pendingReward === undefined) t.pendingReward = false;
+      if (t.birthYear === undefined || t.birthYear === null) {
+        initLifespanFields(state, t, Math.random, t.role === 'idle' ? 20 : 24, t.role === 'idle' ? 32 : 44);
+      }
+      if (t.role === 'idle' && (t.migrateDays === undefined || t.migrateDays === null)) {
+        t.migrateDays = 90 + Math.floor(Math.random() * 90);
+      }
     }
   }
 
@@ -254,6 +436,10 @@ window.LGZ = window.LGZ || {};
     const homeNodeId = opts.homeNodeId !== undefined
       ? opts.homeNodeId
       : ((initNode && initNode.level > 0) ? initNodeId : pickRandomCityNodeId(state, r));
+    const role = opts.role || 'idle';
+    const rankIdx = role === 'monarch'
+      ? null
+      : (opts.rankIdx !== undefined ? opts.rankIdx : (role === 'idle' ? (r() < 0.42 ? 1 : 2) : 2));
     const t = {
       id: nextTalentId++,
       name: opts.name || (culture === 'nomad' && LGZ.generateBarbarianName ? LGZ.generateBarbarianName(state, r) : LGZ.generatePersonName(state, opts.nameRole || 'civil', r)),
@@ -264,20 +450,149 @@ window.LGZ = window.LGZ || {};
       nationId: opts.nationId !== undefined ? opts.nationId : -1,
       nodeId: initNodeId,
       homeNodeId,
-      role: opts.role || 'idle', // 'idle' | 'monarch' | 'governor' | 'envoy' | 'general'
+      role, // 'idle' | 'retainer' | 'monarch' | 'governor' | 'envoy' | 'general'
+      rankIdx, // 0:隸 1:庶 2:士 3:大夫 4:卿 (null for monarch)
+      renown: opts.renown || 0,
+      resentment: 0,
+      pendingReward: false,
+      migrateDays: role === 'idle' ? (90 + Math.floor(r() * 90)) : 0,
       roleTargetId: opts.roleTargetId !== undefined ? opts.roleTargetId : null,
       locked: !!opts.locked,
       alive: true,
       logs: opts.logs ? [...opts.logs] : []
     };
+    const ageMin = role === 'idle' ? 18 : (role === 'monarch' ? 22 : 20);
+    const ageMax = role === 'idle' ? 28 : (role === 'monarch' ? 44 : 42);
+    initLifespanFields(state, t, r, ageMin, ageMax);
+    if (!state.talents) state.talents = [];
     state.talents.push(t);
+    if ((state.elapsedSec || 0) > 0 && !opts.skipBioSeed) {
+      seedOpeningBiography(state, t, r, false);
+    }
     return t;
   }
 
-  function isTraitActiveForRole(trait, role, isMonarchGoverning) {
-    if (!trait || !role || role === 'idle') return false;
+  function seedOpeningBiography(state, t, rng, includeRoleEntry) {
+    if (!t || t._bioSeeded) return;
+    t._bioSeeded = true;
+    const r = rng || Math.random;
+    const dyn = state.royalDynasty || '周';
+    const curYr = getCurrentYear(state);
+    const bYr = (t.birthYear !== undefined && t.birthYear !== null) ? t.birthYear : (curYr - 28);
+    const age = Math.max(16, curYr - bYr);
+    const homeNd = t.homeNodeId !== undefined ? state.nodes[t.homeNodeId] : null;
+    const homeNm = homeNd ? (LGZ.getDisplayName ? LGZ.getDisplayName(homeNd) : (homeNd.baseName || '故里')) : '故里';
+    const isNomad = t.culture === 'nomad';
+
+    const entries = [];
+    let originTxt;
+    if (isNomad) {
+      const bNat = t.nationId >= 0 ? state.nations[t.nationId] : null;
+      const bTitle = (bNat && LGZ.getBarbarianRulerTitle) ? LGZ.getBarbarianRulerTitle(bNat.name) : '大酋';
+      originTxt = t.role === 'monarch' ? `生於部落王帳，乃${bTitle}嫡脈，幼習騎射` : '生於邊疆部族，自幼隨眾逐水草而居';
+    } else if (t.role === 'monarch') {
+      const nat = t.nationId >= 0 ? state.nations[t.nationId] : null;
+      originTxt = nat && nat.isSuzerain ? `生於王畿${homeNm}，乃天子宗室嫡裔` : `生於${homeNm}公室，幼承禮樂與治國之訓`;
+    } else {
+      const originByRank = [
+        `生於${homeNm}，出身微賤寒門，然志氣不凡`,
+        `生於${homeNm}，寒門庶族出身，勤耕苦讀`,
+        `生於${homeNm}，士族子弟，少習六藝詩書`,
+        `生於${homeNm}，大夫世家出身，素諳朝儀`,
+        `生於${homeNm}，卿族名門之後，聲望素著`
+      ];
+      originTxt = originByRank[Math.max(0, Math.min(4, t.rankIdx !== null && t.rankIdx !== undefined ? t.rankIdx : 2))];
+    }
+    entries.push({ yr: bYr, text: `${dyn}${bYr}年 · ${originTxt}` });
+
+    const milPool = isNomad
+      ? ['隨部眾南下狩獵，控弦百步穿楊，名動諸部', '於秋獵比武奪魁，得授萬騎先鋒之譽', '孤騎探察邊關虛實，全師而返']
+      : ['弱冠從軍戍邊，於山隘擊退流寇，初顯將才', '潛心研讀先秦兵書，演練車徒陣法，鄉勇多從之', '護送商隊過險道，以寡敵眾，義聲聞於鄰邑', '值歲饑盜起，率鄉人結塢自保，保全一隅'];
+    const civPool = [
+      `助修${homeNm}陂塘溝渠，歲收大豐，鄉里稱賢`,
+      '遍訪列國農桑市集，著書論平糶聚民之策',
+      '佐理鄉邑賦稅帳冊，清廉明察，吏民不敢欺',
+      '於學宮講論禮法德政，門下遊學之士日眾'
+    ];
+    const dipPool = [
+      '負笈遊學諸侯，善辨縱橫利害，頗受名士器重',
+      '曾代鄉賢赴鄰邦說和爭端，一言息兵，聲名漸起',
+      '廣交四方商旅與門客，洞悉列國朝堂虛實',
+      '於列國會盟旁觀禮儀，通曉辭令與邦交之道'
+    ];
+
+    const traitObjs = (t.traits || []).map(id => TRAIT_MAP[id]).filter(Boolean);
+    const hasMil = traitObjs.some(tr => tr.appliesTo && tr.appliesTo.includes('general'));
+    const hasCiv = traitObjs.some(tr => tr.appliesTo && tr.appliesTo.includes('governor'));
+    const hasDip = traitObjs.some(tr => tr.appliesTo && tr.appliesTo.includes('envoy'));
+
+    const pools = [];
+    if (hasMil) pools.push(milPool);
+    if (hasCiv) pools.push(civPool);
+    if (hasDip) pools.push(dipPool);
+    if (!pools.length) pools.push(civPool, milPool, dipPool);
+
+    const expCount = age >= 30 ? 2 : 1;
+    const minExpYr = bYr + 18;
+    const maxExpYr = Math.max(minExpYr, curYr - 1);
+    const usedTexts = new Set();
+    for (let k = 0; k < expCount; k++) {
+      if (maxExpYr < minExpYr) break;
+      const span = Math.max(1, maxExpYr - minExpYr);
+      const yr = k === 0
+        ? minExpYr + Math.floor(r() * Math.max(1, Math.floor(span * 0.55)))
+        : Math.min(maxExpYr, minExpYr + Math.floor(span * 0.5) + Math.floor(r() * Math.max(1, Math.floor(span * 0.45))));
+      const chosenPool = pools[k % pools.length];
+      let txt = chosenPool[Math.floor(r() * chosenPool.length)];
+      if (usedTexts.has(txt)) txt = dipPool[Math.floor(r() * dipPool.length)];
+      usedTexts.add(txt);
+      entries.push({ yr, text: `${dyn}${yr}年 · ${txt}` });
+    }
+
+    if (t.hobby && age >= 24 && r() < 0.55) {
+      const hYr = Math.min(curYr, Math.max(bYr + 19, curYr - 1 - Math.floor(r() * 3)));
+      entries.push({ yr: hYr, text: `${dyn}${hYr}年 · 閒暇頗好「${t.hobby.name}」，時人皆以為雅趣` });
+    }
+
+    if (includeRoleEntry && t.role !== 'idle') {
+      const nat = t.nationId >= 0 ? state.nations[t.nationId] : null;
+      const appMin = Math.min(curYr, bYr + 18);
+      const appYr = Math.max(appMin, curYr - Math.floor(r() * 4));
+      if (t.role === 'monarch' && nat) {
+        const reignYr = (nat.monarch && nat.monarch.reignStartYear) ? nat.monarch.reignStartYear : Math.max(appMin, curYr - 1 - Math.floor(r() * 6));
+        const mTitle = nat.isSuzerain ? '天子' : ((nat.nomadic || nat.isBarbarian) ? (LGZ.getBarbarianRulerTitle ? LGZ.getBarbarianRulerTitle(nat.name) : '大酋') : `${nat.name}君`);
+        entries.push({ yr: reignYr, text: `${dyn}${reignYr}年 · 嗣立為${mTitle}，總攬國政` });
+      } else if (t.role === 'governor') {
+        const gNd = t.roleTargetId !== null ? state.nodes[t.roleTargetId] : state.nodes[t.nodeId];
+        const gNm = gNd ? (LGZ.getDisplayName ? LGZ.getDisplayName(gNd) : gNd.baseName) : '城邑';
+        entries.push({ yr: appYr, text: `${dyn}${appYr}年 · 受命出任「${gNm}」城主，總理民政賦稅` });
+      } else if (t.role === 'general') {
+        const gLeg = (state.legions || []).find(l => !l.disbanded && (l.id === t.roleTargetId || l.generalId === t.id));
+        const lNm = gLeg ? gLeg.name : '本國軍團';
+        entries.push({ yr: appYr, text: `${dyn}${appYr}年 · 拜受將印，統領「${lNm}」` });
+      } else if (t.role === 'envoy') {
+        entries.push({ yr: appYr, text: `${dyn}${appYr}年 · 受命為邦交使節，候命於都城` });
+      } else if (t.role === 'retainer') {
+        entries.push({ yr: appYr, text: `${dyn}${appYr}年 · 應召入朝，列席國都門客` });
+      }
+    }
+
+    entries.sort((a, b) => a.yr - b.yr);
+    const seededLogs = entries.map(e => e.text);
+    const keepExisting = includeRoleEntry
+      ? (t.logs || []).filter(lg => !seededLogs.includes(lg) && !/拜受.*城主之印|領兵符出任|拜受符節出任外交使節|親理.*城政/.test(lg))
+      : (t.logs || []).filter(lg => !seededLogs.includes(lg));
+    t.logs = [...seededLogs, ...keepExisting];
+  }
+
+  function isTraitActiveForRole(trait, role, isMonarchGoverning, isMonarchGeneral) {
+    if (!trait || !role || role === 'idle' || role === 'retainer') return false;
     if (trait.appliesTo.includes('any')) return true;
-    if (role === 'monarch') return !!isMonarchGoverning && trait.appliesTo.includes('governor');
+    if (role === 'monarch') {
+      if (isMonarchGoverning && trait.appliesTo.includes('governor')) return true;
+      if (isMonarchGeneral && trait.appliesTo.includes('general')) return true;
+      return false;
+    }
     return trait.appliesTo.includes(role);
   }
 
@@ -292,16 +607,22 @@ window.LGZ = window.LGZ || {};
     return getTalentById(state, nat.monarch.talentId);
   }
 
+  function getMonarchGovernedCity(state, talent) {
+    if (!talent || !talent.alive || talent.role !== 'monarch' || !state.nodes) return null;
+    return state.nodes.find(n => n.level > 0 && n.ownerId === talent.nationId && n.governorId === talent.id) || null;
+  }
+
+  function getMonarchCommandLegion(state, talent) {
+    if (!talent || !talent.alive || talent.role !== 'monarch' || !state.legions) return null;
+    return state.legions.find(l => !l.disbanded && l.nationId === talent.nationId && l.generalId === talent.id) || null;
+  }
+
   function getCityGovernor(state, nodeId) {
     const n = state.nodes[nodeId];
     if (!n || n.level <= 0 || n.ownerId === -1) return null;
     if (n.governorId) {
       const gov = getTalentById(state, n.governorId);
       if (gov && gov.alive) return gov;
-    }
-    if (n.ownerId >= 0) {
-      const nat = state.nations[n.ownerId];
-      if (nat && nat.capitalId === n.id) return getMonarchTalent(state, nat.id);
     }
     return null;
   }
@@ -338,13 +659,33 @@ window.LGZ = window.LGZ || {};
     return state.talents.filter(t => t.alive && t.role === 'idle' && visibleNodes.has(t.nodeId));
   }
 
-  // Monthly salary (per 30 game-days / 80 sim-seconds): 10 / 13 / 16 (+6 for National Aura)
+  function getCourtTalents(state, nationId) {
+    if (!state.talents) return [];
+    const roleOrder = { monarch: 0, governor: 1, general: 2, envoy: 3, retainer: 4 };
+    return state.talents
+      .filter(t => t.alive && t.nationId === nationId && t.role !== 'idle')
+      .sort((a, b) => {
+        const ra = roleOrder[a.role] !== undefined ? roleOrder[a.role] : 9;
+        const rb = roleOrder[b.role] !== undefined ? roleOrder[b.role] : 9;
+        if (ra !== rb) return ra - rb;
+        return (b.rankIdx ?? 2) - (a.rankIdx ?? 2);
+      });
+  }
+
+  function getCourtRetainers(state, nationId) {
+    if (!state.talents) return [];
+    return state.talents.filter(t => t.alive && t.nationId === nationId && t.role === 'retainer');
+  }
+
+  // Monthly salary driven by Subject Rank (隸/庶/士/大夫/卿), with retainer brake
   function getTalentSalary(talent) {
     if (!talent || !talent.alive || talent.role === 'idle' || talent.role === 'monarch') return 0;
-    let base = talent.role === 'governor' ? 10 : (talent.role === 'envoy' ? 13 : 16);
+    const meta = getRankMeta(talent.rankIdx);
     const hasNat = (talent.traits || []).some(tid => TRAIT_MAP[tid] && TRAIT_MAP[tid].cat === 'national');
-    if (hasNat) base += 6;
-    return base;
+    if (talent.role === 'retainer') {
+      return (meta.retainerSalary || 5) + (hasNat ? 4 : 0);
+    }
+    return (meta.salary || 12) + (hasNat ? 6 : 0);
   }
 
   function getNationPayrollPerMonth(state, nationId) {
@@ -359,18 +700,29 @@ window.LGZ = window.LGZ || {};
   }
   const getNationPayrollPerMin = getNationPayrollPerMonth;
 
+  function getResentmentScale(talent) {
+    if (!talent || !talent.resentment) return 1.0;
+    return talent.resentment >= 2 ? 0.30 : 0.65;
+  }
+
+  function applyTraitEffWithResentment(out, eff, scale, isFlaw) {
+    for (const [k, v] of Object.entries(eff)) {
+      if (out[k] === undefined) continue;
+      out[k] += isFlaw ? v : (v * scale);
+    }
+  }
+
   /* ==================== EFFECT AGGREGATION ==================== */
   function getNationAuraMods(state, nationId) {
     const out = { natGoldPct: 0, natGrainPct: 0, natXpPct: 0, natRitualRate: 0, natRepRate: 0, natPopRatePct: 0 };
     if (!state.talents) return out;
     for (const t of state.talents) {
-      if (!t.alive || t.nationId !== nationId || t.role === 'idle') continue;
+      if (!t.alive || t.nationId !== nationId || t.role === 'idle' || t.role === 'retainer') continue;
+      const sc = getResentmentScale(t);
       for (const tid of (t.traits || [])) {
         const tr = TRAIT_MAP[tid];
         if (!tr || !tr.appliesTo.includes('any')) continue;
-        for (const [k, v] of Object.entries(tr.eff)) {
-          if (out[k] !== undefined) out[k] += v;
-        }
+        applyTraitEffWithResentment(out, tr.eff, sc, tr.cat === 'flaw');
       }
     }
     return out;
@@ -390,12 +742,11 @@ window.LGZ = window.LGZ || {};
     if (!node || node.level <= 0 || node.ownerId < 0) return out;
     const gov = getCityGovernor(state, node.id);
     if (!gov) return out;
+    const sc = getResentmentScale(gov);
     for (const tid of (gov.traits || [])) {
       const tr = TRAIT_MAP[tid];
       if (!tr || !tr.appliesTo.includes('governor')) continue;
-      for (const [k, v] of Object.entries(tr.eff)) {
-        if (out[k] !== undefined) out[k] += v;
-      }
+      applyTraitEffWithResentment(out, tr.eff, sc, tr.cat === 'flaw');
     }
     applyHobbyEff(out, gov);
     return out;
@@ -405,12 +756,11 @@ window.LGZ = window.LGZ || {};
     const out = { atkPct: 0, defPct: 0, marchPct: 0, upkeepPct: 0, xpPct: 0 };
     const gen = getLegionGeneral(state, legion);
     if (!gen) return out;
+    const sc = getResentmentScale(gen);
     for (const tid of (gen.traits || [])) {
       const tr = TRAIT_MAP[tid];
       if (!tr || !tr.appliesTo.includes('general')) continue;
-      for (const [k, v] of Object.entries(tr.eff)) {
-        if (out[k] !== undefined) out[k] += v;
-      }
+      applyTraitEffWithResentment(out, tr.eff, sc, tr.cat === 'flaw');
     }
     applyHobbyEff(out, gen);
     return out;
@@ -421,12 +771,11 @@ window.LGZ = window.LGZ || {};
     if (!envoy) return out;
     const t = envoy.talentId ? getTalentById(state, envoy.talentId) : getEnvoyTalent(state, envoy.personId);
     if (!t || !t.alive) return out;
+    const sc = getResentmentScale(t);
     for (const tid of (t.traits || [])) {
       const tr = TRAIT_MAP[tid];
       if (!tr || !tr.appliesTo.includes('envoy')) continue;
-      for (const [k, v] of Object.entries(tr.eff)) {
-        if (out[k] !== undefined) out[k] += v;
-      }
+      applyTraitEffWithResentment(out, tr.eff, sc, tr.cat === 'flaw');
     }
     applyHobbyEff(out, t);
     return out;
@@ -461,6 +810,30 @@ window.LGZ = window.LGZ || {};
     return { node: fb || null, displaced: !!home };
   }
 
+  function releaseToRetainer(state, talent, silent) {
+    if (!talent) return;
+    if (talent.role === 'monarch') {
+      talent.commandLegionId = null;
+      return;
+    }
+    if (talent.role === 'governor' && talent.roleTargetId !== null) {
+      const nd = state.nodes[talent.roleTargetId];
+      if (nd && nd.governorId === talent.id) nd.governorId = null;
+    } else if (talent.role === 'general' && talent.roleTargetId !== null) {
+      const leg = state.legions.find(l => l.id === talent.roleTargetId);
+      if (leg && leg.generalId === talent.id) leg.generalId = null;
+    }
+    const nat = talent.nationId >= 0 ? state.nations[talent.nationId] : null;
+    if (!nat || nat.eliminated) {
+      releaseTalentToIdle(state, talent, talent.nodeId);
+      return;
+    }
+    talent.role = 'retainer';
+    talent.roleTargetId = null;
+    talent.nodeId = nat.capitalId;
+    if (!silent) addTalentLog(state, talent, '卸任印綬，留駐都城為在朝門客');
+  }
+
   function releaseTalentToIdle(state, talent, fallbackNodeId) {
     if (!talent || talent.role === 'monarch') return;
     if (talent.role === 'governor' && talent.roleTargetId !== null) {
@@ -472,6 +845,7 @@ window.LGZ = window.LGZ || {};
     }
     talent.role = 'idle';
     talent.roleTargetId = null;
+    talent.migrateDays = 90 + Math.floor(Math.random() * 90);
     const ret = findReturnHomeNode(state, talent, fallbackNodeId);
     if (ret.node) {
       talent.nodeId = ret.node.id;
@@ -482,6 +856,53 @@ window.LGZ = window.LGZ || {};
     } else if (fallbackNodeId !== undefined && fallbackNodeId !== null) {
       talent.nodeId = fallbackNodeId;
     }
+  }
+
+  function recruitWildTalent(state, nationId, talentId, onEvent) {
+    const t = getTalentById(state, talentId);
+    const nat = state.nations[nationId];
+    if (!t || !t.alive || t.role !== 'idle' || !nat || nat.eliminated) return null;
+    const cost = getRecruitCost(t);
+    nat.gold = Math.max(-9999, (nat.gold || 0) - cost);
+    t.nationId = nationId;
+    t.role = 'retainer';
+    t.roleTargetId = null;
+    t.nodeId = nat.capitalId;
+    t.migrateDays = 0;
+    addTalentLog(state, t, `應${nat.name}徵辟，入朝為門客（禮金 ${cost} 金）`);
+    if (onEvent && nationId === state.playerNationId) {
+      onEvent({
+        title: `延攬在野賢士「${t.name}」（${getRankMeta(t.rankIdx).name}）入朝為門客（-${cost} 金）`,
+        severity: 'world', nodeId: nat.capitalId, nationId
+      });
+    }
+    return { talent: t, cost };
+  }
+
+  function promoteCommoner(state, nationId, onEvent, nameRole) {
+    const nat = state.nations[nationId];
+    if (!nat || nat.eliminated) return null;
+    const cost = LGZ.COMMONER_PROMOTE_COST || 18;
+    nat.gold = Math.max(-9999, (nat.gold || 0) - cost);
+    const rankIdx = Math.random() < 0.45 ? 0 : 1; // 隸 or 庶
+    const fresh = createTalent(state, {
+      nationId,
+      nodeId: nat.capitalId,
+      homeNodeId: nat.capitalId,
+      role: 'retainer',
+      rankIdx,
+      renown: 0,
+      culture: nat.nomadic ? 'nomad' : 'huaxia',
+      nameRole: nameRole || 'civil'
+    });
+    addTalentLog(state, fresh, `出身寒門（${getRankMeta(rankIdx).name}），破格拔擢入朝為門客`);
+    if (onEvent && nationId === state.playerNationId) {
+      onEvent({
+        title: `寒門破格拔擢「${fresh.name}」（${getRankMeta(rankIdx).name}）入朝為門客（-${cost} 金）`,
+        severity: 'world', nodeId: nat.capitalId, nationId
+      });
+    }
+    return { talent: fresh, cost };
   }
 
   function addTalentLog(state, talent, text) {
@@ -495,12 +916,29 @@ window.LGZ = window.LGZ || {};
   function assignGovernor(state, nationId, nodeId, talentId) {
     const node = state.nodes[nodeId];
     const t = getTalentById(state, talentId);
-    if (!node || !t || !t.alive || t.role === 'monarch') return false;
+    if (!node || !t || !t.alive) return false;
+    const nat = state.nations[nationId];
     if (node.governorId && node.governorId !== t.id) {
       const old = getTalentById(state, node.governorId);
-      if (old && old.role !== 'monarch') releaseTalentToIdle(state, old, nodeId);
+      if (old) {
+        if (old.role === 'monarch') {
+          old.roleTargetId = null;
+          if (nat && !nat.eliminated) old.nodeId = nat.capitalId;
+          addTalentLog(state, old, `卸下${LGZ.getDisplayName(node)}城主兼職，專理朝政`);
+        } else {
+          releaseToRetainer(state, old);
+        }
+      }
     }
-    if (t.role !== 'idle') releaseTalentToIdle(state, t, nodeId);
+    if (t.role === 'monarch') {
+      const prevCity = getMonarchGovernedCity(state, t);
+      if (prevCity && prevCity.id !== nodeId) prevCity.governorId = null;
+      t.roleTargetId = nodeId;
+      node.governorId = t.id;
+      addTalentLog(state, t, `親理${LGZ.getDisplayName(node)}城政`);
+      return true;
+    }
+    if (t.role !== 'retainer' && t.role !== 'idle') releaseToRetainer(state, t, true);
     t.nationId = nationId;
     t.nodeId = nodeId;
     t.role = 'governor';
@@ -512,12 +950,26 @@ window.LGZ = window.LGZ || {};
 
   function assignGeneral(state, nationId, legion, talentId) {
     const t = getTalentById(state, talentId);
-    if (!legion || !t || !t.alive || t.role === 'monarch') return false;
+    if (!legion || !t || !t.alive) return false;
     if (legion.generalId && legion.generalId !== t.id) {
       const old = getTalentById(state, legion.generalId);
-      if (old && old.role !== 'monarch') releaseTalentToIdle(state, old, legion.nodeId);
+      if (old) {
+        if (old.role === 'monarch') old.commandLegionId = null;
+        else releaseToRetainer(state, old);
+      }
     }
-    if (t.role !== 'idle') releaseTalentToIdle(state, t, legion.nodeId);
+    if (t.role === 'monarch') {
+      // 御駕親征：國君可親自統兵，若原已領他軍則卸下原軍
+      if (t.commandLegionId && t.commandLegionId !== legion.id) {
+        const prevLeg = state.legions.find(l => l.id === t.commandLegionId);
+        if (prevLeg && prevLeg.generalId === t.id) prevLeg.generalId = null;
+      }
+      t.commandLegionId = legion.id;
+      legion.generalId = t.id;
+      addTalentLog(state, t, `御駕親征，親率「${legion.name}」出征`);
+      return true;
+    }
+    if (t.role !== 'retainer' && t.role !== 'idle') releaseToRetainer(state, t, true);
     t.nationId = nationId;
     t.nodeId = legion.nodeId;
     t.role = 'general';
@@ -530,7 +982,7 @@ window.LGZ = window.LGZ || {};
   function assignEnvoyTalent(state, nationId, talentId) {
     const t = getTalentById(state, talentId);
     const nat = state.nations[nationId];
-    if (!t || !t.alive || !nat || t.role !== 'idle') return null;
+    if (!t || !t.alive || !nat || (t.role !== 'retainer' && t.role !== 'idle')) return null;
     if (!state.envoyRoster) state.envoyRoster = {};
     if (!state.envoyRoster[nationId]) state.envoyRoster[nationId] = [];
     const personId = 50000 + t.id;
@@ -555,7 +1007,7 @@ window.LGZ = window.LGZ || {};
   function replaceEnvoyTalent(state, nationId, oldPersonId, newTalentId) {
     const t = getTalentById(state, newTalentId);
     const nat = state.nations[nationId];
-    if (!t || !t.alive || !nat || t.role !== 'idle') return null;
+    if (!t || !t.alive || !nat || (t.role !== 'retainer' && t.role !== 'idle')) return null;
     if (!state.envoyRoster || !state.envoyRoster[nationId]) return null;
     const deployed = (state.envoys || []).some(e => e.nationId === nationId && e.personId === oldPersonId);
     if (deployed) return null;
@@ -566,7 +1018,7 @@ window.LGZ = window.LGZ || {};
     if (oldEntry.talentId) {
       const oldTal = getTalentById(state, oldEntry.talentId);
       if (oldTal && oldTal.alive && oldTal.role !== 'monarch') {
-        releaseTalentToIdle(state, oldTal, nat.capitalId);
+        releaseToRetainer(state, oldTal);
       }
     }
     const personId = 50000 + t.id;
@@ -588,17 +1040,24 @@ window.LGZ = window.LGZ || {};
     return entry;
   }
 
+  // Symmetric AI/Auto talent selection: 1) Court Retainers -> 2) Paid Recruit from Wild -> 3) Promote Commoner
   function autoPickBestIdle(state, nationId, targetRole, fallbackNodeId) {
-    let pool = getVisibleIdleTalents(state, nationId);
-    if (!pool.length) {
-      // Fallback: spawn a local scholar so no nation is ever soft-locked
-      const nat = state.nations[nationId];
-      const nd = fallbackNodeId !== undefined ? fallbackNodeId : (nat ? nat.capitalId : 0);
-      const fresh = createTalent(state, { nationId, nodeId: nd, role: 'idle', nameRole: targetRole === 'general' ? 'general' : 'civil' });
-      pool = [fresh];
+    const retainers = getCourtRetainers(state, nationId);
+    if (retainers.length) {
+      retainers.sort((a, b) => scoreTalentForRole(b, targetRole) - scoreTalentForRole(a, targetRole));
+      return retainers[0];
     }
-    pool.sort((a, b) => scoreTalentForRole(b, targetRole) - scoreTalentForRole(a, targetRole));
-    return pool[0];
+    const wilds = getVisibleIdleTalents(state, nationId);
+    if (wilds.length) {
+      wilds.sort((a, b) => scoreTalentForRole(b, targetRole) - scoreTalentForRole(a, targetRole));
+      const res = recruitWildTalent(state, nationId, wilds[0].id, null);
+      if (res && res.talent) return res.talent;
+    }
+    const prom = promoteCommoner(state, nationId, null, targetRole === 'general' ? 'general' : 'civil');
+    if (prom && prom.talent) return prom.talent;
+    const nat = state.nations[nationId];
+    const nd = fallbackNodeId !== undefined ? fallbackNodeId : (nat ? nat.capitalId : 0);
+    return createTalent(state, { nationId, nodeId: nd, role: 'retainer', rankIdx: 1, nameRole: targetRole === 'general' ? 'general' : 'civil' });
   }
 
   /* ==================== INITIAL WORLD TALENT POOL ==================== */
@@ -625,21 +1084,37 @@ window.LGZ = window.LGZ || {};
       if (cap) cap.governorId = mt.id;
     }
 
-    // 2. Ensure 2 idle talents in every major nation's capital (each born in a random map city), and distribute world pool (~1.8x nodes)
+    // 2. Seed 2 starting Court Retainers (在朝門客) in every major nation's capital
     for (const nat of state.nations) {
       for (let k = 0; k < 2; k++) {
-        createTalent(state, { nationId: nat.id, nodeId: nat.capitalId, homeNodeId: pickRandomCityNodeId(state, r), role: 'idle' }, r);
+        createTalent(state, {
+          nationId: nat.id,
+          nodeId: nat.capitalId,
+          homeNodeId: pickRandomCityNodeId(state, r),
+          role: 'retainer',
+          rankIdx: k === 0 ? 2 : 1,
+          renown: 0,
+          culture: nat.nomadic ? 'nomad' : 'huaxia'
+        }, r);
       }
     }
-    const targetTotal = Math.round(state.nodes.length * 1.8);
-    let idx = 0;
-    while (state.talents.length < targetTotal) {
-      const nd = state.nodes[Math.floor(r() * state.nodes.length)];
+
+    // 3. Lean Wild Talent Pool (在野賢士): mostly in cities (wilderness mostly 0), capped at 士 (rankIdx <= 2) & renown 0
+    const cityNodes = state.nodes.filter(n => n.level > 0);
+    const wildNodes = state.nodes.filter(n => n.level < 0);
+    const targetWild = Math.max(8, Math.round(cityNodes.length * 0.72));
+    for (let i = 0; i < targetWild; i++) {
+      const useWilderness = wildNodes.length > 0 && r() < 0.08;
+      const nd = useWilderness
+        ? wildNodes[Math.floor(r() * wildNodes.length)]
+        : cityNodes[Math.floor(r() * cityNodes.length)];
       createTalent(state, {
         nationId: nd.ownerId >= 0 ? nd.ownerId : -1,
         nodeId: nd.id,
         role: 'idle',
-        nameRole: (idx++ % 3 === 0) ? 'general' : 'civil'
+        rankIdx: r() < 0.45 ? 1 : 2,
+        renown: 0,
+        nameRole: (i % 3 === 0) ? 'general' : 'civil'
       }, r);
     }
 
@@ -705,6 +1180,7 @@ window.LGZ = window.LGZ || {};
     for (const t of state.talents) {
       if (r() < 0.38) assignRandomHobby(state, t, r, false);
       else t.hobbyCoolDays = 60 + Math.floor(r() * 180);
+      seedOpeningBiography(state, t, r, true);
     }
   }
 
@@ -722,19 +1198,21 @@ window.LGZ = window.LGZ || {};
       newM.clan = oldM.clan;
       newM.name = oldM.clan + newM.name.slice(1);
     }
+    const cap = state.nodes[nat.capitalId];
+    const curGov = (cap && cap.ownerId === nat.id && cap.governorId) ? getTalentById(state, cap.governorId) : null;
+    const capHasLivingSubjGov = !!(curGov && curGov.alive && curGov.role !== 'monarch');
     const mt = createTalent(state, {
       name: newM.name,
       seed: newM.seed,
       nationId: nat.id,
       nodeId: nat.capitalId,
       role: 'monarch',
-      roleTargetId: nat.capitalId,
+      roleTargetId: capHasLivingSubjGov ? null : nat.capitalId,
       locked: true
     });
     newM.talentId = mt.id;
     nat.monarch = newM;
-    const cap = state.nodes[nat.capitalId];
-    if (cap && cap.ownerId === nat.id) cap.governorId = mt.id;
+    if (cap && cap.ownerId === nat.id && !capHasLivingSubjGov) cap.governorId = mt.id;
 
     // If Suzerain Monarch dies -> Imperial Era Name Change (天下改元)!
     if (nat.isSuzerain) {
@@ -890,6 +1368,14 @@ window.LGZ = window.LGZ || {};
           state.envoys = state.envoys.filter(e => e.id !== ev.id);
         }
       }
+    } else if (wasRole === 'monarch') {
+      for (const nd of (state.nodes || [])) {
+        if (nd && nd.governorId === talent.id) nd.governorId = null;
+      }
+      for (const leg of (state.legions || [])) {
+        if (leg && leg.generalId === talent.id) leg.generalId = null;
+      }
+      talent.commandLegionId = null;
     }
 
     addTalentLog(state, talent, reasonText || '殞命於亂世');
@@ -940,6 +1426,10 @@ window.LGZ = window.LGZ || {};
           const escapeNode = (oldNat && !oldNat.eliminated) ? oldNat.capitalId : node.id;
           releaseTalentToIdle(state, oldGov, escapeNode);
           if (oldOwnerId === -2) oldGov.nationId = newOwnerId >= 0 ? newOwnerId : -1;
+        } else {
+          oldGov.roleTargetId = null;
+          const oldNat = oldOwnerId >= 0 ? state.nations[oldOwnerId] : null;
+          if (oldNat && !oldNat.eliminated) oldGov.nodeId = oldNat.capitalId;
         }
       }
     }
@@ -954,25 +1444,191 @@ window.LGZ = window.LGZ || {};
     }
   }
 
+  function onNationEliminated(state, nationId) {
+    if (!state.talents) return;
+    const surviveCities = (state.nodes || []).filter(n => n.level > 0 && n.ownerId !== nationId);
+    const anyCities = surviveCities.length ? surviveCities : (state.nodes || []).filter(n => n.level > 0);
+    for (const t of state.talents) {
+      if (!t.alive || t.nationId !== nationId || t.role === 'monarch') continue;
+      if (t.role === 'governor' && t.roleTargetId !== null) {
+        const nd = state.nodes[t.roleTargetId];
+        if (nd && nd.governorId === t.id) nd.governorId = null;
+      } else if (t.role === 'general' && t.roleTargetId !== null) {
+        const leg = state.legions.find(l => l.id === t.roleTargetId);
+        if (leg && leg.generalId === t.id) leg.generalId = null;
+      }
+      t.role = 'idle';
+      t.roleTargetId = null;
+      t.pendingReward = false;
+      t.resentment = 0;
+      t.migrateDays = 90 + Math.floor(Math.random() * 90);
+      if (anyCities.length) {
+        const dest = anyCities[Math.floor(Math.random() * anyCities.length)];
+        t.nodeId = dest.id;
+        t.nationId = dest.ownerId >= 0 ? dest.ownerId : -1;
+        addTalentLog(state, t, `宗廟傾覆，亡國流散至「${LGZ.getDisplayName(dest)}」`);
+      } else {
+        t.nationId = -1;
+      }
+    }
+  }
+
+  function dismissTalent(state, nationId, talentId, onEvent) {
+    const t = getTalentById(state, talentId);
+    const nat = state.nations[nationId];
+    if (!t || !t.alive || !nat || t.nationId !== nationId || t.role === 'monarch') return false;
+    const repCost = getDismissRepCost(t);
+    // Clear any active office
+    if (t.role === 'governor' && t.roleTargetId !== null) {
+      const nd = state.nodes[t.roleTargetId];
+      if (nd && nd.governorId === t.id) nd.governorId = null;
+    } else if (t.role === 'general' && t.roleTargetId !== null) {
+      const leg = state.legions.find(l => l.id === t.roleTargetId);
+      if (leg && leg.generalId === t.id) leg.generalId = null;
+    } else if (t.role === 'envoy') {
+      const roster = state.envoyRoster && state.envoyRoster[nationId];
+      if (roster) state.envoyRoster[nationId] = roster.filter(p => p.id !== t.roleTargetId && p.talentId !== t.id);
+      for (const ev of [...(state.envoys || [])]) {
+        if (ev.nationId === nationId && (ev.personId === t.roleTargetId || ev.talentId === t.id)) {
+          state.caravans = (state.caravans || []).filter(c => c.envoyId !== ev.id);
+          state.envoys = state.envoys.filter(e => e.id !== ev.id);
+        }
+      }
+    }
+    if (LGZ.Diplomacy && LGZ.Diplomacy.adjustReputation) {
+      LGZ.Diplomacy.adjustReputation(state, nationId, -repCost);
+    }
+    // 去國遠遊：遷往他國城邑
+    const foreignCities = (state.nodes || []).filter(n => n.level > 0 && n.ownerId !== nationId);
+    const fallbackCities = (state.nodes || []).filter(n => n.level > 0);
+    const pool = foreignCities.length ? foreignCities : fallbackCities;
+    const dest = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+    t.role = 'idle';
+    t.roleTargetId = null;
+    t.pendingReward = false;
+    t.resentment = 0;
+    t.migrateDays = 140 + Math.floor(Math.random() * 80);
+    if (dest) {
+      t.nodeId = dest.id;
+      t.nationId = dest.ownerId >= 0 ? dest.ownerId : -1;
+      addTalentLog(state, t, `遭${nat.name}罷黜下野，負氣去國遠遊至「${LGZ.getDisplayName(dest)}」`);
+    } else {
+      t.nationId = -1;
+      addTalentLog(state, t, `遭${nat.name}罷黜下野，遠走他鄉`);
+    }
+    if (onEvent && nationId === state.playerNationId) {
+      onEvent({
+        title: `罷黜「${t.name}」（${getRankMeta(t.rankIdx).name}），其負氣去國遠遊（聲譽 -${repCost}）`,
+        severity: 'important', nodeId: nat.capitalId, nationId
+      });
+    }
+    return true;
+  }
+
+  function retireTalent(state, talent, onEvent) {
+    if (!talent || !talent.alive || talent.role === 'monarch') return;
+    const natId = talent.nationId;
+    const nat = natId >= 0 ? state.nations[natId] : null;
+    const wasRole = talent.role;
+    const pension = getRetirementPension(talent);
+
+    if (wasRole === 'governor' && talent.roleTargetId !== null) {
+      const nd = state.nodes[talent.roleTargetId];
+      if (nd && nd.governorId === talent.id) nd.governorId = null;
+    } else if (wasRole === 'general' && talent.roleTargetId !== null) {
+      const leg = state.legions.find(l => l.id === talent.roleTargetId);
+      if (leg && leg.generalId === talent.id) leg.generalId = null;
+    } else if (wasRole === 'envoy' && natId >= 0) {
+      const roster = state.envoyRoster && state.envoyRoster[natId];
+      if (roster) state.envoyRoster[natId] = roster.filter(p => p.id !== talent.roleTargetId && p.talentId !== talent.id);
+      for (const ev of [...(state.envoys || [])]) {
+        if (ev.nationId === natId && (ev.personId === talent.roleTargetId || ev.talentId === talent.id)) {
+          state.caravans = (state.caravans || []).filter(c => c.envoyId !== ev.id);
+          state.envoys = state.envoys.filter(e => e.id !== ev.id);
+        }
+      }
+    }
+
+    if (nat && !nat.eliminated) {
+      nat.gold = Math.max(-9999, (nat.gold || 0) - pension);
+    }
+    talent.alive = false;
+    talent.retired = true;
+    talent.pendingReward = false;
+    talent.role = 'idle';
+    talent.roleTargetId = null;
+    addTalentLog(state, talent, `年屆致仕，卸印榮退歸田（朝廷賜養老金 ${pension} 金）`);
+
+    if (onEvent && natId === state.playerNationId) {
+      const rm = getRankMeta(talent.rankIdx);
+      const retireInfo = {
+        name: talent.name,
+        seed: talent.seed,
+        role: wasRole,
+        rankIdx: talent.rankIdx,
+        rankName: rm.name,
+        culture: talent.culture,
+        hobby: talent.hobby,
+        color: nat ? nat.color.fill : '#7d7466',
+        pension,
+        traits: [...(talent.traits || [])],
+        logs: [...(talent.logs || [])]
+      };
+      onEvent({
+        title: `老臣「${talent.name}」（${rm.name}）年屆致仕榮退，賜養老金 ${pension} 金`,
+        severity: 'important', nodeId: nat ? nat.capitalId : 0, nationId: natId,
+        kind: 'talent_retire', retireInfo
+      });
+    }
+  }
+
   function onLegionDestroyed(state, legion, onEvent) {
     if (!legion || !legion.generalId) return;
     const gen = getTalentById(state, legion.generalId);
-    if (gen && gen.alive) {
-      killTalent(state, gen, `「${legion.name}」全軍覆沒，主將「${gen.name}」戰死沙場`, onEvent, 'battle');
-    }
     legion.generalId = null;
+    if (!gen || !gen.alive) return;
+    // Anti-suicide rule: 30% killed in action, 70% break out & escape back to capital (subjects lose -8 renown)
+    if (Math.random() < 0.30) {
+      if (gen.role === 'monarch') gen.commandLegionId = null;
+      killTalent(state, gen, gen.role === 'monarch'
+        ? `驚變！「${legion.name}」全軍覆沒，御駕親征之君主「${gen.name}」戰死沙場！`
+        : `「${legion.name}」全軍覆沒，主將「${gen.name}」戰死沙場`, onEvent, 'battle');
+    } else {
+      if (gen.role === 'monarch') {
+        gen.commandLegionId = null;
+        addTalentLog(state, gen, `「${legion.name}」覆沒，親率親衛突圍返歸都城`);
+        if (onEvent && gen.nationId === state.playerNationId) {
+          onEvent({
+            title: `「${legion.name}」全軍覆沒，國君「${gen.name}」幸率親衛突圍返歸都城`,
+            severity: 'urgent', nodeId: legion.nodeId, nationId: gen.nationId
+          });
+        }
+      } else {
+        releaseToRetainer(state, gen, true);
+        addRenown(state, gen, -8);
+        addTalentLog(state, gen, `「${legion.name}」覆沒，突圍返歸都城為門客（名望 -8）`);
+        if (onEvent && gen.nationId === state.playerNationId) {
+          onEvent({
+            title: `「${legion.name}」全軍覆沒，主將「${gen.name}」率殘部突圍返歸都城（名望 -8）`,
+            severity: 'important', nodeId: legion.nodeId, nationId: gen.nationId
+          });
+        }
+      }
+    }
   }
 
-  /* ==================== PERIODIC TICK: ACADEMY SCHOLARS & ENVOY ASSASSINATION ==================== */
+  /* ==================== PERIODIC TICK: RENOWN, LIFESPAN, ACADEMY SCHOLARS & ENVOY ASSASSINATION ==================== */
   function tickTalents(state, dt, onEvent) {
     if (!state.talents) return;
     state.talentTickAcc = (state.talentTickAcc || 0) + dt;
     if (state.talentTickAcc < 15) return;
     state.talentTickAcc -= 15;
 
-    const dDays = 15 / (LGZ.DAY_SEC || 2.6667);
-    for (const t of state.talents) {
+    const dDays = 15 / (LGZ.DAY_SEC || 1.6667);
+    const monthFrac = dDays / 30;
+    for (const t of [...state.talents]) {
       if (!t.alive) continue;
+      // 1. Hobby tick
       if (t.hobby) {
         t.hobby.remDays = (t.hobby.remDays || 0) - dDays;
         if (t.hobby.remDays <= 0) {
@@ -988,22 +1644,112 @@ window.LGZ = window.LGZ || {};
           else t.hobbyCoolDays = 75 + Math.floor(Math.random() * 120);
         }
       }
+
+      // 2. Passive Renown gain for active in-court subjects (governor / envoy / hobby)
+      if (t.role !== 'idle' && t.role !== 'monarch' && t.nationId >= 0) {
+        let renGain = 0;
+        if (t.role === 'governor') renGain += 1.2 * monthFrac;
+        else if (t.role === 'envoy') renGain += 1.5 * monthFrac;
+        if (t.hobby && t.role !== 'retainer') renGain += 0.3 * monthFrac;
+        if (renGain > 0) addRenown(state, t, renGain);
+      }
+
+      // 3. Natural Aging, Mandatory Retirement Pension & Sudden Death / Old Age
+      const age = getTalentAge(state, t);
+      if (t.role !== 'idle' && t.role !== 'monarch' && t.nationId >= 0 && t.retireAge && age >= t.retireAge) {
+        retireTalent(state, t, onEvent);
+        continue;
+      }
+      if (t.suddenDeathAge && age >= t.suddenDeathAge) {
+        if (t.role === 'idle') {
+          t.alive = false;
+        } else {
+          killTalent(state, t, t.role === 'monarch'
+            ? `國君「${t.name}」突發急病，驟然薨逝！`
+            : `「${t.name}」於任上突發急病驟逝`, onEvent, 'illness');
+        }
+        continue;
+      }
+      if (t.deathAge && age >= t.deathAge) {
+        if (t.role === 'idle') {
+          t.alive = false;
+        } else {
+          killTalent(state, t, t.role === 'monarch'
+            ? `國君「${t.name}」年邁壽終，駕崩於宮中`
+            : `「${t.name}」年邁壽終，溘然長逝`, onEvent, 'old_age');
+        }
+        continue;
+      }
     }
 
+    // Wild talent wandering (遊學遷徙) with Academy Gravity (學宮磁吸效應)
+    const allCities = state.nodes.filter(n => n.level > 0);
+    if (allCities.length > 1) {
+      for (const t of state.talents) {
+        if (!t.alive || t.role !== 'idle') continue;
+        t.migrateDays = (t.migrateDays !== undefined ? t.migrateDays : (90 + Math.floor(Math.random() * 90))) - dDays;
+        if (t.migrateDays > 0) continue;
+        const curNd = state.nodes[t.nodeId];
+        let totalW = 0;
+        const cands = [];
+        for (const c of allCities) {
+          if (c.id === t.nodeId) continue;
+          const acLvl = (c.buildings || []).filter(b => b.type === 'academy').reduce((s, b) => s + b.level, 0);
+          const dist = curNd ? Math.hypot(c.x - curNd.x, c.y - curNd.y) : 300;
+          const proxW = dist < 240 ? 2.4 : (dist < 420 ? 1.4 : 0.7);
+          const acW = 1 + acLvl * 4.5;
+          const w = proxW * acW;
+          totalW += w;
+          cands.push({ node: c, w, acLvl });
+        }
+        if (cands.length && totalW > 0) {
+          let rRoll = Math.random() * totalW;
+          let dest = cands[0];
+          for (const cd of cands) {
+            rRoll -= cd.w;
+            if (rRoll <= 0) { dest = cd; break; }
+          }
+          t.nodeId = dest.node.id;
+          t.nationId = dest.node.ownerId >= 0 ? dest.node.ownerId : -1;
+          t.migrateDays = dest.acLvl > 0 ? (150 + Math.floor(Math.random() * 110)) : (85 + Math.floor(Math.random() * 90));
+          addTalentLog(state, t, dest.acLvl > 0
+            ? `慕學宮文風，遊學遷居「${LGZ.getDisplayName(dest.node)}」`
+            : `負笈遊學，行抵「${LGZ.getDisplayName(dest.node)}」`);
+          if (dest.node.ownerId === state.playerNationId && dest.acLvl > 0 && onEvent) {
+            onEvent({
+              title: `在野賢士「${t.name}」（${getRankMeta(t.rankIdx).name}）慕學宮之名，遊學來投「${LGZ.getDisplayName(dest.node)}」`,
+              severity: 'world', nodeId: dest.node.id, nationId: state.playerNationId
+            });
+          }
+        } else {
+          t.migrateDays = 100;
+        }
+      }
+    }
+
+    // Academy young scholar attraction (keeps global wild pool lean, capped at 士 & renown 0)
+    const globalWildCnt = state.talents.filter(t => t.alive && t.role === 'idle').length;
+    const globalWildCap = Math.max(10, Math.round(allCities.length * 0.85));
     for (const nat of state.nations) {
       if (nat.eliminated) continue;
       const acCities = state.nodes.filter(n => n.ownerId === nat.id && n.level > 0 && n.buildings.some(b => b.type === 'academy'));
       if (!acCities.length) continue;
       nat.scholarTimer = (nat.scholarTimer || 140) - 15;
       if (nat.scholarTimer <= 0) {
-        nat.scholarTimer = 165;
+        nat.scholarTimer = 180;
         const idleCount = getVisibleIdleTalents(state, nat.id).length;
-        if (idleCount < 12) {
+        if (idleCount < 6 && globalWildCnt < globalWildCap) {
           const host = acCities[Math.floor(Math.random() * acCities.length)];
-          const fresh = createTalent(state, { nationId: nat.id, nodeId: host.id, role: 'idle' });
+          const fresh = createTalent(state, {
+            nationId: nat.id,
+            nodeId: host.id,
+            role: 'idle',
+            rankIdx: Math.random() < 0.42 ? 1 : 2,
+            renown: 0
+          });
           if (nat.id === state.playerNationId && onEvent) {
             onEvent({
-              title: `${LGZ.getDisplayName(host)}學宮舉薦賢才「${fresh.name}」入仕候選`,
+              title: `${LGZ.getDisplayName(host)}學宮舉薦在野賢士「${fresh.name}」（${getRankMeta(fresh.rankIdx).name}）`,
               severity: 'world', nodeId: host.id, nationId: nat.id
             });
           }
@@ -1050,13 +1796,17 @@ window.LGZ = window.LGZ || {};
 
   LGZ.Talents = {
     TRAITS, TRAIT_MAP, CAT_LABELS, HOBBY_POOL, HOBBY_MAP, assignRandomHobby,
+    getRankMeta, getRecruitCost, getCurrentYear, getTalentAge, getAgeTier,
+    getRenownThreshold, addRenown, getRewardOptions, resolveReward, getResentmentScale,
+    getDismissRepCost, getRetirementPension, dismissTalent, retireTalent, onNationEliminated,
     syncIds, createTalent, rollThreeTraits, isTraitActiveForRole, addTalentLog,
     buildAppointmentQuote, buildMonarchRemark, buildDeathEpitaph,
-    getTalentById, getMonarchTalent, getCityGovernor, getLegionGeneral, getEnvoyTalent,
-    getNodeIdleTalents, getVisibleIdleTalents,
+    getTalentById, getMonarchTalent, getMonarchGovernedCity, getMonarchCommandLegion, getCityGovernor, getLegionGeneral, getEnvoyTalent,
+    getCourtTalents, getCourtRetainers, getNodeIdleTalents, getVisibleIdleTalents,
     getTalentSalary, getNationPayrollPerMonth, getNationPayrollPerMin,
     getNationAuraMods, getCityGovMods, getGeneralMods, getEnvoyMods,
-    scoreTalentForRole, releaseTalentToIdle, assignGovernor, assignGeneral, assignEnvoyTalent, replaceEnvoyTalent, autoPickBestIdle,
+    scoreTalentForRole, releaseToRetainer, releaseTalentToIdle, recruitWildTalent, promoteCommoner,
+    assignGovernor, assignGeneral, assignEnvoyTalent, replaceEnvoyTalent, autoPickBestIdle,
     initWorldTalents, succeedMonarch, killTalent, onCityRazed, onCityCaptured, onLegionDestroyed, tickTalents
   };
 })();

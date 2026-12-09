@@ -604,7 +604,7 @@ window.LGZ = window.LGZ || {};
     if (state.battles[legion.nodeId]) return false;
     if (LGZ.Talents && legion.generalId) {
       const gen = LGZ.Talents.getTalentById(state, legion.generalId);
-      if (gen) LGZ.Talents.releaseTalentToIdle(state, gen, legion.nodeId);
+      if (gen) LGZ.Talents.releaseToRetainer(state, gen);
     }
     const survivors = totalTroops(legion.troops);
     if (survivors > 0 && legion.nationId >= 0) returnPopulation(state, legion.nationId, survivors);
@@ -802,15 +802,17 @@ window.LGZ = window.LGZ || {};
   function initMinorGarrisons(state, era) {
     for (const n of state.nodes) {
       if (n.ownerId !== -2 || n.level <= 0) continue;
-      const camps = n.level >= 2 ? (era === 'prosperous' ? 4 : 3) : 2;
+      const nearCap = (state.nations || []).some(nat => !nat.eliminated && !nat.nomadic && nat.capitalId >= 0 && (n.neighbors || []).includes(nat.capitalId));
+      // Gentler early garrisons so starting 500-troop armies can expand smoothly
+      const camps = n.level >= 2 ? (era === 'prosperous' && !nearCap ? 3 : 2) : (nearCap ? 1 : 2);
       const sz = camps * R.stepSize;
-      const comp = camps >= 4
-        ? { inf: 500, arc: 500, cav: 0, siege: 0 }
-        : (camps === 3 ? { inf: 500, arc: 250, cav: 0, siege: 0 } : { inf: 250, arc: 250, cav: 0, siege: 0 });
+      const comp = camps >= 3
+        ? { inf: 500, arc: 250, cav: 0, siege: 0 }
+        : (camps === 2 ? { inf: 250, arc: 250, cav: 0, siege: 0 } : { inf: 250, arc: 0, cav: 0, siege: 0 });
       state.legions.push({
         id: nextLegionId++,
         nationId: -2,
-        name: `${n.baseName}鄉勇`,
+        name: `${n.baseName}邑守軍`,
         level: 1,
         trait: LGZ.LEGION_TRAITS[0],
         disbanded: false,
@@ -831,7 +833,7 @@ window.LGZ = window.LGZ || {};
         generalId: null,
         grain: 9999,
         maxGrain: 9999,
-        minorGrowTimer: 90 + (n.id * 17) % 60
+        minorGrowTimer: 180 + (n.id * 23) % 90
       });
     }
   }
@@ -983,7 +985,7 @@ window.LGZ = window.LGZ || {};
 
   function getFactionName(state, id) {
     if (id >= 0 && state.nations[id]) return state.nations[id].name;
-    if (id === -2) return '地方城邦';
+    if (id === -2) return '地方城邑';
     return '荒野';
   }
 
@@ -992,14 +994,17 @@ window.LGZ = window.LGZ || {};
     for (const l of state.legions) {
       if (l.disbanded) continue;
 
-      // Minor City-State very slow upkeep-free garrison growth
+      // Neutral City Garrison: stays dormant until city's staggered awakenDay, then grows slowly
       if (l.nationId === -2 || l.isMinor) {
         const curNode = state.nodes[l.nodeId];
         if (!curNode || curNode.ownerId !== -2) { l.disbanded = true; continue; }
-        if (!state.battles[l.nodeId]) {
-          l.minorGrowTimer = (l.minorGrowTimer || 120) - dt;
+        const daySecM = LGZ.DAY_SEC || (150 / 90);
+        const curDayM = Math.floor((state.elapsedSec || 0) / daySecM);
+        const awakeDay = curNode.awakenDay !== undefined ? curNode.awakenDay : 360;
+        if (!state.battles[l.nodeId] && curDayM >= awakeDay) {
+          l.minorGrowTimer = (l.minorGrowTimer || 220) - dt;
           if (l.minorGrowTimer <= 0) {
-            l.minorGrowTimer = 180;
+            l.minorGrowTimer = 240;
             const cap = curNode.level >= 2 ? 1000 : 750;
             if (l.maxTroops < cap) {
               const addKey = (l.targetComp.inf <= l.targetComp.arc) ? 'inf' : 'arc';
@@ -1533,7 +1538,7 @@ window.LGZ = window.LGZ || {};
     if (!isDefBarb && D2.cav > 0.5) {
       const raw = D2.cav * U.cav.atk * 0.14 * dAtkMul * dBreaker;
       if (b.garrisonHp > 0) {
-        const hits = dealTargetedDamage(atkLegions, raw * 0.55, ['inf', 'cav'],
+        const hits = dealTargetedDamage(atkLegions, raw * 0.25, ['inf', 'cav'],
           k => k === 'inf' ? 1.50 : 1.0, isAtkBarb, state);
         pushHits(2, 'def', 'cav', hits);
       } else {
@@ -1559,9 +1564,12 @@ window.LGZ = window.LGZ || {};
     if (D3.inf > 0.5) {
       const raw = D3.inf * U.inf.atk * 0.14 * dAtkMul;
       if (b.garrisonHp > 0) {
-        const hits = dealTargetedDamage(atkLegions, raw * 0.60, ['inf', 'cav'],
-          k => k === 'inf' ? 1.0 : (isAtkBarb ? 0.55 : 0.65), isAtkBarb, state);
-        pushHits(3, 'def', 'inf', hits);
+        // Only counter-attack while enemy infantry are scaling the wall, at reduced rampart rate
+        if (A3.inf > 0.5) {
+          const hits = dealTargetedDamage(atkLegions, raw * 0.30, ['inf', 'cav'],
+            k => k === 'inf' ? 1.0 : (isAtkBarb ? 0.55 : 0.65), isAtkBarb, state);
+          pushHits(3, 'def', 'inf', hits);
+        }
       } else {
         const hits = dealTargetedDamage(atkLegions, raw, ['inf', 'arc', 'siege', 'cav'],
           k => k === 'inf' ? 1.0 : (k === 'arc' || k === 'siege' ? 1.40 : (isAtkBarb ? 0.55 : 0.65)), isAtkBarb, state);
@@ -1608,6 +1616,14 @@ window.LGZ = window.LGZ || {};
     const involvesPlayer = (b.atkId === state.playerNationId || b.defId === state.playerNationId);
 
     if (attackerWon) {
+      if (LGZ.Talents && LGZ.Talents.addRenown) {
+        for (const al of (atkLegions || [])) {
+          if (!al.disbanded && al.generalId) {
+            const g = LGZ.Talents.getTalentById(state, al.generalId);
+            if (g && g.alive) LGZ.Talents.addRenown(state, g, node.level > 0 ? 7 : 5);
+          }
+        }
+      }
       if (node.level > 0 && node.ownerId !== b.atkId) {
         const oldOwnerId = node.ownerId;
         const lostRoyalSeat = (oldOwnerId >= 0 && state.nations[oldOwnerId]?.isSuzerain && node.royalSeat) ? node.royalSeat : null;
@@ -1673,7 +1689,8 @@ window.LGZ = window.LGZ || {};
             if (LGZ.Talents && atkNat.monarch && atkNat.monarch.talentId) {
               const mt = LGZ.Talents.getTalentById(state, atkNat.monarch.talentId);
               if (mt && mt.alive) {
-                mt.nodeId = node.id; mt.roleTargetId = node.id; node.governorId = mt.id;
+                LGZ.Talents.assignGovernor(state, atkNat.id, node.id, mt.id);
+                mt.nodeId = node.id;
               }
             }
             if (LGZ.Diplomacy) {
@@ -1753,7 +1770,7 @@ window.LGZ = window.LGZ || {};
       nomadic: true, settleExemptRem: 0, roleLabel: '塞外蠻族',
       personality: 'raider', reputation: 35, isLucky: false, eliminated: false,
       gold: 380, grain: 850, grainCap: 1800, capitalId: spawnNode.id, aiTimer: 4,
-      monarch: { title: '大單于', name: khanName, clan: tribeName[0], seed: khanSeed, reignStartYear: curAbsYear, culture: 'nomad' }
+      monarch: { title: (LGZ.getBarbarianRulerTitle ? LGZ.getBarbarianRulerTitle(tribeName) : '大酋'), name: khanName, clan: tribeName[0], seed: khanSeed, reignStartYear: curAbsYear, culture: 'nomad' }
     };
     state.nations.push(nat);
 
@@ -1772,7 +1789,8 @@ window.LGZ = window.LGZ || {};
 
     const rit = state.ritualLaw !== undefined ? state.ritualLaw : 50;
     const legCount = rit <= 20 ? 3 : (rit <= 38 ? 2 : (Math.random() < 0.45 ? 2 : 1));
-    const legNames = [`${tribeName}單于大帳`, `${tribeName}塞外掠騎`, `${tribeName}左賢狼騎`];
+    const rulerTitle = LGZ.getBarbarianRulerTitle ? LGZ.getBarbarianRulerTitle(tribeName) : '大酋';
+    const legNames = [`${tribeName}${rulerTitle}王帳`, `${tribeName}先鋒掠騎`, `${tribeName}鐵騎精銳`];
     for (let i = 0; i < legCount; i++) {
       const isGrand = (i === 0 && (rit <= 35 || legCount >= 2));
       const comp = isGrand
@@ -1801,7 +1819,7 @@ window.LGZ = window.LGZ || {};
 
     if (onEvent) {
       onEvent({
-        title: `塞外急報！「${tribeName}」大單于 ${khanName} 率 ${legCount} 支胡騎自${spawnNode.baseName}叩關南下！`,
+        title: `邊關急報！「${tribeName}」${rulerTitle} ${khanName} 率 ${legCount} 支部眾自${spawnNode.baseName}叩關南下！`,
         severity: 'important', nodeId: spawnNode.id, nationId: state.playerNationId
       });
     }
@@ -1811,14 +1829,21 @@ window.LGZ = window.LGZ || {};
   function tickBarbarianInvasions(state, dt, onEvent) {
     const daySec = LGZ.DAY_SEC || (150 / 90);
     const curDay = Math.floor((state.elapsedSec || 0) / daySec);
-    if (state.nextBarbarianDay === undefined) state.nextBarbarianDay = 120;
-    if (curDay < state.nextBarbarianDay) return;
-    state.nextBarbarianDay = curDay + 60;
-
-    const activeBarbs = state.nations.filter(n => n.isBarbarian && !n.eliminated).length;
-    if (activeBarbs >= 3) return;
     const rit = state.ritualLaw !== undefined ? state.ritualLaw : 50;
-    const prob = Math.max(0.05, Math.min(0.65, 0.10 + ((50 - rit) / 10) * 0.10));
+    if (state.nextBarbarianDay === undefined) state.nextBarbarianDay = rit >= 72 ? 360 : 210;
+    if (curDay < state.nextBarbarianDay) return;
+    state.nextBarbarianDay = curDay + 90;
+
+    // High Ritual Law (禮樂興盛 >= 72) deters random frontier invasions
+    if (rit >= 72) return;
+    const maxBarbs = rit < 35 ? 3 : (rit < 55 ? 2 : 1);
+    const activeBarbs = state.nations.filter(n => n.isBarbarian && !n.eliminated).length;
+    if (activeBarbs >= maxBarbs) return;
+
+    let prob;
+    if (rit >= 55) prob = 0.03 + ((72 - rit) / 17) * 0.05;        // 3% ~ 8%
+    else if (rit >= 35) prob = 0.10 + ((55 - rit) / 20) * 0.14;   // 10% ~ 24%
+    else prob = Math.min(0.52, 0.28 + ((35 - rit) / 35) * 0.24);  // 28% ~ 52%
     if (Math.random() >= prob) return;
 
     const cx = state.worldW * 0.5, cy = state.worldH * 0.5;
@@ -1828,6 +1853,8 @@ window.LGZ = window.LGZ || {};
     pool.sort((a, b) => Math.hypot(b.x - cx, b.y - cy) - Math.hypot(a.x - cx, a.y - cy));
     const edgePick = pool[Math.floor(Math.random() * Math.min(5, pool.length))];
     spawnBarbarianInvasion(state, edgePick, onEvent);
+    // Mandatory post-spawn cooldown so invasions never chain back-to-back
+    state.nextBarbarianDay = curDay + (rit < 35 ? 180 : 300);
   }
 
   /* ==================== PERSONALITY & DIFFICULTY-AWARE AI ==================== */
@@ -1846,22 +1873,58 @@ window.LGZ = window.LGZ || {};
       const eco = LGZ.Economy.computeNationEconomy(state, nat.id);
       const myLegions = state.legions.filter(l => !l.disbanded && l.nationId === nat.id);
 
-      // Unsettled Nomadic Barbarian AI: raid nearest city until settling; eliminated only if all legions lost
+      // Unsettled Nomadic Barbarian AI: raid cities early, or use 0-gold fast wilderness reclamation to settle!
       if (nat.nomadic) {
         if (!myLegions.length) {
           if (Dip) Dip.onNationEliminated(state, nat.id, onEvent);
           continue;
         }
+        const daySecN = LGZ.DAY_SEC || (150 / 90);
+        nat.nomadSec = (nat.nomadSec || 0) + (nat.aiTimer || 8);
+        const readyToSettleWild = nat.nomadSec >= 180 * daySecN;
         for (const l of myLegions) {
           if (l.grain < l.maxGrain * 0.6) l.grain = Math.min(l.maxGrain, l.grain + 120);
           if (l.targetNodeId !== null || state.battles[l.nodeId]) continue;
           const curNode = state.nodes[l.nodeId];
+          // If already guarding our own wilderness reclamation, stay put until complete!
+          if (curNode.level < 0 && curNode.task && curNode.task.kind === 'reclaim' && curNode.task.byNationId === nat.id) {
+            continue;
+          }
+          // 0-gold fast wilderness reclamation buff when standing on unclaimed wilderness
+          if (curNode.level < 0 && !curNode.task && (readyToSettleWild || totalTroops(l.troops) < 700)) {
+            const wMeta = LGZ.LEVEL_META && LGZ.LEVEL_META[String(curNode.level)];
+            const dur = Math.max(12, Math.round(((wMeta && wMeta.clearTime) || 45) * 0.6));
+            curNode.task = { kind: 'reclaim', byNationId: nat.id, elapsed: 0, duration: dur };
+            continue;
+          }
+          // Evaluate reachable cities (prefer soft targets we can actually take)
+          const myPow = getLegionCombatPower(state, l);
           const cityCands = state.nodes.filter(x => x.level > 0 && x.ownerId !== nat.id);
           cityCands.sort((a, b) => Math.hypot(a.x - curNode.x, a.y - curNode.y) - Math.hypot(b.x - curNode.x, b.y - curNode.y));
+          let ordered = false;
           for (const cand of cityCands.slice(0, 6)) {
             const pth = findNodePath(state, l.nodeId, cand.id, nat.id, false);
-            if (pth && pth.length && pth.length <= 5) {
-              if (orderMarchPath(state, l, cand.id, false)) break;
+            if (!pth || !pth.length || pth.length > 5) continue;
+            const defPow = state.legions
+              .filter(o => !o.disbanded && o.nodeId === cand.id && o.targetNodeId === null)
+              .reduce((s, o) => s + getLegionCombatPower(state, o), 0) + getCityGarrisonPower(cand, state);
+            if (myPow >= defPow * 0.85 || !readyToSettleWild) {
+              if (orderMarchPath(state, l, cand.id, false)) { ordered = true; break; }
+            }
+          }
+          // If ready to settle and no favorable city target, march to a good wilderness node to reclaim for 0 gold
+          if (!ordered && readyToSettleWild) {
+            const wildCands = state.nodes.filter(x => x.level < 0 && !x.task && !state.battles[x.id]);
+            wildCands.sort((a, b) => {
+              const sa = (a.level === -1 ? 200 : 0) + (a.neighbors.length * 35) - Math.hypot(a.x - curNode.x, a.y - curNode.y) * 0.4;
+              const sb = (b.level === -1 ? 200 : 0) + (b.neighbors.length * 35) - Math.hypot(b.x - curNode.x, b.y - curNode.y) * 0.4;
+              return sb - sa;
+            });
+            for (const wc of wildCands.slice(0, 5)) {
+              const pth = findNodePath(state, l.nodeId, wc.id, nat.id, false);
+              if (pth && pth.length && pth.length <= 4) {
+                if (orderMarchPath(state, l, wc.id, false)) break;
+              }
             }
           }
         }

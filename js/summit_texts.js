@@ -598,7 +598,267 @@ window.LGZ = window.LGZ || {};
     return opts[Math.floor(Math.random() * opts.length)];
   }
 
+  /* ==================== MILESTONE 3: 3-ACT ROYAL SUMMIT HELPERS ==================== */
+  const TRIBUTE_TIERS = [
+    {
+      id: 'generous',
+      name: '豐厚朝貢',
+      badge: '重禮',
+      relDelta: 12,
+      repDelta: 3,
+      scoreBonus: 4,
+      ritDelta: 0.8,
+      desc: '玉帛鐘鼎並獻，厚禮尊王，天子必大悅。'
+    },
+    {
+      id: 'standard',
+      name: '依禮常貢',
+      badge: '常禮',
+      relDelta: 4,
+      repDelta: 1,
+      scoreBonus: 1,
+      ritDelta: 0.3,
+      desc: '按爵位常制備貢，不亢不卑，合於周禮。'
+    },
+    {
+      id: 'meager',
+      name: '微薄薄貢',
+      badge: '省費',
+      relDelta: -6,
+      repDelta: -2,
+      scoreBonus: -3,
+      ritDelta: -0.5,
+      desc: '僅備菲儀充數，節省國庫，然恐遭王庭微詞。'
+    }
+  ];
+
+  const COURT_TRIBUTE_MUL = { nan: 0.9, zi: 1.0, bo: 1.15, hou: 1.3, gong: 1.5 };
+
+  function getTributeOptions(state, nationId) {
+    const nat = state.nations[nationId];
+    if (!nat) return [];
+    const cities = Math.max(1, state.nodes.filter(n => n.ownerId === nationId && n.level > 0).length);
+    const mul = COURT_TRIBUTE_MUL[nat.courtTier || 'nan'] || 1.0;
+    const rawGold = Math.max(0, Math.floor(nat.gold || 0));
+    const rawGrain = Math.max(0, Math.floor(nat.grain || 0));
+
+    return TRIBUTE_TIERS.map(t => {
+      let gold = 0, grain = 0;
+      if (t.id === 'generous') {
+        gold = Math.round((140 + cities * 28) * mul / 10) * 10;
+        grain = Math.round((180 + cities * 32) * mul / 10) * 10;
+      } else if (t.id === 'standard') {
+        gold = Math.round((65 + cities * 12) * mul / 10) * 10;
+        grain = Math.round((90 + cities * 16) * mul / 10) * 10;
+      } else {
+        gold = Math.min(rawGold, Math.round((25 + cities * 4) / 5) * 5);
+        grain = Math.min(rawGrain, Math.round((35 + cities * 5) / 5) * 5);
+      }
+      const canAfford = t.id === 'meager' ? true : (rawGold >= gold && rawGrain >= grain);
+      return Object.assign({}, t, { gold, grain, canAfford });
+    });
+  }
+
+  function pickAiTribute(state, nationId) {
+    const opts = getTributeOptions(state, nationId);
+    const nat = state.nations[nationId];
+    if (!opts.length || !nat) return opts[1] || opts[0];
+    const gen = opts[0], std = opts[1], mea = opts[2];
+    const loyal = ['virtuous', 'guardian', 'pacifist'].includes(nat.personality);
+    if (loyal && gen.canAfford && nat.gold > gen.gold * 2.2 && Math.random() < 0.62) return gen;
+    if (nat.personality === 'hegemon' || nat.personality === 'opportunist') {
+      if (std.canAfford && Math.random() < 0.55) return std;
+      return mea;
+    }
+    if (std.canAfford && nat.gold > std.gold * 1.4) return std;
+    return mea;
+  }
+
+  function getTributeComment(tierId, suzPersKey, nationName) {
+    const map = {
+      ritual: {
+        generous: `「${nationName}玉帛豐備、儀容肅穆，實乃諸侯楷模！」`,
+        standard: `「${nationName}依禮納貢，中規中矩，不失藩臣之節。」`,
+        meager:   `「${nationName}此貢未免過於簡陋，莫非輕慢王室？」`
+      },
+      martial: {
+        generous: `「${nationName}重金厚糧以資王師，朕記此一功！」`,
+        standard: `「${nationName}常貢如期，尚知大義。」`,
+        meager:   `「${nationName}莫非藏富練兵，卻以薄禮敷衍天子？」`
+      },
+      pragmatic: {
+        generous: `「${nationName}倉廩豐足猶不忘王畿，足見其政通人和。」`,
+        standard: `「${nationName}量力而貢，務實可嘉。」`,
+        meager:   `「${nationName}既稱國用吃緊，姑且收下，望早日充實府庫。」`
+      },
+      eccentric: {
+        generous: `「哈哈！${nationName}出手好生闊綽，今日御宴加賞美酒！」`,
+        standard: `「${nationName}照本宣科，倒也挑不出毛病。」`,
+        meager:   `「嘖，${nationName}這點貢禮，怕還不夠御廚一席之費！」`
+      }
+    };
+    const p = map[suzPersKey] || map.ritual;
+    return p[tierId] || p.standard;
+  }
+
+  function buildAct1EmperorOverview(tributes, suzPersKey) {
+    if (!tributes || !tributes.length) return '「列國貢禮已陳於丹墀，且待議政。」';
+    const gens = tributes.filter(t => t.tierId === 'generous');
+    const meas = tributes.filter(t => t.tierId === 'meager');
+    if (gens.length && meas.length) {
+      return `「今日${gens[0].nationName}厚禮尊王，足為表率；反觀${meas[0].nationName}貢儀菲薄，忠誠與否，滿朝一目了然。」`;
+    }
+    if (gens.length) {
+      return `「${gens.map(g => g.nationName).join('、')}皆備重禮來朝，足見王室猶在人心，朕心甚慰！」`;
+    }
+    if (meas.length === tributes.length) {
+      return suzPersKey === 'eccentric'
+        ? '「諸侯今日倒像約好一般省儉，莫非天下銀糧都飛了不成？」'
+        : '「列國貢禮皆薄，天下禮樂衰微之象，令朕憂心。」';
+    }
+    return '「諸侯各按常制納貢，禮數周全，且入正殿議政！」';
+  }
+
+  function getAct2Atmosphere(state, arrivedIds) {
+    const rit = state.ritualLaw !== undefined ? state.ritualLaw : 50;
+    const majorNats = state.nations.filter(n => !n.eliminated && !n.isSuzerain && !n.isBarbarian);
+    const totalCities = majorNats.reduce((s, n) => s + state.nodes.filter(x => x.ownerId === n.id && x.level > 0).length, 0);
+    let hegemon = null;
+    if (totalCities >= 6) {
+      for (const n of majorNats) {
+        const c = state.nodes.filter(x => x.ownerId === n.id && x.level > 0).length;
+        if (c / totalCities >= 0.35 && (!hegemon || c > hegemon.cities)) {
+          hegemon = { nation: n, cities: c };
+        }
+      }
+    }
+    if (rit < 40) {
+      return {
+        tag: '禮崩樂壞 · 諸侯會盟',
+        note: hegemon
+          ? `天下禮法式微，${hegemon.nation.name}擁城 ${hegemon.cities} 座雄視諸侯，滿座使節暗察其色。`
+          : '天下禮法式微，王庭威權動搖，席間群使暗自揣摩強弱大勢。'
+      };
+    }
+    if (hegemon) {
+      return {
+        tag: `強藩在座 · ${hegemon.nation.name}稱雄`,
+        note: `${hegemon.nation.name}疆域廣袤（${hegemon.cities} 城），眾使陳詞之際無不側目。`
+      };
+    }
+    return {
+      tag: '禮樂昭明 · 朝堂議政',
+      note: '列國藩臣齊集丹墀，依禮賦詩陳策，論道安邦。'
+    };
+  }
+
+  function buildAct3Encounter(state, playerNationId, arrivedIds) {
+    const pNat = state.nations[playerNationId];
+    const suz = state.nations.find(n => n.isSuzerain && !n.eliminated);
+    const others = (arrivedIds || []).filter(id => id !== playerNationId && state.nations[id] && !state.nations[id].eliminated);
+    const pickOtherId = others.length ? others[Math.floor(Math.random() * others.length)] : null;
+    const otherNat = pickOtherId !== null ? state.nations[pickOtherId] : null;
+    const otherEv = pickOtherId !== null ? state.envoys.find(e => e.nationId === pickOtherId && e.mission === 'summit') : null;
+    const otherEvName = otherEv ? otherEv.name : (otherNat ? `${otherNat.char}國使臣` : '鄰邦使臣');
+    const otherSeed = otherEv ? otherEv.seed : (pickOtherId !== null ? pickOtherId * 977 + 31 : 5151);
+
+    const pool = [];
+    if (otherNat) {
+      pool.push({
+        id: 'rival_toast',
+        title: '御宴勸酒 · 暗試虛實',
+        speakerName: `${otherNat.name}使節 · ${otherEvName}`,
+        speakerRole: 'envoy',
+        speakerColor: otherNat.color.fill,
+        speakerSeed: otherSeed,
+        targetNationId: otherNat.id,
+        scene: `鐘磬聲起，${otherNat.name}使節${otherEvName}執青銅爵緩步上前，笑吟吟道：「久聞貴邦近來氣象日新，今日王庭一聚，特敬貴使一爵，不知貴國來年有何宏圖？」`,
+        choices: [
+          { id: 'a', label: '滿飲回敬 · 論交示好', hint: `與${otherNat.name}邦交 +12 · 聲譽 +1 · 使節名望 +3` },
+          { id: 'b', label: '沉聲設問 · 探其虛實', hint: `獲${otherNat.name}暗樁情資 Lv.1 · +60 金 · 邦交 -4 · 使節名望 +4` }
+        ]
+      });
+      pool.push({
+        id: 'secret_pact',
+        title: '廊下密語 · 玉帛私約',
+        speakerName: `${otherNat.name}使節 · ${otherEvName}`,
+        speakerRole: 'envoy',
+        speakerColor: otherNat.color.fill,
+        speakerSeed: otherSeed,
+        targetNationId: otherNat.id,
+        scene: `宴至中場，${otherNat.name}使節${otherEvName}於迴廊暗處低聲攔住我使：「列國分合無常，敝國願與貴邦私通聲氣，日後若有風雲，彼此照應一二，如何？」`,
+        choices: [
+          { id: 'a', label: '執手締誼 · 互贈玉帛', hint: (pNat && pNat.gold >= 80) ? `-80 金 · 與${otherNat.name}邦交 +16 · 聲譽 +2` : `口頭結誼 · 與${otherNat.name}邦交 +10 · 聲譽 +1` },
+          { id: 'b', label: '正色拒私 · 奏聞天子', hint: `王室邦交 +10 · 禮法 +2 · 與${otherNat.name}邦交 -8` }
+        ]
+      });
+      pool.push({
+        id: 'ritual_challenge',
+        title: '禮器之爭 · 席次微詞',
+        speakerName: `${otherNat.name}使節 · ${otherEvName}`,
+        speakerRole: 'envoy',
+        speakerColor: otherNat.color.fill,
+        speakerSeed: otherSeed,
+        targetNationId: otherNat.id,
+        scene: `行酒之際，${otherNat.name}使節${otherEvName}忽向司儀輕咳一聲，話裡帶刺：「敝國領土廣於貴邦，今席次卻並肩而坐，於古禮恐有未妥罷？」四座聞言頓靜。`,
+        choices: [
+          { id: 'a', label: '據禮力爭 · 寸步不讓', hint: `聲譽 +3 · 王室邦交 +4 · 與${otherNat.name}邦交 -6 · 使節名望 +5` },
+          { id: 'b', label: '謙退一步 · 以和為貴', hint: '出席諸侯邦交皆 +5 · 天下禮法 +1.5 · 使節名望 +3' }
+        ]
+      });
+    }
+
+    pool.push({
+      id: 'scholar_meet',
+      title: '樂師薦賢 · 席間奇士',
+      speakerName: `${suz ? suz.name : '王室'}太史令`,
+      speakerRole: 'governor',
+      speakerColor: '#8a5a18',
+      speakerSeed: 7331,
+      targetNationId: suz ? suz.id : -1,
+      scene: '雅樂甫歇，王室太史令引一名布衣策士前來拜揖：「此人通曉經史治道，頃聞貴使殿上陳詞，心折不已，願隨貴使歸邦遊學。」',
+      choices: [
+        { id: 'a', label: '備禮延請 · 引歸敝邦', hint: (pNat && pNat.gold >= 60) ? '-60 金 · 招引一名在野賢士至我都城 · 使節名望 +4' : '誠意延請 · 招引一名在野賢士至我都城 · 使節名望 +4' },
+        { id: 'b', label: '贈詩相謝 · 廣結善緣', hint: '聲譽 +3 · 出席諸侯邦交皆 +4 · 使節名望 +3' }
+      ]
+    });
+
+    pool.push({
+      id: 'merchant_tip',
+      title: '王畿商機 · 鹽鐵秘聞',
+      speakerName: `${suz ? suz.name : '王室'}大司農`,
+      speakerRole: 'governor',
+      speakerColor: '#8a5a18',
+      speakerSeed: 8429,
+      targetNationId: suz ? suz.id : -1,
+      scene: '御宴散席前，王室大司農與我使對飲，透露今歲王畿糧道暢通、鹽鐵商貨雲集，若趁朝饗之便定約採辦，可得豐利；然王畿近郊偶有貧戶待賑。',
+      choices: [
+        { id: 'a', label: '當席定約 · 採辦珍貨', hint: '+140 金 · +160 糧 · 聲譽 +1' },
+        { id: 'b', label: '以糧賑畿 · 博取清名', hint: (pNat && pNat.grain >= 100) ? '-100 糧 · 王室邦交 +10 · 聲譽 +4 · 天下禮法 +1.5' : '進獻賑災策 · 王室邦交 +6 · 聲譽 +2 · 禮法 +1' }
+      ]
+    });
+
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function getSacrificialMeatLine(tier, courtTierName, suzName) {
+    const s = suzName || '王室';
+    const c = courtTierName || '諸侯';
+    if (tier === '龍顏大悅') {
+      return `天子命太祝捧宗廟胙肉親賜我使：「${c}尊王守禮、才辯無雙，特賜文武之胙，免拜以彰殊榮！」`;
+    }
+    if (tier === '天子嘉許') {
+      return `宗伯宣詔頒賜宗廟胙肉與玉帛：「${c}恪守藩職，${s}嘉爾忠誠，賜胙以承先王之福！」`;
+    }
+    if (tier === '勉予置可') {
+      return `司儀依禮分頒宗廟胙肉：「朝饗禮成，望${c}歸國後勤修農桑，勿忘尊王之義。」`;
+    }
+    return `典儀草草收場，僅依舊例分賜薄胙一份，囑我使轉告君上「好自為之」。`;
+  }
+
   LGZ.SummitTexts = {
-    THEMES, getCultureScore, pickRandomTheme, drawOptionsForNation, pickAiSpeech
+    THEMES, getCultureScore, pickRandomTheme, drawOptionsForNation, pickAiSpeech,
+    TRIBUTE_TIERS, getTributeOptions, pickAiTribute, getTributeComment,
+    buildAct1EmperorOverview, getAct2Atmosphere, buildAct3Encounter, getSacrificialMeatLine
   };
 })();

@@ -574,7 +574,7 @@ html, body {
   cursor: pointer; transition: all 0.14s; position: relative; overflow: hidden;
   display: flex; flex-direction: column; align-items: center; gap: 2px;
 }
-.route-tile:hover:not(.locked) { transform: translateY(-1px); background: rgba(255, 255, 255, 0.96); }
+.route-tile:hover:not(.locked) { background: rgba(255, 255, 255, 0.96); border-color: rgba(154, 118, 50, 0.55); box-shadow: 0 2px 7px rgba(42, 36, 28, 0.10); }
 .route-tile.empty { border-style: dashed; background: rgba(255, 255, 255, 0.36); }
 .route-tile.building-ghost {
   border-style: dashed;
@@ -671,6 +671,14 @@ html, body {
 .act-btn.danger:hover:not(:disabled) {
   background: rgba(255, 242, 240, 0.98); border-color: rgba(168, 56, 46, 0.72); color: #7a1c14;
 }
+.act-btn.promote-btn {
+  flex: 0 0 auto; min-width: 0;
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1px; line-height: 1.18; padding: 5px 12px;
+}
+.act-btn.promote-btn .pb-main { font-size: 11.5px; font-weight: 700; letter-spacing: 0.5px; }
+.act-btn.promote-btn .pb-cost { font-size: 10px; font-family: var(--mono); color: #7a5210; font-weight: 600; }
+.act-btn.primary.promote-btn .pb-cost { color: rgba(255, 250, 242, 0.88); }
 
 /* Inline Legion Name Input & Unit Ratio Editor */
 .inline-name-input {
@@ -957,12 +965,12 @@ html, body {
 /* ==================== v1.6.5 BIOGRAPHY, HOBBIES, PROMOTE TILE & DEFICIT ==================== */
 .portrait-clickable {
   cursor: pointer; border-radius: 11px; flex-shrink: 0;
-  transition: transform 0.14s, box-shadow 0.14s;
+  transition: box-shadow 0.14s, filter 0.14s;
   display: inline-block; line-height: 0;
 }
 .portrait-clickable:hover {
-  transform: scale(1.05);
-  box-shadow: 0 0 0 2px rgba(181, 128, 36, 0.72), 0 4px 10px rgba(42, 36, 28, 0.18);
+  filter: brightness(1.03);
+  box-shadow: 0 0 0 2px rgba(181, 128, 36, 0.78), 0 3px 8px rgba(42, 36, 28, 0.16);
 }
 .trait-pill.hobby {
   background: linear-gradient(135deg, rgba(43, 124, 133, 0.16), rgba(47, 125, 91, 0.10));
@@ -1009,6 +1017,67 @@ html, body {
 .summit-delegates {
   display: flex; flex-direction: column; gap: 6px;
   padding-left: 12px; border-left: 2px solid rgba(176, 132, 42, 0.28);
+}
+
+/* ==================== v1.2.0 3-ACT ROYAL SUMMIT ==================== */
+.summit-stepper {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+}
+.summit-step {
+  text-align: center; font-size: 11px; font-weight: 600;
+  padding: 5px 4px; border-radius: 8px;
+  background: rgba(120, 106, 86, 0.09); color: var(--ink-muted);
+  border: 1px solid rgba(120, 106, 86, 0.16);
+}
+.summit-step.done {
+  background: rgba(47, 125, 91, 0.12); color: #1d593e;
+  border-color: rgba(47, 125, 91, 0.32);
+}
+.summit-step.active {
+  background: linear-gradient(180deg, rgba(255, 245, 214, 0.96), rgba(244, 224, 168, 0.92));
+  color: #6b4208; border-color: rgba(176, 132, 42, 0.65); font-weight: 700;
+}
+.tribute-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px;
+}
+.tribute-card {
+  text-align: left; padding: 9px 10px; border-radius: 10px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.65); border: 1.5px solid rgba(120, 106, 86, 0.24);
+  font-family: var(--serif); display: flex; flex-direction: column; gap: 3px;
+  transition: all 0.14s ease;
+}
+.tribute-card:hover:not(:disabled) {
+  border-color: rgba(176, 132, 42, 0.6); background: rgba(255, 250, 236, 0.92);
+}
+.tribute-card.selected {
+  border-color: #b58024; background: rgba(255, 246, 218, 0.95);
+  box-shadow: 0 3px 10px rgba(138, 90, 24, 0.14);
+}
+.tribute-card:disabled { opacity: 0.48; cursor: not-allowed; }
+.tribute-card .tc-hd { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; color: var(--ink-primary); }
+.tribute-card .tc-cost { font-size: 11px; font-family: var(--mono); color: #7a5210; font-weight: 600; }
+.tribute-card .tc-eff { font-size: 10.5px; color: var(--ink-secondary); line-height: 1.4; }
+.banquet-card {
+  padding: 12px 14px; border-radius: 12px;
+  background: rgba(255, 251, 242, 0.88);
+  border: 1.5px solid rgba(176, 132, 42, 0.42);
+  display: flex; flex-direction: column; gap: 9px;
+}
+.banquet-choice-btn {
+  text-align: left; padding: 9px 12px; border-radius: 10px; cursor: pointer;
+  background: rgba(255, 255, 255, 0.78); border: 1px solid rgba(120, 106, 86, 0.30);
+  font-family: var(--serif); display: flex; flex-direction: column; gap: 2px;
+  transition: all 0.14s ease;
+}
+.banquet-choice-btn:hover {
+  border-color: #b58024; background: rgba(255, 248, 226, 0.96); transform: translateY(-1px);
+}
+.sacrificial-box {
+  padding: 12px 14px; border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 244, 232, 0.95), rgba(248, 232, 206, 0.92));
+  border: 1.5px solid rgba(168, 56, 46, 0.48);
+  box-shadow: 0 4px 14px rgba(168, 56, 46, 0.10);
+  display: flex; flex-direction: column; gap: 6px;
 }
 
 #monarch-toast {
@@ -1541,3 +1610,82 @@ html, body {
 .envoy-target-pill.war { border-color: rgba(181, 61, 47, 0.45); color: var(--cinnabar); }
 .envoy-target-pill.war:hover:not(:disabled) { background: rgba(255, 242, 240, 0.98); border-color: rgba(181, 61, 47, 0.78); color: #7a1c14; }
 
+/* v1.2.0 M1: Court vs Wild Sub-tabs & Subject Rank Badges */
+.tal-subtabs {
+  display: flex; gap: 6px; margin-bottom: 8px;
+}
+.tal-subtab-btn {
+  flex: 1; padding: 6px 8px; border-radius: 9px;
+  border: 1px solid rgba(120, 106, 86, 0.28);
+  background: rgba(255, 255, 255, 0.56);
+  color: var(--ink-secondary); font-family: var(--serif);
+  font-size: 12px; font-weight: 600; cursor: pointer;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+.tal-subtab-btn:hover { background: rgba(255, 255, 255, 0.88); color: var(--ink-primary); }
+.tal-subtab-btn.active {
+  background: var(--cinnabar); color: #fffaf2;
+  border-color: var(--cinnabar);
+}
+.tal-subtab-btn.active:hover { background: #932e25; color: #fffaf2; }
+.rank-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 1px 6px; border-radius: 6px; font-size: 10.5px; font-weight: 700;
+  border: 1px solid transparent; line-height: 1.35; vertical-align: middle;
+}
+.tal-action-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 6px 8px; margin-bottom: 6px; border-radius: 10px;
+  background: rgba(120, 106, 86, 0.08); border: 1px solid rgba(120, 106, 86, 0.18);
+  font-size: 11px; color: var(--ink-secondary);
+}
+.tal-action-bar button { white-space: nowrap; flex-shrink: 0; }
+.resent-badge {
+  display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 6px;
+  font-size: 10px; font-weight: 700; color: #8a261e;
+  background: rgba(181, 61, 47, 0.14); border: 1px solid rgba(181, 61, 47, 0.38);
+}
+.reward-btn {
+  padding: 3px 8px; border-radius: 7px; font-size: 11px; font-weight: 700;
+  font-family: var(--serif); cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  background: rgba(181, 128, 36, 0.20); color: #7a4e08;
+  border: 1px solid rgba(181, 128, 36, 0.58);
+  transition: background 0.12s;
+}
+.reward-btn:hover { background: rgba(181, 128, 36, 0.34); color: #543404; }
+.vacant-slot-card {
+  padding: 12px 10px; border-radius: 11px; text-align: center;
+  border: 1px dashed rgba(181, 128, 36, 0.55);
+  background: rgba(255, 250, 238, 0.62);
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+}
+
+
+/* === v1.2.1 Talent Card, Biography Grid & City Overview Enhancements === */
+.tal-card-row { display: flex; gap: 8px; align-items: flex-start; }
+.tal-card-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tal-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+.tal-left-col { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tal-name-line { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12.5px; font-weight: 700; color: var(--ink-primary); }
+.tal-meta-line { font-size: 10.5px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tal-right-col { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.tal-right-top { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.tal-right-sub { font-size: 10px; font-family: var(--mono); color: var(--ink-secondary); display: inline-flex; align-items: center; gap: 5px; }
+.tal-renown-txt { color: #7a5210; font-weight: 600; }
+
+.bio-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 2px; }
+.bio-info-cell { padding: 6px 9px; border-radius: 9px; background: rgba(255, 252, 245, 0.72); border: 1px solid rgba(154, 134, 102, 0.28); font-size: 11px; color: var(--ink-secondary); display: flex; flex-direction: column; gap: 3px; }
+.bio-info-lbl { font-size: 10px; font-weight: 700; color: var(--ink-muted); letter-spacing: 0.6px; }
+.bio-renown-bar { height: 5px; border-radius: 99px; background: rgba(154, 134, 102, 0.22); overflow: hidden; margin-top: 2px; }
+.bio-renown-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #b88424, #d6a236); }
+
+.city-tag { display: inline-flex; align-items: center; padding: 1px 5px; border-radius: 4px; font-size: 9.5px; font-weight: 700; line-height: 1.3; letter-spacing: 0.4px; }
+.city-tag.cap { background: rgba(184, 60, 48, 0.14); color: #8c2218; border: 1px solid rgba(184, 60, 48, 0.42); }
+.city-tag.fam { background: rgba(181, 128, 36, 0.14); color: #7a5210; border: 1px solid rgba(181, 128, 36, 0.45); }
+.city-tag.pass { background: rgba(58, 86, 112, 0.14); color: #284660; border: 1px solid rgba(58, 86, 112, 0.42); }
+.city-tag.up { background: rgba(47, 125, 91, 0.14); color: #1f5e42; border: 1px solid rgba(47, 125, 91, 0.45); }
+.city-gov-row { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ink-secondary); margin: 3px 0 2px; }
+.city-gov-vacant { color: #9c4a18; font-weight: 600; }
+.city-bldg-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
+.city-bldg-chip { font-size: 9.5px; padding: 1px 5px; border-radius: 4px; background: rgba(110, 96, 76, 0.10); border: 1px solid rgba(110, 96, 76, 0.22); color: var(--ink-secondary); font-family: var(--mono); }
+.city-bldg-chip.empty { background: rgba(47, 125, 91, 0.08); border-color: rgba(47, 125, 91, 0.32); color: #1f5e42; }

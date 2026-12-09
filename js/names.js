@@ -1,9 +1,11 @@
 window.LGZ = window.LGZ || {};
 
-// Classic Spring & Autumn / Warring States + Archaic State Names
+// Classic Spring & Autumn / Warring States + Archaic State Names (53)
 LGZ.NATION_CHARS = [
   '秦','齊','楚','燕','韓','趙','魏','晉','吳','越','魯','宋','鄭','周',
-  '虞','虢','衛','蔡','許','陳','杞','隨','庸','舒','紀','鄶','代','黎','唐','黃','江'
+  '虞','虢','衛','蔡','許','陳','杞','隨','庸','舒','紀','鄶','代','黎','唐','黃','江',
+  '曹','畢','應','蔣','毛','滑','溫','原','沈','梁','賈','耿','霍','芮','樊',
+  '呂','宿','頓','胡','羅','夔','曾'
 ];
 
 // Dedicated Royal Suzerain Dynasty Pool (Randomized each game -> e.g., 虞曆 / 崇曆 / 昭曆)
@@ -28,9 +30,11 @@ LGZ.generateEraName = function(rng, exclude) {
   return '昭寧';
 };
 
-// Dedicated Archaic Minor-State Pool (Reserved for Minor City-States elevating into Formal Nations)
+// Dedicated Archaic Minor-State Pool (Reserved for Minor City-States elevating into Formal Nations, 40)
 LGZ.MINOR_UNIQUE_NATIONS = [
-  '中山','義渠','巴','蜀','徐','萊','莒','郯','滕','薛','郕','邢','鄧','申','息','滇','鄀','弦'
+  '中山','義渠','巴','蜀','徐','萊','莒','郯','滕','薛','郕','邢','鄧','申','息','滇','鄀','弦',
+  '鄒','費','邾','鄫','向','譚','遂','鄣','任','根牟','鍾吾',
+  '絞','州','蓼','六','巢','桐','番','夜郎','孤竹','鮮虞','杜'
 ];
 
 // Faction Architectural Material Palettes (Roof Glaze × Wall Stone × Shadow × Halo)
@@ -51,7 +55,7 @@ LGZ.NATION_COLORS = [
 ];
 LGZ.MINOR_PALETTE = { fill: '#7d7466', roof: '#8d8475', wallL: '#e3ddd2', wallR: '#b8b0a2', stroke: '#4a4339' };
 
-// 120 Pure 2-Character Archaic Geographic Root Names
+// 180 Pure 2-Character Archaic Geographic Root Names
 LGZ.CITY_NAME_POOL = [
   '曲沃','高陵','平陸','東阿','澠池','商於','南宛','清洛','臨川','白水',
   '陽翟','襄垣','河內','長社','新鄭','上黨','蒲坂','汾陰','平陽','絳北',
@@ -64,7 +68,11 @@ LGZ.CITY_NAME_POOL = [
   '盧奴','常山','鉅鹿','廣平','清河','館陶','博平','茌平','萊蕪','滎陽',
   '成皋','鞏洛','偃師','伊闕','陸渾','弘農','陝陌','芮陽','韓原','梁山',
   '夏陽','頻陽','櫟陽','杜陵','鄠杜','眉塢','岐陽','寶雞','散原','街亭',
-  '天水','武威','張掖','朔方','雲中','雁門','代谷','上谷','涿鹿','無終'
+  '天水','武威','張掖','朔方','雲中','雁門','代谷','上谷','涿鹿','無終',
+  '咸陽','扶風','渭南','涇陽','臨晉','陰晉','少梁','武功','好畤','河曲','殽函','漆沮',
+  '邯鄲','大梁','安邑','晉陽','馬邑','長子','屯留','壺口','河陽','修武','葉陽','許田','密陽','邲陽','滑臺','溫原',
+  '臨淄','高唐','聊攝','博昌','莒陽','費陽','薛陽','陶丘','陰平','武遂','鄚丘','涿陽','令支','無極','柏人','邢臺',
+  '紀南','丹陽','陳郢','蔡陽','襄陽','樊口','夏口','長沙','洞庭','姑蘇','會稽','廣陵','大彭','梓潼','南鄭','巫山'
 ];
 
 LGZ.WILD_PREFIX_POOL = [
@@ -154,11 +162,17 @@ LGZ.pickUnusedNationName = function(state, preferMinorUnique) {
 
 // Pre-Qin State-to-Royal-Clan Surname Mapping
 LGZ.STATE_CLAN_MAP = {
-  '秦':'嬴','趙':'嬴','徐':'嬴','江':'嬴','黃':'嬴',
-  '齊':'姜','呂':'姜','紀':'姜','申':'姜','許':'姜',
-  '楚':'羋','夔':'羋',
-  '周':'姬','王':'姬','晉':'姬','魯':'姬','衛':'姬','燕':'姬','鄭':'姬','吳':'姬','韓':'姬','魏':'姬','虞':'姬','虢':'姬','蔡':'姬','曹':'姬','滕':'姬','邢':'姬','隨':'姬','唐':'姬','中山':'姬',
-  '宋':'子','商':'子','殷':'子','夏':'姒','越':'姒','杞':'姒','陳':'媯','巴':'姬','蜀':'杜',
+  '秦':'嬴','趙':'嬴','徐':'嬴','江':'嬴','黃':'嬴','梁':'嬴','葛':'嬴','廉':'嬴',
+  '齊':'姜','呂':'姜','紀':'姜','申':'姜','許':'姜','向':'姜','州':'姜',
+  '楚':'羋','夔':'羋','羅':'熊',
+  '周':'姬','王':'姬','晉':'姬','魯':'姬','衛':'姬','燕':'姬','鄭':'姬','吳':'姬','韓':'姬','魏':'姬',
+  '虞':'姬','虢':'姬','蔡':'姬','曹':'姬','滕':'姬','邢':'姬','隨':'姬','唐':'姬','中山':'姬',
+  '畢':'姬','應':'姬','蔣':'姬','毛':'姬','滑':'姬','溫':'姬','原':'姬','沈':'姬','賈':'姬',
+  '耿':'姬','霍':'姬','芮':'姬','樊':'姬','曾':'姬','頓':'姬','郕':'姬','鮮虞':'姬','杜':'祁',
+  '宋':'子','商':'子','殷':'子','譚':'子','孤竹':'墨',
+  '夏':'姒','越':'姒','杞':'姒','鄫':'姒','陳':'媯','胡':'媯','遂':'媯',
+  '宿':'風','任':'風','鄒':'曹','邾':'曹','薛':'任','巴':'姬','蜀':'杜',
+  '蓼':'偃','六':'偃','舒':'偃','桐':'偃','巢':'偃','番':'己',
   '崇':'姒','黎':'黎','昭':'姬','雍':'姬','岐':'姬','洛':'姬','豐':'姬','鎬':'姬','旻':'姚','陶':'陶'
 };
 LGZ.ROYAL_CLAN_FALLBACK = ['姬','嬴','姜','羋','姒','子','媯','姚'];
@@ -172,7 +186,9 @@ LGZ.generateMonarch = function(nation, rng, startYear) {
   const useRank = r() < 0.35;
   const pref = LGZ.PERSON_RANK_PREFIX[Math.floor(r() * LGZ.PERSON_RANK_PREFIX.length)];
   const given = useRank ? (pref + g1) : g1;
-  const title = nation.isSuzerain ? `${nation.dynasty || ''}天子` : `${nation.char}君`;
+  const title = nation.isSuzerain
+    ? `${nation.dynasty || ''}天子`
+    : ((nation.isBarbarian || nation.nomadic) ? LGZ.getBarbarianRulerTitle(nation.name) : `${nation.char}君`);
   const suzKeys = ['ritual', 'martial', 'pragmatic', 'eccentric'];
   const suzPersonality = nation.isSuzerain ? suzKeys[Math.floor(r() * suzKeys.length)] : null;
   return {
@@ -187,14 +203,25 @@ LGZ.generateMonarch = function(nation, rng, startYear) {
 
 // ==================== BARBARIAN / NOMAD MODULE (v1.6 pre-built for v1.7) ====================
 LGZ.BARBARIAN_TRIBES = [
-  '赤狄','白狄','犬戎','驪戎','山戎','陸渾','義渠','樓煩','林胡','鬼方','淮夷','萊夷','北戎','長狄'
+  '赤狄','白狄','犬戎','驪戎','山戎','陸渾','義渠','樓煩','林胡','鬼方','淮夷','萊夷','北戎','長狄',
+  '獫狁','東胡','匈奴','仇由','西戎','姜戎','大荔','烏氏','朐衍','緜諸','徐夷','嵎夷','百越','甌越','閩越','濮蠻'
 ];
 LGZ.BARBARIAN_COLORS = [
   { fill: '#8c3424', roof: '#9e3e2c', wallL: '#e6d8cc', wallR: '#b8a496', stroke: '#4d1910', tint: 'rgba(140, 52, 36, 0.16)', name: '玄鐵赤赭' },
   { fill: '#5e4a36', roof: '#705a42', wallL: '#e4ddd2', wallR: '#b5ab9c', stroke: '#302519', tint: 'rgba(94, 74, 54, 0.16)', name: '朔漠褐革' },
   { fill: '#4f5d47', roof: '#5f7056', wallL: '#e2e6dc', wallR: '#aeb5a6', stroke: '#252e20', tint: 'rgba(79, 93, 71, 0.16)', name: '荒原蒼狼' }
 ];
-LGZ.BARBARIAN_SURNAMES = ['呼延','屠各','赫連','宇文','慕容','拓跋','禿髮','乞伏','契苾','烏桓','白狄','赤狄'];
+LGZ.BARBARIAN_SURNAMES = ['呼衍','攣鞮','須卜','丘林','屠各','皋落','廧咎','留吁','鐸辰','鮮虞','烏氏','大荔','駒支','隗'];
+
+LGZ.getBarbarianRulerTitle = function(tribeName) {
+  const nm = tribeName || '';
+  if (/匈奴|東胡|林胡|樓煩|獫狁/.test(nm)) return '單于';
+  if (/戎|義渠|大荔|烏氏|陸渾|朐衍|緜諸/.test(nm)) return '戎王';
+  if (/越/.test(nm)) return '越王';
+  if (/夷/.test(nm)) return '夷王';
+  if (/蠻/.test(nm)) return '蠻酋';
+  return '大酋';
+};
 LGZ.BARBARIAN_GIVEN = ['狼','鷹','烈','蒼','豹','虎','朔','鐵','戈','莽','猛','驍','隼','狄','敖','穹'];
 
 LGZ.pickUnusedBarbarianTribe = function(state, rng) {

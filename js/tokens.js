@@ -21,9 +21,9 @@ LGZ.TOKENS = {
 LGZ.LEVEL_META = {
   '-5': { title: '荒蕪五級', short: '荒五', slots: 0, popCap: 0, isWild: true, clearCost: 1500, clearTime: 105 },
   '-4': { title: '荒蕪四級', short: '荒四', slots: 0, popCap: 0, isWild: true, clearCost: 1050, clearTime: 90 },
-  '-3': { title: '荒蕪三級', short: '荒三', slots: 0, popCap: 0, isWild: true, clearCost: 700,  clearTime: 75 },
-  '-2': { title: '荒蕪二級', short: '荒二', slots: 0, popCap: 0, isWild: true, clearCost: 450,  clearTime: 60 },
-  '-1': { title: '荒蕪一級', short: '荒一', slots: 0, popCap: 0, isWild: true, clearCost: 250,  clearTime: 45 },
+  '-3': { title: '蠻荒絕域', short: '蠻荒', stepsLeft: 3, slots: 0, popCap: 0, isWild: true, clearCost: 700,  clearTime: 75 },
+  '-2': { title: '榛莽深荒', short: '深荒', stepsLeft: 2, slots: 0, popCap: 0, isWild: true, clearCost: 450,  clearTime: 60 },
+  '-1': { title: '草萊近荒', short: '近荒', stepsLeft: 1, slots: 0, popCap: 0, isWild: true, clearCost: 250,  clearTime: 45 },
   '1':  { title: '邑', short: '邑', slots: 2, popCap: 1000, upReq: 850,  upCost: 220, upTime: 60, isWild: false },
   '2':  { title: '城', short: '城', slots: 3, popCap: 2500, upReq: 2000, upCost: 320, upTime: 75, isWild: false },
   '3':  { title: '郡', short: '郡', slots: 4, popCap: 5000, upReq: 4200, upCost: 560, upTime: 90, isWild: false },
@@ -198,35 +198,43 @@ LGZ.getRitualQualitative = function(val) {
 LGZ.COURT_TIERS = {
   nan: {
     id: 'nan', rankChar: '男', name: '男爵之制', short: '男', minCities: 1, maxCities: 2,
-    goldFlat: 6, goldPct: 0.04, grainFlat: 8, grainPct: 0.02,
+    goldFlat: 6, goldPct: 0, grainFlat: 8, grainPct: 0,
     summitBonus: 0, repPerMonth: 0,
-    desc: '1～2 城。宮室儉約，用度最輕。'
+    desc: '1～2 城。宮室儉約，固定公室常費最輕。'
   },
   zi: {
     id: 'zi', rankChar: '子', name: '子爵之制', short: '子', minCities: 3, maxCities: 4,
-    goldFlat: 10, goldPct: 0.07, grainFlat: 14, grainPct: 0.04,
+    goldFlat: 10, goldPct: 0, grainFlat: 12, grainPct: 0,
     summitBonus: 1, repPerMonth: 0.05,
     desc: '3～4 城。初具宗廟儀制，朝饗微添體面。'
   },
   bo: {
     id: 'bo', rankChar: '伯', name: '伯爵之制', short: '伯', minCities: 5, maxCities: 7,
-    goldFlat: 15, goldPct: 0.10, grainFlat: 20, grainPct: 0.06,
+    goldFlat: 14, goldPct: 0, grainFlat: 16, grainPct: 0,
     summitBonus: 2, repPerMonth: 0.12,
     desc: '5～7 城。方鎮有聲，聲譽漸積、朝饗得賞。'
   },
   hou: {
     id: 'hou', rankChar: '侯', name: '侯爵之制', short: '侯', minCities: 8, maxCities: 12,
-    goldFlat: 22, goldPct: 0.15, grainFlat: 28, grainPct: 0.09,
+    goldFlat: 19, goldPct: 0, grainFlat: 20, grainPct: 0,
     summitBonus: 3, repPerMonth: 0.22,
     desc: '8～12 城。大邦威儀，車服隆盛、列國敬憚。'
   },
   gong: {
     id: 'gong', rankChar: '公', name: '公爵之制', short: '公', minCities: 13, maxCities: 999,
-    goldFlat: 30, goldPct: 0.20, grainFlat: 40, grainPct: 0.12,
+    goldFlat: 24, goldPct: 0, grainFlat: 24, grainPct: 0,
     summitBonus: 5, repPerMonth: 0.35,
     desc: '13 城以上。上公盛儀，聲譽日隆且朝饗深得天子青眼。'
   }
 };
+LGZ.SUBJECT_RANKS = [
+  { idx: 0, key: 'li',   name: '隸',  title: '隸臣', salary: 6,  retainerSalary: 3,  hireCost: 16, bg: 'rgba(120,106,86,0.14)', col: '#5c5244', border: 'rgba(120,106,86,0.34)' },
+  { idx: 1, key: 'shu',  name: '庶',  title: '庶士', salary: 9,  retainerSalary: 5,  hireCost: 24, bg: 'rgba(63,115,72,0.14)',  col: '#2e5936', border: 'rgba(63,115,72,0.34)' },
+  { idx: 2, key: 'shi',  name: '士',  title: '士',   salary: 12, retainerSalary: 7,  hireCost: 36, bg: 'rgba(43,108,133,0.14)', col: '#1f4e63', border: 'rgba(43,108,133,0.35)' },
+  { idx: 3, key: 'dafu', name: '大夫', title: '大夫', salary: 18, retainerSalary: 11, hireCost: 60, bg: 'rgba(181,128,36,0.18)', col: '#7a5210', border: 'rgba(181,128,36,0.45)' },
+  { idx: 4, key: 'qing', name: '卿',  title: '卿相', salary: 26, retainerSalary: 16, hireCost: 90, bg: 'rgba(168,56,46,0.16)',  col: '#8a261e', border: 'rgba(168,56,46,0.42)' }
+];
+LGZ.COMMONER_PROMOTE_COST = 18;
 LGZ.getAutoCourtTier = function(cityCount) {
   if (cityCount >= 13) return 'gong';
   if (cityCount >= 8) return 'hou';
@@ -237,7 +245,7 @@ LGZ.getAutoCourtTier = function(cityCount) {
 LGZ.getMonarchTitle = function(state, nat) {
   if (!nat) return '國君';
   if (nat.isSuzerain) return `${nat.dynasty || ''}天子`;
-  if (nat.isBarbarian) return '大單于';
+  if (nat.isBarbarian) return (LGZ.getBarbarianRulerTitle ? LGZ.getBarbarianRulerTitle(nat.name) : '大酋');
   return `${nat.char}國國君`;
 };
 

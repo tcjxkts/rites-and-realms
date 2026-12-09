@@ -129,27 +129,138 @@ window.LGZ = window.LGZ || {};
       ctx.restore();
     }
 
+    // Famous City subtle type-tinted ground aura
+    if (n.isFamous && !n.isPass) {
+      const fAuraMap = {
+        agri: 'rgba(138, 168, 82, 0.24)',
+        salt: 'rgba(92, 148, 168, 0.24)',
+        trade: 'rgba(198, 146, 46, 0.24)',
+        iron: 'rgba(148, 92, 74, 0.24)',
+        academy: 'rgba(86, 128, 152, 0.24)'
+      };
+      const auraCol = fAuraMap[n.famousType] || 'rgba(198, 146, 46, 0.24)';
+      ctx.save();
+      const fg = ctx.createRadialGradient(0, 3, plinthR * 0.45, 0, 3, plinthR + 7.5);
+      fg.addColorStop(0, auraCol);
+      fg.addColorStop(1, 'rgba(198, 146, 46, 0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.ellipse(0, 3, plinthR + 7.5, (plinthR + 7.5) * 0.62, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    const hasDefWall = (n.buildings || []).some(b => b.type === 'defense');
+    const drawCrenellatedWall = (rx, ry, cy, stoneMode, openFront) => {
+      ctx.save();
+      const startA = openFront ? Math.PI * 0.72 : 0;
+      const endA = openFront ? Math.PI * 2.28 : Math.PI * 2;
+      ctx.strokeStyle = stoneMode ? '#4a5560' : 'rgba(138, 114, 82, 0.85)';
+      ctx.lineWidth = stoneMode ? 3.2 : 2.1;
+      ctx.beginPath();
+      ctx.ellipse(0, cy, rx, ry, 0, startA, endA);
+      ctx.stroke();
+      ctx.strokeStyle = stoneMode ? '#cfd6dc' : 'rgba(222, 206, 178, 0.72)';
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.ellipse(0, cy - 1.1, rx - 0.6, ry - 0.4, 0, startA, endA);
+      ctx.stroke();
+      if (stoneMode) {
+        const steps = 12;
+        ctx.fillStyle = '#5c6975';
+        for (let i = 0; i < steps; i++) {
+          const a = (i / steps) * Math.PI * 2;
+          if (openFront && a > Math.PI * 0.28 && a < Math.PI * 0.72) continue;
+          const mx = Math.cos(a) * rx;
+          const my = cy + Math.sin(a) * ry - 1.6;
+          ctx.fillRect(mx - 1.3, my - 1.3, 2.6, 2.3);
+        }
+      }
+      ctx.restore();
+    };
+    const drawPitchedRoof = (cx, topY, halfW, h, ridgeGold) => {
+      ctx.save();
+      ctx.fillStyle = pal.stroke;
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW - 1.8, topY + 0.5);
+      ctx.quadraticCurveTo(cx - halfW * 0.35, topY - h * 0.45, cx, topY - h);
+      ctx.quadraticCurveTo(cx + halfW * 0.35, topY - h * 0.45, cx + halfW + 1.8, topY + 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = ridgeGold ? '#e8bd4a' : 'rgba(255, 248, 232, 0.62)';
+      ctx.lineWidth = ridgeGold ? 1.4 : 0.85;
+      ctx.beginPath();
+      ctx.moveTo(cx - halfW * 0.42, topY - h + 0.8);
+      ctx.lineTo(cx + halfW * 0.42, topY - h + 0.8);
+      ctx.stroke();
+      ctx.restore();
+    };
+
     if (n.isPass) {
-      ctx.strokeStyle = pal.stroke; ctx.lineWidth = 2.0;
-      ctx.beginPath(); ctx.arc(0, 2, plinthR - 1, Math.PI * 0.74, Math.PI * 1.26); ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, 2, plinthR - 1, -Math.PI * 0.26, Math.PI * 0.26); ctx.stroke();
-      drawFactionIsoPrism(ctx, -9.5, 2, 6.4, 3.9, 18, pal);
-      drawFactionIsoPrism(ctx, 9.5, 2, 6.4, 3.9, 18, pal);
-      drawFactionIsoPrism(ctx, 0, 2, 7.0, 3.5, 9.5, pal);
+      // Flanking ink mountain rocks
+      ctx.save();
+      ctx.fillStyle = 'rgba(72, 68, 62, 0.52)';
+      ctx.strokeStyle = 'rgba(48, 44, 38, 0.68)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath(); ctx.moveTo(-24, 9); ctx.lineTo(-17, -7); ctx.lineTo(-10, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(24, 9); ctx.lineTo(17, -8); ctx.lineTo(10, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      // Thick enclosing blue-stone wall ring with crenellations
+      drawCrenellatedWall(plinthR - 1.2, (plinthR - 1.2) * 0.58, 3.2, true, false);
+      // Twin watchtowers + central gatehouse
+      drawFactionIsoPrism(ctx, -9.8, 2.2, 6.4, 3.9, 18.5, pal);
+      drawFactionIsoPrism(ctx, 9.8, 2.2, 6.4, 3.9, 18.5, pal);
+      drawFactionIsoPrism(ctx, 0, 2.5, 7.6, 3.8, 11.2, pal);
+      drawPitchedRoof(-9.8, -16.3, 6.2, 4.4, false);
+      drawPitchedRoof(9.8, -16.3, 6.2, 4.4, false);
+      drawPitchedRoof(0, -8.7, 7.6, 4.6, isCapital);
+      // Dark arched gate tunnel
+      ctx.save();
+      ctx.fillStyle = '#1b1815';
+      ctx.beginPath();
+      ctx.arc(0, 2.4, 3.1, Math.PI, 0);
+      ctx.lineTo(3.1, 6.4);
+      ctx.lineTo(-3.1, 6.4);
+      ctx.closePath();
+      ctx.fill();
+      // Subtle beacon embers (brighter during battle)
+      const inBat = !!state.battles[n.id];
+      const emberAlpha = inBat ? (0.72 + Math.sin(tSec * 9) * 0.25) : (0.36 + Math.sin(tSec * 3.2 + n.id) * 0.14);
+      const emberR = inBat ? 3.2 : 1.9;
+      [-9.8, 9.8].forEach(bx => {
+        const bg = ctx.createRadialGradient(bx, -21.2, 0.3, bx, -21.2, emberR * 2.2);
+        bg.addColorStop(0, `rgba(255, 198, 72, ${emberAlpha})`);
+        bg.addColorStop(0.55, `rgba(224, 92, 36, ${emberAlpha * 0.7})`);
+        bg.addColorStop(1, 'rgba(224, 92, 36, 0)');
+        ctx.fillStyle = bg;
+        ctx.beginPath(); ctx.arc(bx, -21.2, emberR * 2.2, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.restore();
     } else if (n.level === 1) {
-      drawFactionIsoPrism(ctx, -5.2, 2, 6.4, 3.8, 7.5, pal);
+      // Lv.1 Town: open-front earthen rampart (upgrades to stone wall with defense building)
+      drawCrenellatedWall(plinthR - 2.2, (plinthR - 2.2) * 0.56, 4.2, hasDefWall, !hasDefWall);
+      drawFactionIsoPrism(ctx, -5.2, 2.2, 6.2, 3.7, 7.5, pal);
       drawFactionIsoPrism(ctx, 5.2, 4.5, 5.8, 3.5, 11.2, pal);
+      drawPitchedRoof(5.2, -6.7, 5.6, 3.8, isCapital);
     } else if (n.level === 2) {
+      // Lv.2 City: closed wall + pitched main hall roof
+      drawCrenellatedWall(plinthR - 1.8, (plinthR - 1.8) * 0.57, 4.0, hasDefWall, false);
       drawFactionIsoPrism(ctx, 0, -2.5, 7.0, 4.2, 9.5, pal);
-      drawFactionIsoPrism(ctx, -9.2, 3.5, 6.4, 3.8, 12, pal);
-      drawFactionIsoPrism(ctx, 9.2, 3.5, 6.4, 3.8, 10.8, pal);
+      drawFactionIsoPrism(ctx, -9.2, 3.5, 6.2, 3.7, 12.0, pal);
+      drawFactionIsoPrism(ctx, 9.2, 3.5, 6.2, 3.7, 10.8, pal);
       drawFactionIsoPrism(ctx, 0, 8, 7.2, 4.3, 15.5, pal);
+      drawPitchedRoof(0, -7.5, 7.2, 4.6, isCapital);
     } else {
-      drawFactionIsoPrism(ctx, -10.5, 0, 6.4, 3.8, 12, pal);
-      drawFactionIsoPrism(ctx, 10.5, 0, 6.4, 3.8, 12, pal);
+      // Lv.3 Metropolis: thick crenellated stone wall + double-eave swept palace roof
+      drawCrenellatedWall(plinthR - 1.4, (plinthR - 1.4) * 0.58, 3.8, true, false);
+      drawFactionIsoPrism(ctx, -10.5, 0, 6.4, 3.8, 12.0, pal);
+      drawFactionIsoPrism(ctx, 10.5, 0, 6.4, 3.8, 12.0, pal);
       drawFactionIsoPrism(ctx, 0, 2, 9.6, 5.6, 20.5, pal);
       drawFactionIsoPrism(ctx, -5.8, 8.2, 6.0, 3.6, 9.5, pal);
       drawFactionIsoPrism(ctx, 5.8, 8.2, 6.0, 3.6, 10.5, pal);
+      // Double-eave swept palace roof
+      drawPitchedRoof(0, -14.5, 10.2, 4.4, false);
+      drawPitchedRoof(0, -18.5, 7.8, 5.2, isCapital || !!royalSeat);
     }
 
     // Roof Golden Finial + Fluttering Standard (Jing double-pennant > Ji Xuan-Huang > Capital)
@@ -212,9 +323,10 @@ window.LGZ = window.LGZ || {};
     const capTagW = seatChar ? 16 : 0;
     const lvlMeta = (!n.isPass && n.level >= 1 && n.level <= 3) ? LGZ.LEVEL_META[String(n.level)] : null;
     const canUp = n.ownerId === state.playerNationId && !n.task && lvlMeta && lvlMeta.upReq && (n.pop || 0) >= lvlMeta.upReq;
+    const famW = n.isFamous ? 14 : 0;
     const upW = canUp ? 14 : 0;
     const autoW = (n.ownerId === state.playerNationId && n.autoGov) ? 14 : 0;
-    const pw = tw + sealW + capTagW + upW + autoW + 13, ph = 18.5, py = plinthR * 0.54 + 8;
+    const pw = tw + sealW + capTagW + famW + upW + autoW + 13, ph = 18.5, py = plinthR * 0.54 + 8;
 
     ctx.fillStyle = royalSeat ? 'rgba(255, 248, 224, 0.96)' : (isPlayerCapital ? 'rgba(255, 250, 236, 0.94)' : 'rgba(252, 250, 245, 0.84)');
     ctx.beginPath(); ctx.roundRect(-pw * 0.5, py, pw, ph, 5.5); ctx.fill();
@@ -233,16 +345,24 @@ window.LGZ = window.LGZ || {};
     ctx.fillStyle = royalSeat ? '#4d3008' : (isPlayerCapital ? '#5c2a0c' : '#1f1c18');
     ctx.font = `${hasSeatMarker ? '700' : '600'} ${n.level >= 3 || hasSeatMarker ? 12.5 : 11.5}px "Noto Serif TC", serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const textCenterX = (sealW - capTagW - upW - autoW) * 0.5;
+    const textCenterX = (sealW - capTagW - famW - upW - autoW) * 0.5;
     ctx.fillText(label, textCenterX, py + ph * 0.5 + 0.5);
 
     if (seatChar) {
-      const cxTag = pw * 0.5 - 15.5 - upW - autoW;
+      const cxTag = pw * 0.5 - 15.5 - famW - upW - autoW;
       ctx.fillStyle = royalSeat === 'jing' ? '#8a5a18' : (royalSeat === 'ji' ? '#a67628' : (isPlayerCapital ? '#c28a24' : '#9a7a3a'));
       ctx.beginPath(); ctx.roundRect(cxTag, py + 2.8, 13, 13, 3.2); ctx.fill();
       ctx.fillStyle = '#fff8dc';
       ctx.font = '700 8.5px "Noto Serif TC", serif';
       ctx.fillText(seatChar, cxTag + 6.5, py + 9.5);
+    }
+    if (famW > 0) {
+      const fxTag = pw * 0.5 - 14 - upW - autoW;
+      ctx.fillStyle = '#9c6e1c';
+      ctx.beginPath(); ctx.roundRect(fxTag, py + 3.0, 12, 12.5, 3); ctx.fill();
+      ctx.fillStyle = '#fff8dc';
+      ctx.font = '700 8.5px "Noto Serif TC", serif';
+      ctx.fillText('名', fxTag + 6, py + 9.5);
     }
     if (canUp) {
       const uxTag = pw * 0.5 - 14 - autoW;
@@ -264,40 +384,112 @@ window.LGZ = window.LGZ || {};
     ctx.restore();
   }
 
-  function drawWildGlyph(ctx, n, alpha) {
+  function drawWildGlyph(ctx, n, alpha, state) {
     ctx.save();
     ctx.translate(n.x, n.y);
-    const g = ctx.createRadialGradient(0, 1, 2, 0, 1, 16);
-    g.addColorStop(0, `rgba(246, 241, 230, ${0.42 * alpha})`);
+    const stepsLeft = Math.max(1, Math.min(3, Math.abs(n.level || -1)));
+
+    // Difficulty-tinted soft wash + Famous Ruin golden halo
+    const tint = stepsLeft === 3
+      ? `rgba(74, 86, 76, ${0.26 * alpha})`
+      : (stepsLeft === 2 ? `rgba(116, 112, 84, ${0.24 * alpha})` : `rgba(182, 158, 110, ${0.24 * alpha})`);
+    const g = ctx.createRadialGradient(0, 1, 2, 0, 1, 18);
+    g.addColorStop(0, n.isFamousRuin ? `rgba(212, 168, 64, ${0.34 * alpha})` : tint);
     g.addColorStop(1, 'rgba(246, 241, 230, 0)');
     ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(0, 1, 16, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 1, 18, 0, Math.PI * 2); ctx.fill();
 
-    ctx.strokeStyle = `rgba(62, 52, 40, ${0.72 * alpha})`;
-    ctx.fillStyle = `rgba(88, 78, 60, ${0.22 * alpha})`;
+    // Poetic ink landforms
+    const inkStroke = `rgba(60, 52, 42, ${0.78 * alpha})`;
+    ctx.strokeStyle = inkStroke;
     ctx.lineWidth = 1.15;
     if (n.wildBase === '密林') {
-      [-5.5, 0, 5.5].forEach((ox, idx) => {
-        const h = idx === 1 ? 10 : 7;
-        ctx.beginPath(); ctx.moveTo(ox, -h); ctx.lineTo(ox - 4, 3.5); ctx.lineTo(ox + 4, 3.5); ctx.closePath();
+      [[-5.8, 1.5, 5.0], [5.8, 2.0, 4.6], [0, -1.2, 6.2]].forEach(([ox, oy, r]) => {
+        ctx.strokeStyle = `rgba(76, 58, 40, ${0.72 * alpha})`;
+        ctx.beginPath(); ctx.moveTo(ox, oy + 5.2); ctx.lineTo(ox, oy); ctx.stroke();
+        ctx.fillStyle = `rgba(76, 98, 72, ${0.32 * alpha})`;
+        ctx.strokeStyle = inkStroke;
+        ctx.beginPath(); ctx.arc(ox, oy - 1.5, r, Math.PI * 0.9, Math.PI * 2.1); ctx.closePath();
         ctx.fill(); ctx.stroke();
       });
     } else if (n.wildBase === '河灘') {
-      [-3.5, 1.5, 6].forEach(oy => {
-        ctx.beginPath(); ctx.moveTo(-8.5, oy); ctx.quadraticCurveTo(-3.5, oy - 2.5, 0, oy); ctx.quadraticCurveTo(3.5, oy + 2.5, 8.5, oy); ctx.stroke();
+      ctx.fillStyle = `rgba(188, 170, 132, ${0.36 * alpha})`;
+      ctx.beginPath(); ctx.ellipse(0, 2.2, 10.5, 4.0, -0.08, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = `rgba(72, 106, 122, ${0.74 * alpha})`;
+      [-3.2, 1.6, 5.8].forEach(oy => {
+        ctx.beginPath(); ctx.moveTo(-8.5, oy); ctx.quadraticCurveTo(-3.5, oy - 2.2, 0, oy); ctx.quadraticCurveTo(3.5, oy + 2.2, 8.5, oy); ctx.stroke();
+      });
+      ctx.strokeStyle = inkStroke;
+      [-7.5, 7.2].forEach(ox => {
+        ctx.beginPath(); ctx.moveTo(ox, 2); ctx.lineTo(ox - 1.2, -4.5); ctx.moveTo(ox, 2); ctx.lineTo(ox + 1.4, -3.5); ctx.stroke();
       });
     } else if (n.wildBase === '山谷') {
-      ctx.beginPath(); ctx.moveTo(-9.5, 5.5); ctx.lineTo(-4, -6.5); ctx.lineTo(0, 1.5); ctx.lineTo(4.5, -7.5); ctx.lineTo(9.5, 5.5); ctx.stroke();
+      ctx.fillStyle = `rgba(92, 98, 92, ${0.26 * alpha})`;
+      ctx.beginPath(); ctx.moveTo(-10.5, 5.5); ctx.lineTo(-4.2, -6.8); ctx.lineTo(0.2, 1.8); ctx.lineTo(4.8, -7.8); ctx.lineTo(10.5, 5.5); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = `rgba(248, 244, 234, ${0.76 * alpha})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-5.5, 3.0); ctx.quadraticCurveTo(0, 1.2, 5.5, 3.0); ctx.stroke();
     } else {
+      ctx.fillStyle = `rgba(154, 138, 102, ${0.24 * alpha})`;
+      ctx.beginPath(); ctx.moveTo(-10, 5.2); ctx.quadraticCurveTo(0, -1.5, 10, 5.2); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = inkStroke;
       [-5.5, 0, 5.5].forEach(ox => {
-        ctx.beginPath(); ctx.moveTo(ox, 4.5); ctx.lineTo(ox - 2, -4.5); ctx.moveTo(ox, 4.5); ctx.lineTo(ox + 2.5, -3); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(ox, 4.5); ctx.lineTo(ox - 2.0, -4.2); ctx.moveTo(ox, 4.5); ctx.lineTo(ox + 2.4, -2.8); ctx.stroke();
       });
     }
 
-    if (n.task) {
+    // Ancient Famous Ruin weathered platform + broken pillar
+    if (n.isFamousRuin) {
+      ctx.save();
+      ctx.fillStyle = `rgba(164, 132, 68, ${0.65 * alpha})`;
+      ctx.strokeStyle = `rgba(112, 82, 24, ${0.88 * alpha})`;
+      ctx.lineWidth = 1.0;
+      ctx.fillRect(-5.5, 2.5, 11, 2.8);
+      ctx.strokeRect(-5.5, 2.5, 11, 2.8);
+      ctx.beginPath();
+      ctx.moveTo(-2.6, 2.5); ctx.lineTo(-2.6, -5.2); ctx.lineTo(-0.4, -3.6); ctx.lineTo(-0.4, 2.5);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(1.6, 2.5); ctx.lineTo(1.6, -2.2); ctx.lineTo(3.4, -1.2); ctx.lineTo(3.4, 2.5);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    // Active reclamation expedition tents + faction pennant + progress ring
+    if (n.task && n.task.kind === 'reclaim') {
+      const nat = state && state.nations ? state.nations[n.task.byNationId] : null;
+      const fCol = nat ? nat.color.fill : '#9a7632';
+      ctx.save();
+      ctx.fillStyle = `rgba(248, 240, 222, ${0.94 * alpha})`;
+      ctx.strokeStyle = `rgba(74, 58, 38, ${0.86 * alpha})`;
+      ctx.lineWidth = 1.0;
+      // Twin expedition tents
+      [[-5.2, 5.2, 4.2], [4.6, 5.8, 3.6]].forEach(([tx, ty, tw]) => {
+        ctx.beginPath(); ctx.moveTo(tx - tw, ty); ctx.lineTo(tx, ty - tw * 1.15); ctx.lineTo(tx + tw, ty); ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      });
+      // Faction pennant
+      ctx.beginPath(); ctx.moveTo(0, 3.5); ctx.lineTo(0, -8.5); ctx.stroke();
+      ctx.fillStyle = fCol;
+      ctx.beginPath(); ctx.moveTo(0, -8.5); ctx.lineTo(6.2, -6.5); ctx.lineTo(0, -4.5); ctx.closePath(); ctx.fill();
+      // Progress ring
       const pct = Math.min(1, n.task.elapsed / Math.max(1, n.task.duration));
-      ctx.strokeStyle = 'rgba(154, 118, 50, 0.88)'; ctx.lineWidth = 2.1;
-      ctx.beginPath(); ctx.arc(0, -14, 6, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * pct); ctx.stroke();
+      ctx.strokeStyle = 'rgba(154, 118, 50, 0.25)'; ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.arc(0, -14.5, 5.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = fCol; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(0, -14.5, 5.5, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * pct); ctx.stroke();
+      ctx.restore();
+    }
+
+    // Difficulty ink dots (1/2/3 steps remaining)
+    ctx.fillStyle = `rgba(74, 62, 46, ${0.62 * alpha})`;
+    const dotGap = 4.2;
+    const startX = -((stepsLeft - 1) * dotGap) * 0.5;
+    for (let i = 0; i < stepsLeft; i++) {
+      ctx.beginPath();
+      ctx.arc(startX + i * dotGap, 9.6, 1.25, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -310,7 +502,7 @@ window.LGZ = window.LGZ || {};
 
   function getFactionChar(state, nationId) {
     if (nationId >= 0 && state.nations[nationId]) return state.nations[nationId].char;
-    return '邦';
+    return '邑';
   }
 
   // 1) City Garrison Emblem (Anchored cleanly at city shoulder — never covers buildings!)
@@ -1084,7 +1276,7 @@ window.LGZ = window.LGZ || {};
       }
 
       if (n.level < 0) {
-        drawWildGlyph(ctx, n, alpha);
+        drawWildGlyph(ctx, n, alpha, state);
         if (isSel || isHov || state.cam.zoom >= 0.80) {
           ctx.save();
           ctx.font = '600 11px "Noto Serif TC", serif';

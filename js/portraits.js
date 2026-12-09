@@ -147,28 +147,31 @@ window.LGZ = window.LGZ || {};
     return '';
   }
 
-  function buildInnerSvg(seed, role, factionColor, culture, hobby) {
+  function buildInnerSvg(seed, role, factionColor, culture, hobby, rankIdx, isElder) {
     const s = seed || 101;
     const col = factionColor || '#a8382e';
     const isNomad = culture === 'nomad';
     const eerie = getEerieType(s);
     const nomadSkins = ['#d6a47c', '#c68662', '#b36b4c', '#c99770', '#8d5d3f'];
     const skin = eerie === 2 ? '#d7ddd8' : (isNomad ? pick(s, 15, nomadSkins) : pickSkinTone(s));
-    const hair = pick(s, 2, HAIR_TONES);
+    const hair = isElder ? '#dcd6ca' : pick(s, 2, HAIR_TONES);
     const faceType = hash(s, 3) % 4;
     const browType = isNomad ? (hash(s, 4) % 2 ? 1 : 3) : (hash(s, 4) % 5);
     const eyeType = hash(s, 5) % 5;
-    const beardType = eerie >= 0 ? 0 : (isNomad ? (3 + (hash(s, 6) % 3)) : (hash(s, 6) % 6));
+    let beardType = eerie >= 0 ? 0 : (isNomad ? (3 + (hash(s, 6) % 3)) : (hash(s, 6) % 6));
+    if (isElder && eerie < 0 && beardType === 0) beardType = 2;
     const hatType = hash(s, 7) % 6;
     const propType = hash(s, 8) % 3;
     const isMonarch = role === 'monarch' || role === 'suzerain';
     const isSuzerain = role === 'suzerain';
     const isGeneral = role === 'general';
     const isGovernor = role === 'governor';
+    const isRetainer = role === 'retainer';
     const isIdle = role === 'idle';
+    const rIdx = (rankIdx !== undefined && rankIdx !== null) ? rankIdx : 2;
     const sealChar = isNomad
-      ? (isMonarch ? '酋' : (isGeneral ? '將' : (isGovernor ? '長' : '使')))
-      : (isSuzerain ? '王' : (isMonarch ? '君' : (isGeneral ? '將' : (isGovernor ? '守' : (isIdle ? '士' : '使')))));
+      ? (isMonarch ? '酋' : (isGeneral ? '將' : (isGovernor ? '長' : (isRetainer ? '客' : '使'))))
+      : (isSuzerain ? '王' : (isMonarch ? '君' : (isGeneral ? '將' : (isGovernor ? '守' : (isRetainer ? '客' : (isIdle ? '野' : '使'))))));
 
     const isDarkSkin = skin === '#7c5038' || skin === '#593726';
     const inkFeature = isDarkSkin ? '#16110d' : '#2a241e';
@@ -272,6 +275,14 @@ window.LGZ = window.LGZ || {};
         <path d="M30,10 L32,16 L34,10 Z" fill="${col}"/>
         <path d="M19,23 L45,23" stroke="${col}" stroke-width="2.2" stroke-linecap="round"/>
       `;
+    } else if (rIdx === 0) {
+      hatSvg = `<path d="M21,24 C22,19 42,19 43,24" fill="#5d5246"/><path d="M21,23 Q32,20.5 43,23" stroke="#9c8d7a" stroke-width="2" fill="none"/>`;
+    } else if (rIdx === 1) {
+      hatSvg = `<path d="M22,24 C22,17 42,17 42,24 Z" fill="#4b443c"/><circle cx="32" cy="17.5" r="3.2" fill="#352f29"/><line x1="24" y1="22" x2="40" y2="22" stroke="#b8ab98" stroke-width="1.2"/>`;
+    } else if (rIdx === 4) {
+      hatSvg = `<path d="M22,23 L24,11.5 L40,11.5 L42,23 Z" fill="#261f1a" stroke="#d4a644" stroke-width="1.2"/><line x1="23" y1="16.5" x2="41" y2="16.5" stroke="#d4a644" stroke-width="1.5"/><circle cx="32" cy="14" r="1.7" fill="#e8f0e4" stroke="#4b6b54" stroke-width="0.6"/><path d="M19,23 L45,23" stroke="${col}" stroke-width="2.2" stroke-linecap="round"/>`;
+    } else if (rIdx === 3) {
+      hatSvg = `<path d="M22,23 L24,13 L40,13 L42,23 Z" fill="#2d2721" stroke="#c89d3c" stroke-width="1.1"/><line x1="24" y1="18.5" x2="40" y2="18.5" stroke="#d4a644" stroke-width="1.5"/><line x1="20" y1="22.5" x2="44" y2="22.5" stroke="${col}" stroke-width="1.8" stroke-linecap="round"/>`;
     } else {
       const envoyHats = [
         `<path d="M23,23 L25,13 L39,13 L41,23 Z" fill="#2d2721" stroke="${col}" stroke-width="1"/><line x1="25" y1="18" x2="39" y2="18" stroke="${col}" stroke-width="1.4"/>`,
@@ -289,10 +300,12 @@ window.LGZ = window.LGZ || {};
       propSvg = (isGeneral || isMonarch)
         ? `<path d="M51,37 Q55,47 48,59" stroke="#5a6066" stroke-width="2.2" fill="none" stroke-linecap="round"/><line x1="45.5" y1="53" x2="52.5" y2="54" stroke="#b58024" stroke-width="2"/>`
         : `<path d="M49,38 Q55,48 49,59" stroke="#6e4d2e" stroke-width="1.7" fill="none"/><line x1="49" y1="39" x2="49" y2="58" stroke="#c9beaa" stroke-width="0.8"/>`;
-    } else if (isMonarch) {
+    } else if (isMonarch || rIdx === 4) {
       propSvg = `<path d="M47,50 L50,41 L53,50 L52,58 L48,58 Z" fill="#e6efe4" stroke="#4a6b54" stroke-width="0.9"/>`;
     } else if (isGeneral) {
       propSvg = `<line x1="50" y1="36" x2="48" y2="59" stroke="#5a6066" stroke-width="2.1"/><line x1="44.5" y1="49" x2="53.5" y2="49.5" stroke="#b58024" stroke-width="2.2" stroke-linecap="round"/>`;
+    } else if (rIdx === 0) {
+      propSvg = `<rect x="47" y="47" width="5.5" height="10" rx="1" fill="#c8b596" stroke="#75644a" stroke-width="0.8"/>`;
     } else if (propType === 0) {
       propSvg = `<line x1="50" y1="36" x2="48" y2="60" stroke="#5c462e" stroke-width="1.5"/><circle cx="49.5" cy="41" r="2.2" fill="${col}"/><circle cx="49" cy="46" r="2.0" fill="#d9c084"/>`;
     } else if (propType === 1) {
@@ -301,9 +314,12 @@ window.LGZ = window.LGZ || {};
       propSvg = `<rect x="46" y="45" width="7" height="11" rx="1.2" fill="#dfc996" stroke="#7d6438" stroke-width="0.9"/><line x1="46" y1="48.5" x2="53" y2="48.5" stroke="#7d6438" stroke-width="0.7"/><line x1="46" y1="52.5" x2="53" y2="52.5" stroke="#7d6438" stroke-width="0.7"/>`;
     }
 
+    const robeBase = isGeneral ? '#393f45' : (!isMonarch && rIdx === 0 ? '#695d4f' : (!isMonarch && rIdx === 1 ? '#504a43' : (!isMonarch && rIdx === 4 ? '#2e2420' : '#3a332b')));
+    const outerCollar = (!isMonarch && rIdx <= 1) ? '#9c8f7d' : col;
+    const innerCollar = (!isMonarch && rIdx >= 3) ? '#e0bd68' : '#f7f1e3';
     const robeSvg = isNomad
       ? `<path d="M9,64 C11,50 20,46 32,46 C44,46 53,50 55,64 Z" fill="#4d3b2c"/><path d="M16,49 Q24,54 32,53 Q40,54 48,49" fill="none" stroke="#d8cab4" stroke-width="4.2" stroke-linecap="round"/><path d="M23,51 L38,63" stroke="${col}" stroke-width="2.4"/>`
-      : `<path d="M9,64 C11,50 20,46 32,46 C44,46 53,50 55,64 Z" fill="${isGeneral ? '#393f45' : '#3a332b'}"/><path d="M22,47 L32,59 L42,47" fill="none" stroke="${col}" stroke-width="3.2" stroke-linejoin="round"/><path d="M24,47 L32,56 L40,47" fill="none" stroke="#f7f1e3" stroke-width="1.2" stroke-linejoin="round"/>`;
+      : `<path d="M9,64 C11,50 20,46 32,46 C44,46 53,50 55,64 Z" fill="${robeBase}"/><path d="M22,47 L32,59 L42,47" fill="none" stroke="${outerCollar}" stroke-width="${rIdx >= 4 ? '3.8' : '3.2'}" stroke-linejoin="round"/><path d="M24,47 L32,56 L40,47" fill="none" stroke="${innerCollar}" stroke-width="${rIdx >= 3 ? '1.6' : '1.2'}" stroke-linejoin="round"/>`;
 
     const sideHairSvg = isNomad
       ? `<path d="M21,24 C18,32 18,41 20,48 M43,24 C46,32 46,41 44,48" stroke="${hair}" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-dasharray="3 1.2"/>`
@@ -332,9 +348,9 @@ window.LGZ = window.LGZ || {};
     `;
   }
 
-  function renderSvg(seed, role, factionColor, size, culture, hobby) {
+  function renderSvg(seed, role, factionColor, size, culture, hobby, rankIdx, isElder) {
     const sz = size || 64;
-    return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}" xmlns="http://www.w3.org/2000/svg" style="display:block;border-radius:11px;flex-shrink:0;">${buildInnerSvg(seed, role, factionColor, culture, hobby)}</svg>`;
+    return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}" xmlns="http://www.w3.org/2000/svg" style="display:block;border-radius:11px;flex-shrink:0;">${buildInnerSvg(seed, role, factionColor, culture, hobby, rankIdx, isElder)}</svg>`;
   }
 
   // Ink-wash woodblock event banner compositing the character's portrait with cause-of-death motifs

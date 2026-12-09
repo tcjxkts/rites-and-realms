@@ -3,18 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="1.1.2">
+<meta name="app-version" content="1.2.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="列國輿圖">
 <meta name="theme-color" content="#f5efe2">
 <title>列國輿圖</title>
-<link rel="manifest" href="manifest.webmanifest?v=1.1.2">
-<link rel="icon" href="favicon.ico?v=1.1.2" sizes="32x32">
-<link rel="icon" href="assets/favicon.svg?v=1.1.2" type="image/svg+xml">
-<link rel="apple-touch-icon" href="assets/icon-180.png?v=1.1.2">
-<link rel="stylesheet" href="css/tokens.css?v=1.1.2">
-<link rel="stylesheet" href="css/main.css?v=1.1.2">
+<link rel="manifest" href="manifest.webmanifest?v=1.2.0">
+<link rel="icon" href="favicon.ico?v=1.2.0" sizes="32x32">
+<link rel="icon" href="assets/favicon.svg?v=1.2.0" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png?v=1.2.0">
+<link rel="stylesheet" href="css/tokens.css?v=1.2.0">
+<link rel="stylesheet" href="css/main.css?v=1.2.0">
 </head>
 <body>
 
@@ -26,7 +26,7 @@
   <div id="launch-hero">
     <div class="hero-seal">列國<br>輿圖</div>
     <h1 class="hero-title">列 國 輿 圖</h1>
-    <div class="hero-en">禮法之治 <span class="hero-ver">v1.1.2</span></div>
+    <div class="hero-en">禮法之治 <span class="hero-ver">v1.2.0</span></div>
     <p class="hero-tagline">禮樂興替，列國爭衡——於水墨輿圖間運籌天下大勢</p>
     <div class="hero-actions">
       <button class="hero-btn primary" id="btn-hero-new">展開新局</button>
@@ -43,7 +43,7 @@
         <div class="seal-mark">列國<br>輿圖</div>
         <div class="brand-title">
           <h1>列 國 輿 圖</h1>
-          <p>禮法之治 · v1.1.2</p>
+          <p>禮法之治 · v1.2.0</p>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -204,7 +204,7 @@
           <button class="spd-btn" data-spd="4">4×</button>
         </div>
         <div class="island-sep"></div>
-        <button class="icon-btn" id="btn-music-toggle" title="背景雅樂與混音器">♪</button>
+        <button class="icon-btn" id="btn-music-toggle" title="背景雅樂與混音器" aria-label="雅樂" style="display:inline-flex;align-items:center;justify-content:center;"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.2V3.6l7-1.4v8.2"/><circle cx="4.4" cy="12.2" r="1.7" fill="currentColor" stroke="none"/><circle cx="11.4" cy="10.6" r="1.7" fill="currentColor" stroke="none"/></svg></button>
         <button class="icon-btn" id="btn-sys-menu" title="系統與存檔">選單</button>
       </div>
     </div>
@@ -232,7 +232,7 @@
         </div>
 
         <button class="roster-trigger glass-panel hidden" id="btn-summit-entry" style="border-color:rgba(181,128,36,0.65);color:#7a5210;" title="進入王庭朝饗">
-          <span>★ 朝饗</span>
+          <span style="display:inline-flex;align-items:center;gap:4px;"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5l1.9 4.3 4.6.4-3.5 3 1.1 4.5L8 11.3 3.9 13.7 5 9.2 1.5 6.2l4.6-.4z"/></svg>朝饗</span>
         </button>
       </div>
 
@@ -324,7 +324,7 @@
 
     <!-- BOTTOM-RIGHT: COMPACT ZOOM + CAPITAL LOCATOR -->
     <div class="map-zoom-ctrls">
-      <button class="zoom-btn glass-panel" id="btn-center" title="定位至國都">⌖</button>
+      <button class="zoom-btn glass-panel" id="btn-center" title="定位至國都" aria-label="定位至國都"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="4.2"/><path d="M8 1.5v2.2M8 12.3v2.2M1.5 8h2.2M12.3 8h2.2"/><circle cx="8" cy="8" r="1.1" fill="currentColor" stroke="none"/></svg></button>
       <button class="zoom-btn glass-panel" id="btn-zoom-in" title="放大">＋</button>
       <button class="zoom-btn glass-panel" id="btn-zoom-out" title="縮小">－</button>
     </div>
@@ -571,18 +571,18 @@
   </div>
 </div>
 
-<script src="js/tokens.js?v=1.1.2"></script>
-<script src="js/names.js?v=1.1.2"></script>
-<script src="js/portraits.js?v=1.1.2"></script>
-<script src="js/talents.js?v=1.1.2"></script>
-<script src="js/summit_texts.js?v=1.1.2"></script>
-<script src="js/audio.js?v=1.1.2"></script>
-<script src="js/terrain.js?v=1.1.2"></script>
-<script src="js/economy.js?v=1.1.2"></script>
-<script src="js/diplomacy.js?v=1.1.2"></script>
-<script src="js/military.js?v=1.1.2"></script>
-<script src="js/renderer.js?v=1.1.2"></script>
-<script src="js/main.js?v=1.1.2"></script>
+<script src="js/tokens.js?v=1.2.0"></script>
+<script src="js/names.js?v=1.2.0"></script>
+<script src="js/portraits.js?v=1.2.0"></script>
+<script src="js/talents.js?v=1.2.0"></script>
+<script src="js/summit_texts.js?v=1.2.0"></script>
+<script src="js/audio.js?v=1.2.0"></script>
+<script src="js/terrain.js?v=1.2.0"></script>
+<script src="js/economy.js?v=1.2.0"></script>
+<script src="js/diplomacy.js?v=1.2.0"></script>
+<script src="js/military.js?v=1.2.0"></script>
+<script src="js/renderer.js?v=1.2.0"></script>
+<script src="js/main.js?v=1.2.0"></script>
 <script>
 (function () {
   if (!/^https?:/.test(location.protocol)) return;

@@ -69,13 +69,12 @@ window.LGZ = window.LGZ || {};
       nat.courtTier = tierKey;
       if (nat.monarch && LGZ.getMonarchTitle) nat.monarch.title = LGZ.getMonarchTitle(state, nat);
     }
-    const tier = tiers[tierKey] || tiers.nan || { id: 'nan', rankChar: '男', name: '男爵之制', short: '男', goldFlat: 6, goldPct: 0.04, grainFlat: 8, grainPct: 0.02, summitBonus: 0, repPerMonth: 0 };
+    const tier = tiers[tierKey] || tiers.nan || { id: 'nan', rankChar: '男', name: '男爵之制', short: '男', goldFlat: 6, goldPct: 0, grainFlat: 8, grainPct: 0, summitBonus: 0, repPerMonth: 0 };
     if (!nat || nat.isSuzerain || nat.nomadic) {
       return { goldPerMonth: 0, grainPerMonth: 0, tier };
     }
-    const flatScale = (LGZ.MONTH_SEC || 50) / 80;
-    const goldPerMonth = Math.round(tier.goldFlat * flatScale + (grossGoldMo || 0) * tier.goldPct);
-    const grainPerMonth = Math.round(tier.grainFlat * flatScale + (grossGrainMo || 0) * tier.grainPct);
+    const goldPerMonth = Math.round(tier.goldFlat || 6);
+    const grainPerMonth = Math.round(tier.grainFlat || 8);
     return { goldPerMonth, grainPerMonth, tier };
   }
 
@@ -512,70 +511,50 @@ window.LGZ = window.LGZ || {};
       }
     }
 
+    // Unified staggered-awakening development for peaceful neutral cities (ownerId === -2)
+    const daySec = LGZ.DAY_SEC || (150 / 90);
+    const totalDaysNow = Math.floor((state.elapsedSec || 0) / daySec);
     for (const n of state.nodes) {
       if (n.ownerId !== -2 || n.level <= 0 || state.battles[n.id]) continue;
+      if (n.awakenDay === undefined) {
+        const nearCap = (state.nations || []).some(nat => !nat.eliminated && !nat.nomadic && nat.capitalId >= 0 && (n.neighbors || []).includes(nat.capitalId));
+        const baseAwaken = 360 + ((n.id * 173 + 97) % 1260); // Year 2 ~ Year 5.5 staggered awakening
+        n.awakenDay = baseAwaken + (nearCap ? 270 : 0);
+      }
+      const isAwake = totalDaysNow >= n.awakenDay;
       const popCap = getCityPopCap(state, n);
       if (n.pop < popCap) {
         const rateMul = getCityPopRateMul(state, n);
-        n.pop = Math.min(popCap, n.pop + 0.45 * rateMul * dt);
+        n.pop = Math.min(popCap, n.pop + (isAwake ? 0.28 : 0.10) * rateMul * dt);
       }
-      n.grain = Math.min(getLocalGrainCap(n, state), n.grain + 0.45 * dt);
+      n.grain = Math.min(getLocalGrainCap(n, state), n.grain + (isAwake ? 0.35 : 0.15) * dt);
 
-      if (!n.task) {
-        n.minorBuildTimer = (n.minorBuildTimer || (110 + (n.id * 29) % 100)) - dt;
+      if (isAwake && !n.task) {
+        n.minorBuildTimer = (n.minorBuildTimer !== undefined ? n.minorBuildTimer : (150 + (n.id * 29) % 110) * daySec) - dt;
         if (n.minorBuildTimer <= 0) {
-          n.minorBuildTimer = 165 + ((n.id * 37) % 90);
+          n.minorBuildTimer = (160 + ((n.id * 37) % 90)) * daySec;
           const meta = LGZ.LEVEL_META[String(n.level)];
-          const maxSlots = meta.slots;
-          const bTypes = ['farm', 'housing', 'defense'];
+          const maxSlots = meta ? meta.slots : 3;
+          // Prioritize economy before defense so grey cities don't become instant fortresses
+          const bTypes = ['farm', 'market', 'housing', 'defense'];
+          n.buildings = n.buildings || [];
           if (n.buildings.length < maxSlots) {
             const pick = bTypes.find(t => !n.buildings.some(b => b.type === t));
             if (pick) {
-              n.task = { kind: 'build', buildingType: pick, elapsed: 0, duration: getBuildingTime(pick, 1) * 2.4 };
+              n.task = { kind: 'build', buildingType: pick, elapsed: 0, duration: getBuildingTime(pick, 1) * 2.6 };
             }
           } else {
             const upIdx = n.buildings.findIndex(b => b.level < Math.min(2, n.level + 1));
             if (upIdx >= 0) {
               const b = n.buildings[upIdx];
-              n.task = { kind: 'upgrade_bldg', buildingType: b.type, slotIdx: upIdx, elapsed: 0, duration: getBuildingTime(b.type, b.level + 1) * 2.6 };
-            } else if (n.level === 1 && n.pop >= 860) {
-              n.task = { kind: 'promote_city', targetLevel: 2, elapsed: 0, duration: 180 };
+              n.task = { kind: 'upgrade_bldg', buildingType: b.type, slotIdx: upIdx, elapsed: 0, duration: getBuildingTime(b.type, b.level + 1) * 2.8 };
+            } else if (n.level === 1 && n.pop >= 880) {
+              n.task = { kind: 'promote_city', targetLevel: 2, elapsed: 0, duration: 190 };
             }
           }
         }
       }
     }
-
-    // Slow organic self-development for peaceful gray minor city-states (ownerId === -2)
-    const daySec = LGZ.DAY_SEC || (150 / 90);
-    for (const mn of state.nodes) {
-      if (mn.ownerId !== -2 || mn.level <= 0 || state.battles[mn.id]) continue;
-      const cap = getCityPopCap(state, mn);
-      if (mn.pop < cap) {
-        mn.pop = Math.min(cap, mn.pop + dt * 0.28 * (1 - mn.pop / Math.max(1, cap)));
-      }
-      mn.minorDevTimer = (mn.minorDevTimer !== undefined ? mn.minorDevTimer : (90 + Math.random() * 90) * daySec) - dt;
-      if (mn.minorDevTimer <= 0) {
-        mn.minorDevTimer = (110 + Math.random() * 70) * daySec;
-        mn.buildings = mn.buildings || [];
-        const pool = ['farm', 'market', 'defense'];
-        const bType = pool[Math.floor(Math.random() * pool.length)];
-        const ex = mn.buildings.find(b => b.type === bType);
-        if (!ex && mn.buildings.length < 3) {
-          mn.buildings.push({ type: bType, level: 1 });
-          if (bType === 'defense') mn.defenseVal += 40;
-        } else if (ex && ex.level < 2) {
-          ex.level++;
-          if (bType === 'defense') mn.defenseVal += 40;
-        }
-        if (mn.level === 1 && mn.pop >= 850 && mn.buildings.length >= 2) {
-          mn.level = 2;
-          mn.defenseVal += 45;
-        }
-      }
-    }
-
-    const totalDaysNow = Math.floor((state.elapsedSec || 0) / daySec);
     if (state.nextMinorNationDay === undefined) state.nextMinorNationDay = 180 + Math.floor(Math.random() * 91);
     if (totalDaysNow >= state.nextMinorNationDay && (state.minorNationsFormed || 0) < 5) {
       let candidates = state.nodes.filter(n => n.ownerId === -2 && n.level >= 2 && !state.battles[n.id]);
@@ -711,9 +690,41 @@ window.LGZ = window.LGZ || {};
             n.buildings = [];
             if (LGZ.Talents) {
               for (const t of state.talents) if (t.alive && t.role === 'idle' && t.nodeId === n.id) t.nationId = task.byNationId;
+              // Award +6 renown to generals of stationed legions that completed reclamation
+              if (LGZ.Talents.addRenown) {
+                for (const l of (state.legions || [])) {
+                  if (!l.disbanded && l.nationId === task.byNationId && l.nodeId === n.id && l.generalId) {
+                    const g = LGZ.Talents.getTalentById(state, l.generalId);
+                    if (g && g.alive) LGZ.Talents.addRenown(state, g, 6);
+                  }
+                }
+              }
               if (task.byNationId !== state.playerNationId) {
                 const pick = LGZ.Talents.autoPickBestIdle(state, task.byNationId, 'governor', n.id);
                 if (pick) LGZ.Talents.assignGovernor(state, task.byNationId, n.id, pick.id);
+              }
+            }
+            // Nomadic barbarian settling via wilderness reclamation
+            const recNat = state.nations[task.byNationId];
+            if (recNat && recNat.nomadic) {
+              recNat.nomadic = false;
+              recNat.capitalId = n.id;
+              recNat.settleExemptRem = 360 * (LGZ.DAY_SEC || (150 / 90));
+              if (LGZ.Talents && recNat.monarch && recNat.monarch.talentId) {
+                const mt = LGZ.Talents.getTalentById(state, recNat.monarch.talentId);
+                if (mt && mt.alive) {
+                  LGZ.Talents.assignGovernor(state, recNat.id, n.id, mt.id);
+                  mt.nodeId = n.id;
+                }
+              }
+              if (LGZ.Diplomacy && LGZ.Diplomacy.initPairsForNation) {
+                LGZ.Diplomacy.initPairsForNation(state, recNat.id);
+              }
+              if (onEvent) {
+                onEvent({
+                  title: `塞外定居！「${recNat.name}」於荒野築塢立邑「${LGZ.getDisplayName(n)}」，正式開邦立國`,
+                  severity: 'world', nodeId: n.id, nationId: state.playerNationId
+                });
               }
             }
             if (onEvent && task.byNationId === state.playerNationId) {
@@ -885,7 +896,7 @@ window.LGZ = window.LGZ || {};
     const dynChar = state.royalDynasty ? state.royalDynasty[0] + ' ' : '';
     const yearText = `${dynChar}${absYear}年 ${LGZ.SEASONS[totalMonths % 12]}`;
     const payload = {
-      v: '1.1.2',
+      v: '1.2.0',
       repScaleV2: true,
       savedTs: Date.now(),
       savedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
