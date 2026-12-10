@@ -4,29 +4,130 @@ window.LGZ = window.LGZ || {};
   'use strict';
   const SAVE_PREFIX = 'lieguozhi_save_v10_slot_';
 
+  /* ==================== PREREQUISITE & ACTIVE CAPSTONE HELPERS ==================== */
+  function isBuildingActive(city, type) {
+    if (!city || !city.buildings) return false;
+    const b = city.buildings.find(x => x.type === type);
+    if (!b || (b.level || 0) <= 0) return false;
+    const bm = LGZ.BUILDINGS && LGZ.BUILDINGS[type];
+    if (bm && bm.prereqs && bm.prereqs.length) {
+      for (const req of bm.prereqs) {
+        const rb = city.buildings.find(x => x.type === req);
+        if (!rb || (rb.level || 0) <= 0) return false;
+      }
+    }
+    return true;
+  }
+
+  function getEffectiveBuildingLevel(city, type) {
+    if (!isBuildingActive(city, type)) return 0;
+    const b = city.buildings.find(x => x.type === type);
+    return b ? (b.level || 0) : 0;
+  }
+
+  function getMissingPrereqs(city, type) {
+    const bm = LGZ.BUILDINGS && LGZ.BUILDINGS[type];
+    if (!bm || !bm.prereqs || !bm.prereqs.length) return [];
+    const missing = [];
+    for (const req of bm.prereqs) {
+      const rb = city && city.buildings ? city.buildings.find(x => x.type === req) : null;
+      if (!rb || (rb.level || 0) <= 0) missing.push(req);
+    }
+    return missing;
+  }
+
+  function getDependentCapstones(city, type) {
+    if (!city || !city.buildings) return [];
+    return city.buildings.filter(b => {
+      const bm = LGZ.BUILDINGS && LGZ.BUILDINGS[b.type];
+      return bm && bm.prereqs && bm.prereqs.includes(type);
+    });
+  }
+
+  function stripCapitalOnlyBuildings(city) {
+    if (!city || !city.buildings) return [];
+    const removed = [];
+    city.buildings = city.buildings.filter(b => {
+      const bm = LGZ.BUILDINGS && LGZ.BUILDINGS[b.type];
+      if (bm && bm.capitalOnly) {
+        removed.push(b.type);
+        return false;
+      }
+      return true;
+    });
+    return removed;
+  }
+
   function getAcademyMul(city) {
-    const lvl = (city.buildings.find(b => b.type === 'academy') || { level: 0 }).level;
+    const lvl = getEffectiveBuildingLevel(city, 'academy');
     return 1.0 + lvl * 0.05; // +5% per level (up to +20%) on all local building outputs & speeds
   }
 
-  function getNationAcademyXpMul(state, nationId) {
+  function getNationArmoryXpMul(state, nationId) {
     let sum = 0;
     for (const c of state.nodes) {
       if (c.ownerId === nationId && c.level > 0) {
-        const ac = c.buildings.find(b => b.type === 'academy');
-        if (ac) sum += ac.level;
+        sum += getEffectiveBuildingLevel(c, 'armory');
       }
     }
     const aura = LGZ.Talents ? LGZ.Talents.getNationAuraMods(state, nationId) : { natXpPct: 0 };
     return 1.0 + Math.min(0.24, sum * 0.04) + (aura.natXpPct || 0);
+  }
+  // Keep legacy alias pointing to Armory XP bonus
+  const getNationAcademyXpMul = getNationArmoryXpMul;
+
+  function getNationArmoryMaxLvl(state, nationId) {
+    let best = 0;
+    for (const c of (state.nodes || [])) {
+      if (c.ownerId === nationId && c.level > 0) {
+        const lv = getEffectiveBuildingLevel(c, 'armory');
+        if (lv > best) best = lv;
+      }
+    }
+    return best;
+  }
+
+  function getNationRecruitDiscount(state, nationId) {
+    const best = getNationArmoryMaxLvl(state, nationId);
+    return Math.min(0.15, best * 0.05); // -5% per max active Armory level (up to -15%)
+  }
+
+  function getNationDiplomacyDiscount(state, nationId) {
+    const nat = state.nations && state.nations[nationId];
+    const cap = (nat && nat.capitalId >= 0) ? state.nodes[nat.capitalId] : null;
+    if (!cap || cap.ownerId !== nationId || cap.level <= 0) return 0;
+    const embLvl = getEffectiveBuildingLevel(cap, 'embassy');
+    return Math.min(0.30, embLvl * 0.10); // -10% per active Embassy level (up to -30%)
+  }
+
+  function getNodePosthouseLvl(city) {
+    return getEffectiveBuildingLevel(city, 'posthouse');
+  }
+
+  function getNationPosthouseBonus(state, nationId) {
+    let best = 0, total = 0;
+    for (const c of (state.nodes || [])) {
+      if (c.ownerId === nationId && c.level > 0) {
+        const lv = getEffectiveBuildingLevel(c, 'posthouse');
+        if (lv > best) best = lv;
+        total += lv;
+      }
+    }
+    return { maxLvl: best, totalLvl: total, envoySpeedMul: 1.0 + Math.min(0.36, best * 0.12) };
+  }
+
+  function getCapitalTempleLvl(state, nationId) {
+    const nat = state.nations && state.nations[nationId];
+    const cap = (nat && nat.capitalId >= 0) ? state.nodes[nat.capitalId] : null;
+    if (!cap || cap.ownerId !== nationId || cap.level <= 0) return 0;
+    return getEffectiveBuildingLevel(cap, 'temple');
   }
 
   function getNationAcademyTotalLvl(state, nationId) {
     let sum = 0;
     for (const c of state.nodes) {
       if (c.ownerId === nationId && c.level > 0) {
-        const ac = c.buildings.find(b => b.type === 'academy');
-        if (ac) sum += ac.level;
+        sum += getEffectiveBuildingLevel(c, 'academy');
       }
     }
     return sum;
@@ -34,6 +135,78 @@ window.LGZ = window.LGZ || {};
 
   function isCapitalOrRoyalSeat(nat, c) {
     return !!(nat && c && (nat.capitalId === c.id || (nat.isSuzerain && c.royalSeat)));
+  }
+
+  function canCityBuild(state, node, nationId, taskKind) {
+    const nat = state.nations && state.nations[nationId];
+    if (!nat || !node) return { ok: false, reason: '無效城邑' };
+    if (nat.gold < 0) return { ok: false, reason: '舉債期間暫停興建，請先償清赤字' };
+    if (taskKind === 'reclaim') return { ok: true };
+    if (node.level > 0) {
+      const hasGov = !!(node.governorId && LGZ.Talents && (() => {
+        const g = LGZ.Talents.getTalentById(state, node.governorId);
+        return g && g.alive && g.nationId === nationId;
+      })());
+      const isCap = (node.id === nat.capitalId);
+      if (!hasGov && !isCap) {
+        return { ok: false, reason: '本城無城主坐鎮，暫不可興建或升格' };
+      }
+    }
+    return { ok: true };
+  }
+
+  function performTempleRitual(state, nationId, onEvent) {
+    const nat = state.nations && state.nations[nationId];
+    if (!nat || nat.eliminated) return { ok: false, reason: '國家無效' };
+    const templeLvl = getCapitalTempleLvl(state, nationId);
+    if (templeLvl <= 0) return { ok: false, reason: '國都尚未建成宗廟（或前置設施停擺）' };
+    if ((nat.templeRitualCd || 0) > 0) {
+      const daysLeft = LGZ.secToDays ? LGZ.secToDays(nat.templeRitualCd) : Math.ceil(nat.templeRitualCd);
+      return { ok: false, reason: `宗廟祭祀冷卻中（尚需 ${daysLeft} 日）` };
+    }
+    // Monarch must be in capital (not marching outside)
+    if (LGZ.Talents && nat.monarch && nat.monarch.talentId) {
+      const mt = LGZ.Talents.getTalentById(state, nat.monarch.talentId);
+      if (mt && mt.role === 'general') {
+        const leg = (state.legions || []).find(l => !l.disbanded && l.id === mt.roleTargetId);
+        if (leg && (leg.nodeId !== nat.capitalId || leg.targetNodeId !== null)) {
+          return { ok: false, reason: '國君正親征在外，須回駐國都方能主祭宗廟' };
+        }
+      }
+    }
+    const goldCost = 80, grainCost = 60;
+    if (nat.gold < goldCost) return { ok: false, reason: `國庫不足 ${goldCost} 金` };
+    if (nat.grain < grainCost) return { ok: false, reason: `國糧不足 ${grainCost} 糧` };
+
+    nat.gold -= goldCost;
+    nat.grain = Math.max(0, nat.grain - grainCost);
+    const daySec = LGZ.DAY_SEC || (150 / 90);
+    nat.templeRitualCd = 360 * daySec;
+
+    let blessedCnt = 0;
+    const devDur = (270 + templeLvl * 90) * daySec;
+    for (const t of (state.talents || [])) {
+      if (!t.alive || t.nationId !== nationId || t.role === 'idle') continue;
+      const inCap = (t.nodeId === nat.capitalId) || (t.role === 'monarch');
+      if (!inCap) continue;
+      t.resentment = 0;
+      t.devotionRem = Math.max(t.devotionRem || 0, devDur);
+      if (LGZ.Talents && LGZ.Talents.addRenown) LGZ.Talents.addRenown(state, t, 6 + templeLvl * 2);
+      blessedCnt++;
+    }
+    if (LGZ.Diplomacy) {
+      LGZ.Diplomacy.adjustReputation(state, nationId, 1 + templeLvl);
+    }
+    state.templePrayerBonus = Math.min(3, (state.templePrayerBonus || 0) + templeLvl);
+    if (LGZ.Audio && LGZ.Audio.playSfx) LGZ.Audio.playSfx('temple');
+
+    if (onEvent && nationId === state.playerNationId) {
+      onEvent({
+        title: `國都宗廟大祭禮成！在都臣屬 ${blessedCnt} 人盡釋前嫌、獲「歸心」之志，並祈願四時風調雨順`,
+        severity: 'important', nodeId: nat.capitalId, nationId
+      });
+    }
+    return { ok: true, blessedCnt };
   }
 
   function getCityPopCap(state, c) {
@@ -63,16 +236,14 @@ window.LGZ = window.LGZ || {};
   function getCourtUpkeep(state, nationId, grossGoldMo, grossGrainMo) {
     const nat = state.nations[nationId];
     const tiers = LGZ.COURT_TIERS || {};
+    if (!nat || nat.isSuzerain || nat.nomadic || nat.isBarbarian) {
+      return { goldPerMonth: 0, grainPerMonth: 0, tier: null };
+    }
     const cityCnt = state.nodes ? state.nodes.filter(n => n.ownerId === nationId && n.level > 0).length : 1;
-    const tierKey = LGZ.getAutoCourtTier ? LGZ.getAutoCourtTier(cityCnt) : 'nan';
-    if (nat && !nat.isSuzerain && !nat.nomadic) {
-      nat.courtTier = tierKey;
-      if (nat.monarch && LGZ.getMonarchTitle) nat.monarch.title = LGZ.getMonarchTitle(state, nat);
-    }
+    const tierKey = LGZ.getAutoCourtTier ? LGZ.getAutoCourtTier(cityCnt, nat) : 'nan';
+    nat.courtTier = tierKey;
+    if (nat.monarch && LGZ.getMonarchTitle) nat.monarch.title = LGZ.getMonarchTitle(state, nat);
     const tier = tiers[tierKey] || tiers.nan || { id: 'nan', rankChar: '男', name: '男爵之制', short: '男', goldFlat: 6, goldPct: 0, grainFlat: 8, grainPct: 0, summitBonus: 0, repPerMonth: 0 };
-    if (!nat || nat.isSuzerain || nat.nomadic) {
-      return { goldPerMonth: 0, grainPerMonth: 0, tier };
-    }
     const goldPerMonth = Math.round(tier.goldFlat || 6);
     const grainPerMonth = Math.round(tier.grainFlat || 8);
     return { goldPerMonth, grainPerMonth, tier };
@@ -99,11 +270,14 @@ window.LGZ = window.LGZ || {};
   function computeNationEconomy(state, nationId) {
     const nat = state.nations[nationId];
     const myCities = state.nodes.filter(n => n.ownerId === nationId && n.level > 0);
-    let totalPop = 0, totalFarmLvl = 0, totalMarketLvl = 0, totalGranaryLvl = 0, tradeLinks = 0;
+    let totalPop = 0, totalFarmLvl = 0, totalMarketLvl = 0, totalGranaryLvl = 0, totalIrrigLvl = 0, tradeLinks = 0;
 
     const cityMetrics = myCities.map(c => {
       totalPop += Math.floor(c.pop);
       let cFarm = 0, cMarket = 0, cLinks = 0;
+      const cIrrig = getEffectiveBuildingLevel(c, 'irrigation');
+      const cPost = getEffectiveBuildingLevel(c, 'posthouse');
+      totalIrrigLvl += cIrrig;
       for (const b of c.buildings) {
         if (b.type === 'farm') { totalFarmLvl += b.level; cFarm += b.level; }
         if (b.type === 'market') { totalMarketLvl += b.level; cMarket += b.level; }
@@ -115,10 +289,10 @@ window.LGZ = window.LGZ || {};
           if (nb.level > 0 && nb.ownerId !== -1 && !state.battles[nb.id]) { tradeLinks++; cLinks++; }
         }
       }
-      return { c, cFarm, cMarket, cLinks };
+      return { c, cFarm, cMarket, cLinks, cIrrig, cPost };
     });
 
-    const minFarmers = Math.max(400, totalFarmLvl * 600);
+    const minFarmers = Math.max(300, totalFarmLvl * 600 - totalIrrigLvl * 120);
     let farmEff = 1.0, farmTag = '平收', farmWarn = false;
     if (totalPop < minFarmers) {
       farmEff = Math.max(0.35, totalPop / minFarmers);
@@ -135,12 +309,13 @@ window.LGZ = window.LGZ || {};
     const mScale = monthSec / 60;
     let grainPerMonth = 0, goldPerMonth = 0, civGrainPerMonth = 0;
 
+    const wEff = LGZ.getWeatherEffect ? LGZ.getWeatherEffect(state) : { grainMul: (state.seasonIdx === 2 ? 1.15 : 1.0) };
     const aura = LGZ.Talents ? LGZ.Talents.getNationAuraMods(state, nationId) : { natGrainPct: 0, natGoldPct: 0 };
-    for (const { c, cFarm, cMarket, cLinks } of cityMetrics) {
+    for (const { c, cFarm, cMarket, cLinks, cIrrig, cPost } of cityMetrics) {
       const isCap = isCapitalOrRoyalSeat(nat, c);
       const acMul = getAcademyMul(c);
       const gov = LGZ.Talents ? LGZ.Talents.getCityGovMods(state, c) : { cityGrainPct: 0, cityGoldPct: 0 };
-      let gMul = acMul + gov.cityGrainPct + aura.natGrainPct, gFlat = 0;
+      let gMul = acMul + gov.cityGrainPct + aura.natGrainPct + cIrrig * 0.10, gFlat = 0;
       let mMul = acMul + gov.cityGoldPct + aura.natGoldPct, mFlat = 0;
       if (isCap) {
         const lMul = nat.isLucky ? 2 : 1;
@@ -150,9 +325,13 @@ window.LGZ = window.LGZ || {};
       if (c.isFamous && c.famousType === 'agri') { gMul += LGZ.FAMOUS_TYPES.agri.grainPct; gFlat += LGZ.FAMOUS_TYPES.agri.grainFlat; }
       if (c.isFamous && c.famousType === 'trade') { mMul += LGZ.FAMOUS_TYPES.trade.goldPct; mFlat += LGZ.FAMOUS_TYPES.trade.goldFlat; }
 
+      const cityWeatherMul = (wEff.grainMul < 1.0 && cIrrig > 0)
+        ? (wEff.grainMul + (1.0 - wEff.grainMul) * Math.min(0.75, cIrrig * 0.25))
+        : (wEff.grainMul || 1.0);
+      const linkGold = 5 + cPost * 3;
       const baseG = (32 + cFarm * 78) * farmEff * mScale;
-      const baseM = (20 + cMarket * 30 + cLinks * 5) * laborRatio * mScale;
-      grainPerMonth += baseG * Math.max(0.4, gMul) + gFlat;
+      const baseM = (20 + cMarket * 30 + cLinks * linkGold) * laborRatio * mScale;
+      grainPerMonth += (baseG * Math.max(0.4, gMul) + gFlat) * cityWeatherMul;
       goldPerMonth += baseM * Math.max(0.4, mMul) + mFlat;
       civGrainPerMonth += getCityCivGrainPerMonth(c);
     }
@@ -163,8 +342,7 @@ window.LGZ = window.LGZ || {};
       goldPerMonth *= rMul;
     }
 
-    const wEff = LGZ.getWeatherEffect ? LGZ.getWeatherEffect(state) : { grainMul: (state.seasonIdx === 2 ? 1.15 : 1.0) };
-    const grossGrainPerMonth = Math.round(grainPerMonth * (wEff.grainMul || 1.0));
+    const grossGrainPerMonth = Math.round(grainPerMonth);
     const grossGoldPerMonth = Math.round(goldPerMonth);
 
     const court = getCourtUpkeep(state, nationId, grossGoldPerMonth, grossGrainPerMonth);
@@ -191,7 +369,7 @@ window.LGZ = window.LGZ || {};
     const netGrainPerMonth = finalGrain - milGrainPerMonth;
     const finalGold = Math.round(grossGoldPerMonth - payrollPerMonth - milGoldPerMonth - courtGoldPerMonth);
     return {
-      totalPop, minFarmers, farmEff, farmTag, farmWarn, grainCap,
+      totalPop, minFarmers, farmEff, farmTag, farmWarn, laborRatio, grainCap,
       grossGrainPerMonth, civGrainPerMonth, courtGrainPerMonth, milGrainPerMonth,
       grainPerMonth: finalGrain, netGrainPerMonth,
       grossGoldPerMonth, payrollPerMonth, milGoldPerMonth, courtGoldPerMonth, goldPerMonth: finalGold,
@@ -202,12 +380,14 @@ window.LGZ = window.LGZ || {};
 
   function getCityYields(state, c) {
     if (!c || c.level <= 0) {
-      return { grossGrainPerMonth: 0, civGrainPerMonth: 0, grainPerMonth: 0, goldPerMonth: 0, grainPerMin: 0, goldPerMin: 0, tradeLinks: 0 };
+      return { grossGrainPerMonth: 0, civGrainPerMonth: 0, grainPerMonth: 0, goldPerMonth: 0, grainPerMin: 0, goldPerMin: 0, tradeLinks: 0, laborRatio: 1.0 };
     }
     const nat = c.ownerId >= 0 ? state.nations[c.ownerId] : null;
-    const eco = nat ? computeNationEconomy(state, nat.id) : { farmEff: 1.0, myCities: [c], totalPop: c.pop };
+    const eco = nat ? computeNationEconomy(state, nat.id) : { farmEff: 1.0, myCities: [c], totalPop: c.pop, laborRatio: 1.0 };
     const cFarm = (c.buildings.find(b => b.type === 'farm') || { level: 0 }).level;
     const cMarket = (c.buildings.find(b => b.type === 'market') || { level: 0 }).level;
+    const cIrrig = getEffectiveBuildingLevel(c, 'irrigation');
+    const cPost = getEffectiveBuildingLevel(c, 'posthouse');
     let cLinks = 0;
     if (cMarket > 0) {
       for (const nbId of c.neighbors) {
@@ -215,25 +395,29 @@ window.LGZ = window.LGZ || {};
         if (nb.level > 0 && nb.ownerId !== -1 && !state.battles[nb.id]) cLinks++;
       }
     }
-    const laborRatio = 0.6 + 0.4 * Math.min(1.2, (eco.totalPop || c.pop) / Math.max(1, (eco.myCities.length || 1) * 1000));
+    const laborRatio = eco.laborRatio || (0.6 + 0.4 * Math.min(1.2, (eco.totalPop || c.pop) / Math.max(1, (eco.myCities.length || 1) * 1000)));
     const mScale = (LGZ.MONTH_SEC || 50) / 60;
     const isCap = isCapitalOrRoyalSeat(nat, c);
     const lMul = (nat && nat.isLucky) ? 2 : 1;
     const acMul = getAcademyMul(c);
     const gov = LGZ.Talents ? LGZ.Talents.getCityGovMods(state, c) : { cityGrainPct: 0, cityGoldPct: 0 };
     const aura = (nat && LGZ.Talents) ? LGZ.Talents.getNationAuraMods(state, nat.id) : { natGrainPct: 0, natGoldPct: 0 };
-    let gMul = acMul + gov.cityGrainPct + aura.natGrainPct + (isCap ? LGZ.CAPITAL_BONUS.grainPct * lMul : 0);
+    let gMul = acMul + gov.cityGrainPct + aura.natGrainPct + cIrrig * 0.10 + (isCap ? LGZ.CAPITAL_BONUS.grainPct * lMul : 0);
     let mMul = acMul + gov.cityGoldPct + aura.natGoldPct + (isCap ? LGZ.CAPITAL_BONUS.goldPct * lMul : 0);
     let gFlat = 0, mFlat = 0;
     if (c.isFamous && c.famousType === 'agri') { gMul += LGZ.FAMOUS_TYPES.agri.grainPct; gFlat += LGZ.FAMOUS_TYPES.agri.grainFlat; }
     if (c.isFamous && c.famousType === 'trade') { mMul += LGZ.FAMOUS_TYPES.trade.goldPct; mFlat += LGZ.FAMOUS_TYPES.trade.goldFlat; }
     const wEff = LGZ.getWeatherEffect ? LGZ.getWeatherEffect(state) : { grainMul: 1.0 };
+    const cityWeatherMul = (wEff.grainMul < 1.0 && cIrrig > 0)
+      ? (wEff.grainMul + (1.0 - wEff.grainMul) * Math.min(0.75, cIrrig * 0.25))
+      : (wEff.grainMul || 1.0);
     const rMul = (nat && nat.isSuzerain && LGZ.getRitualEraMeta) ? LGZ.getRitualEraMeta(state.ritualLaw !== undefined ? state.ritualLaw : 50).mul : 1.0;
-    const grossGrainPerMonth = Math.round(((32 + cFarm * 78) * (eco.farmEff || 1) * mScale * Math.max(0.4, gMul) + gFlat) * rMul * (wEff.grainMul || 1.0));
+    const linkGold = 5 + cPost * 3;
+    const grossGrainPerMonth = Math.round(((32 + cFarm * 78) * (eco.farmEff || 1) * mScale * Math.max(0.4, gMul) + gFlat) * rMul * cityWeatherMul);
     const civGrainPerMonth = getCityCivGrainPerMonth(c);
     const grainPerMonth = grossGrainPerMonth - civGrainPerMonth;
-    const goldPerMonth = Math.round(((20 + cMarket * 30 + cLinks * 5) * laborRatio * mScale * Math.max(0.4, mMul) + mFlat) * rMul);
-    return { grossGrainPerMonth, civGrainPerMonth, grainPerMonth, goldPerMonth, grainPerMin: grainPerMonth, goldPerMin: goldPerMonth, tradeLinks: cLinks };
+    const goldPerMonth = Math.round(((20 + cMarket * 30 + cLinks * linkGold) * laborRatio * mScale * Math.max(0.4, mMul) + mFlat) * rMul);
+    return { grossGrainPerMonth, civGrainPerMonth, grainPerMonth, goldPerMonth, grainPerMin: grainPerMonth, goldPerMin: goldPerMonth, tradeLinks: cLinks, laborRatio };
   }
 
   function getLocalGrainCap(city, state) {
@@ -254,7 +438,7 @@ window.LGZ = window.LGZ || {};
 
   function getPassConvertPreview(state, node) {
     if (!node) return { refund: 0, demolishedNames: [], overflowPop: 0, passCap: 500 };
-    const keepTypes = ['granary', 'defense', 'barracks'];
+    const keepTypes = ['granary', 'defense', 'barracks', 'armory'];
     let refund = 0;
     const demolishedNames = [];
     for (const b of (node.buildings || [])) {
@@ -278,6 +462,14 @@ window.LGZ = window.LGZ || {};
   function enqueueCityTask(state, node, nationId, task) {
     const nat = state.nations[nationId];
     if (!nat || !node) return false;
+    const check = canCityBuild(state, node, nationId, task.kind);
+    if (!check.ok) return false;
+    if (task.kind === 'build' && task.buildingType) {
+      if (getMissingPrereqs(node, task.buildingType).length > 0) return false;
+    }
+    if (task.kind === 'upgrade_bldg' && task.buildingType) {
+      if (getMissingPrereqs(node, task.buildingType).length > 0) return false;
+    }
     node.queue = node.queue || [];
     if (node.task && node.queue.length >= 3) return false;
     const cost = task.cost || 0;
@@ -317,6 +509,12 @@ window.LGZ = window.LGZ || {};
     const b = node.buildings[slotIdx];
     const nat = state.nations[nationId];
     if (!b || !nat) return { ok: false, reason: '無效設施' };
+
+    const deps = getDependentCapstones(node, b.type);
+    if (deps.length > 0) {
+      const depNames = deps.map(d => (LGZ.BUILDINGS[d.type] && LGZ.BUILDINGS[d.type].name) || d.type).join('、');
+      return { ok: false, reason: `請先拆除依賴此設施的「${depNames}」` };
+    }
 
     if (b.type === 'barracks') {
       const hasMob = state.legions.some(l => !l.disbanded && l.nationId === nationId && l.nodeId === node.id && l.mobilizeRem > 0);
@@ -362,19 +560,42 @@ window.LGZ = window.LGZ || {};
     const monthSec = LGZ.MONTH_SEC || 50;
     for (const nat of state.nations) {
       if (nat.eliminated) continue;
+      if ((nat.templeRitualCd || 0) > 0) nat.templeRitualCd = Math.max(0, nat.templeRitualCd - dt);
       const eco = computeNationEconomy(state, nat.id);
       if (eco.myCities.length > 0) {
         const curCap = state.nodes[nat.capitalId];
         if (!curCap || curCap.ownerId !== nat.id || curCap.level <= 0) {
           if (curCap && curCap.buildings) {
-            curCap.buildings = curCap.buildings.filter(b => b.type !== 'embassy');
+            stripCapitalOnlyBuildings(curCap);
           }
-          const sorted = [...eco.myCities].sort((a, b) => b.pop - a.pop);
-          nat.capitalId = sorted[0].id;
+          // Prefer non-Pass cities for capital relocation
+          const nonPass = eco.myCities.filter(c => !c.isPass);
+          const pool = nonPass.length ? nonPass : eco.myCities;
+          const sorted = [...pool].sort((a, b) => (b.level - a.level) || (b.pop - a.pop));
+          const newCap = sorted[0];
+          // Move existing non-monarch governor of newCap to retainer instead of idle
+          if (newCap.governorId && LGZ.Talents) {
+            const oldGov = LGZ.Talents.getTalentById(state, newCap.governorId);
+            if (oldGov && oldGov.alive && oldGov.role !== 'monarch') {
+              oldGov.role = 'retainer';
+              oldGov.roleTargetId = null;
+              oldGov.nodeId = newCap.id;
+              newCap.governorId = null;
+            }
+          }
+          nat.capitalId = newCap.id;
+          if (nat.monarch && nat.monarch.talentId && LGZ.Talents) {
+            const mt = LGZ.Talents.getTalentById(state, nat.monarch.talentId);
+            if (mt && mt.alive && mt.role !== 'general') {
+              mt.nodeId = newCap.id;
+              mt.roleTargetId = newCap.id;
+              newCap.governorId = mt.id;
+            }
+          }
           if (onEvent && nat.id === state.playerNationId) {
             onEvent({
-              title: `舊都失陷，朝廷遷都至「${LGZ.getDisplayName(sorted[0])}」`,
-              severity: 'urgent', nodeId: sorted[0].id, nationId: nat.id
+              title: `舊都失陷，朝廷遷都至「${LGZ.getDisplayName(newCap)}」`,
+              severity: 'urgent', nodeId: newCap.id, nationId: nat.id
             });
           }
         }
@@ -383,30 +604,41 @@ window.LGZ = window.LGZ || {};
       const acTotal = getNationAcademyTotalLvl(state, nat.id);
       const aura = LGZ.Talents ? LGZ.Talents.getNationAuraMods(state, nat.id) : { natRitualRate: 0, natRepRate: 0 };
       const prevTierKey = nat.courtTier || 'nan';
-      const autoTierKey = LGZ.getAutoCourtTier ? LGZ.getAutoCourtTier(eco.myCities.length) : 'nan';
+      const autoTierKey = LGZ.getAutoCourtTier ? LGZ.getAutoCourtTier(eco.myCities.length, nat) : 'nan';
       const courtTier = (LGZ.COURT_TIERS && LGZ.COURT_TIERS[autoTierKey]) || (LGZ.COURT_TIERS && LGZ.COURT_TIERS.nan);
-      if (!nat.isSuzerain && !nat.nomadic) {
+      if (!nat.isSuzerain && !nat.nomadic && !nat.isBarbarian) {
         nat.courtTier = autoTierKey;
         if (nat.monarch && LGZ.getMonarchTitle) nat.monarch.title = LGZ.getMonarchTitle(state, nat);
-        const rankOrd = { nan: 1, zi: 2, bo: 3, hou: 4, gong: 5 };
-        if (nat.id === state.playerNationId && (rankOrd[autoTierKey] || 1) > (rankOrd[prevTierKey] || 1) && onEvent && courtTier) {
-          onEvent({
-            title: `我邦領邑拓廣，公室晉升為「${courtTier.name}」！`,
-            severity: 'important', nodeId: nat.capitalId, nationId: nat.id
-          });
+        const rankOrd = { nan: 1, zi: 2, bo: 3, hou: 4, gong: 5, wang: 6 };
+        const newOrd = rankOrd[autoTierKey] || 1;
+        const prevOrd = rankOrd[prevTierKey] || 1;
+        if (newOrd > prevOrd && !nat.isSelfKing) {
+          const peak = nat.peakCourtTierIdx || 1;
+          if (newOrd > peak) {
+            nat.peakCourtTierIdx = newOrd;
+            if (LGZ.Diplomacy && courtTier && courtTier.promoteRep > 0) {
+              LGZ.Diplomacy.adjustReputation(state, nat.id, courtTier.promoteRep);
+            }
+          }
+          if (nat.id === state.playerNationId && onEvent && courtTier) {
+            const repNote = (courtTier.promoteRep > 0) ? `（聲譽 +${courtTier.promoteRep}）` : '';
+            onEvent({
+              title: `我邦領邑拓廣，公室晉升為「${courtTier.name}」${repNote}！`,
+              severity: 'important', nodeId: nat.capitalId, nationId: nat.id
+            });
+          }
         }
       }
-      const courtRepRate = (courtTier && !nat.isSuzerain && !nat.nomadic) ? ((courtTier.repPerMonth || 0) / monthSec) : 0;
       if (LGZ.Diplomacy) {
         const curRep = nat.reputation !== undefined ? nat.reputation : 50;
-        const repGain = (curRep < 50 ? acTotal * 0.0125 : 0) + (aura.natRepRate || 0) + courtRepRate;
+        const repGain = (curRep < 50 ? acTotal * 0.0125 : 0) + (aura.natRepRate || 0);
         if (repGain !== 0) LGZ.Diplomacy.adjustReputation(state, nat.id, repGain * dt);
         if (!nat.isSuzerain && eco.myCities.length >= 5) {
           const prevPeak = nat.maxCitiesReached || 4;
           if (eco.myCities.length > prevPeak) {
             const extra = eco.myCities.length - prevPeak;
             nat.maxCitiesReached = eco.myCities.length;
-            LGZ.Diplomacy.adjustRitualLaw(state, -2.0 * extra, onEvent, `${nat.name}拓土至 ${eco.myCities.length} 城，諸侯坐大`);
+            LGZ.Diplomacy.adjustRitualLaw(state, -2 * extra, onEvent, `${nat.name}拓土至 ${eco.myCities.length} 城，諸侯坐大`);
           }
         }
       }
@@ -457,6 +689,20 @@ window.LGZ = window.LGZ || {};
         }
       }
 
+      // Irrigation neighbor grain aid: share surplus local grain with starving friendly neighbors
+      for (const c of eco.myCities) {
+        const irrLvl = getEffectiveBuildingLevel(c, 'irrigation');
+        if (irrLvl <= 0 || c.grain < 120 || state.battles[c.id]) continue;
+        for (const nbId of (c.neighbors || [])) {
+          const nb = state.nodes[nbId];
+          if (!nb || nb.ownerId !== nat.id || nb.level <= 0 || state.battles[nb.id]) continue;
+          if (nb.grain < 60 && c.grain > 100) {
+            const share = Math.min(c.grain - 100, (12 * irrLvl / monthSec) * dt);
+            if (share > 0) { c.grain -= share; nb.grain += share; }
+          }
+        }
+      }
+
       const nationStarving = (nat.grain <= 0 && eco.netGrainPerMonth < 0);
       for (const c of eco.myCities) {
         if (state.battles[c.id]) continue;
@@ -484,6 +730,7 @@ window.LGZ = window.LGZ || {};
         for (const c of state.nodes) {
           if (c.ownerId !== pNat.id || c.level <= 0 || !c.autoGov) continue;
           if (c.task || (c.queue && c.queue.length > 0) || state.battles[c.id] || c.pendingRaze) continue;
+          if (!canCityBuild(state, c, pNat.id, 'upgrade_bldg').ok) continue;
           const meta = c.isPass ? LGZ.LEVEL_META.pass : LGZ.LEVEL_META[String(c.level)];
           if (!c.isPass && c.level >= 2 && meta && meta.upReq && c.pop >= meta.upReq && pNat.gold >= RESERVE + meta.upCost && pNat.grain >= getTaskGrainCost(meta.upCost) + 120) {
             enqueueCityTask(state, c, pNat.id, { kind: 'promote_city', targetLevel: c.level + 1, cost: meta.upCost, elapsed: 0, duration: meta.upTime });
@@ -494,6 +741,7 @@ window.LGZ = window.LGZ || {};
             const b = c.buildings[i];
             const bm = LGZ.BUILDINGS[b.type];
             if (!bm) continue;
+            if (getMissingPrereqs(c, b.type).length > 0) continue;
             const maxL = c.isPass ? bm.maxPass : Math.min(bm.maxCity, c.level);
             if (b.level >= maxL) continue;
             const cost = getBuildingCost(b.type, b.level + 1);
@@ -518,7 +766,7 @@ window.LGZ = window.LGZ || {};
       if (n.ownerId !== -2 || n.level <= 0 || state.battles[n.id]) continue;
       if (n.awakenDay === undefined) {
         const nearCap = (state.nations || []).some(nat => !nat.eliminated && !nat.nomadic && nat.capitalId >= 0 && (n.neighbors || []).includes(nat.capitalId));
-        const baseAwaken = 360 + ((n.id * 173 + 97) % 1260); // Year 2 ~ Year 5.5 staggered awakening
+        const baseAwaken = 360 + ((n.id * 173 + 97) % 1260);
         n.awakenDay = baseAwaken + (nearCap ? 270 : 0);
       }
       const isAwake = totalDaysNow >= n.awakenDay;
@@ -535,7 +783,6 @@ window.LGZ = window.LGZ || {};
           n.minorBuildTimer = (160 + ((n.id * 37) % 90)) * daySec;
           const meta = LGZ.LEVEL_META[String(n.level)];
           const maxSlots = meta ? meta.slots : 3;
-          // Prioritize economy before defense so grey cities don't become instant fortresses
           const bTypes = ['farm', 'market', 'housing', 'defense'];
           n.buildings = n.buildings || [];
           if (n.buildings.length < maxSlots) {
@@ -656,7 +903,7 @@ window.LGZ = window.LGZ || {};
           const ownerNat = n.ownerId >= 0 ? state.nations[n.ownerId] : null;
           if (ownerNat && prev.refund > 0) ownerNat.gold += prev.refund;
           n.isPass = true; n.level = 2;
-          n.buildings = n.buildings.filter(b => ['granary', 'defense', 'barracks'].includes(b.type));
+          n.buildings = n.buildings.filter(b => ['granary', 'defense', 'barracks', 'armory'].includes(b.type));
           const defLvl = (n.buildings.find(b => b.type === 'defense') || { level: 0 }).level;
           n.defenseVal = Math.max(n.defenseVal, 800 + defLvl * 45);
           n.pop = Math.min(n.pop, getCityPopCap(state, n));
@@ -690,7 +937,6 @@ window.LGZ = window.LGZ || {};
             n.buildings = [];
             if (LGZ.Talents) {
               for (const t of state.talents) if (t.alive && t.role === 'idle' && t.nodeId === n.id) t.nationId = task.byNationId;
-              // Award +6 renown to generals of stationed legions that completed reclamation
               if (LGZ.Talents.addRenown) {
                 for (const l of (state.legions || [])) {
                   if (!l.disbanded && l.nationId === task.byNationId && l.nodeId === n.id && l.generalId) {
@@ -772,14 +1018,15 @@ window.LGZ = window.LGZ || {};
     const rawName = LGZ.pickUnusedNationName(state, true);
     const fullName = rawName.length === 1 ? rawName + '國' : rawName;
     const ch = rawName[0];
-    const mp = LGZ.MINOR_PERSONALITIES || ['pacifist', 'merchant', 'isolationist'];
-    const personality = mp[Math.floor(Math.random() * mp.length)];
+    const personality = LGZ.pickAiPersonality ? LGZ.pickAiPersonality('minor') : 'virtuous';
     const daySec = LGZ.DAY_SEC || (150 / 90);
     const curAbsYear = (state.baseYear || 400) + Math.floor(Math.floor((state.elapsedSec || 0) / daySec) / 360);
 
     const nat = {
       id: newId, char: ch, name: fullName, colorIdx, color: LGZ.NATION_COLORS[colorIdx],
-      isPlayer: false, isSuzerain: false, isMinorAwakened: true, roleLabel: '新興小邦',
+      isPlayer: false, isSuzerain: false, isMinorAwakened: true, isSuzerainVassal: false,
+      foundedDay: Math.floor((state.elapsedSec || 0) / daySec),
+      roleLabel: '新興小邦',
       personality, reputation: 52, isLucky: false, eliminated: false,
       gold: 420, grain: 650, grainCap: 1500,
       capitalId: node.id, aiTimer: 10
@@ -821,6 +1068,7 @@ window.LGZ = window.LGZ || {};
     const absorbedIds = new Set(absorbed.map(c => c.id));
     const legCap = LGZ.Military ? LGZ.Military.getLegionCap(state, newId) : 2;
     let converted = 0;
+    const convertedLegions = [];
     for (const l of state.legions) {
       if (!l.disbanded && l.nationId === -2 && absorbedIds.has(l.nodeId)) {
         if (converted < legCap) {
@@ -832,16 +1080,46 @@ window.LGZ = window.LGZ || {};
           l.grain = l.maxGrain;
           l.skills = l.skills || { def: 0, atk: 0, log: 0 };
           l.skillPoints = l.skillPoints || 0; l.xp = l.xp || 0;
+          convertedLegions.push(l);
           if (LGZ.Talents && l.generalId) {
             const gen = LGZ.Talents.getTalentById(state, l.generalId);
             if (gen && gen.alive) gen.nationId = newId;
           }
         } else {
+          // Excess over-cap generals become retainers at the new capital (not idle!)
           if (LGZ.Talents && l.generalId) {
             const gen = LGZ.Talents.getTalentById(state, l.generalId);
-            if (gen && gen.alive) { gen.nationId = newId; LGZ.Talents.releaseTalentToIdle(state, gen, l.nodeId); }
+            if (gen && gen.alive) {
+              gen.nationId = newId;
+              gen.role = 'retainer';
+              gen.roleTargetId = null;
+              gen.nodeId = node.id;
+            }
           }
           l.disbanded = true;
+        }
+      }
+    }
+
+    // Grant 1–2 founding generals/retainers so newly awakened minors aren't empty-handed
+    if (LGZ.Talents) {
+      const existingOfficers = (state.talents || []).filter(t => t.alive && t.nationId === newId && t.role !== 'monarch' && t.role !== 'idle');
+      const targetFounding = Math.max(2, Math.min(3, absorbed.length));
+      const toCreate = Math.max(0, targetFounding - existingOfficers.length);
+      for (let k = 0; k < toCreate; k++) {
+        const ft = LGZ.Talents.createTalent(state, {
+          nationId: newId, nodeId: node.id, homeNodeId: node.id,
+          role: 'retainer', roleTargetId: null
+        });
+        // Assign to any converted legion lacking a general, or secondary city lacking a governor
+        const needLeg = convertedLegions.find(l => !l.generalId);
+        if (needLeg && LGZ.Talents.assignGeneral) {
+          LGZ.Talents.assignGeneral(state, newId, needLeg.id, ft.id);
+        } else {
+          const needCity = absorbed.find(c => c.id !== node.id && !c.governorId);
+          if (needCity && LGZ.Talents.assignGovernor) {
+            LGZ.Talents.assignGovernor(state, newId, needCity.id, ft.id);
+          }
         }
       }
     }
@@ -850,9 +1128,8 @@ window.LGZ = window.LGZ || {};
       LGZ.Diplomacy.initPairsForNation(state, newId);
     }
     if (onEvent) {
-      const persName = (LGZ.AI_PERSONALITIES[personality] && LGZ.AI_PERSONALITIES[personality].name) || '新興小邦';
       onEvent({
-        title: `新邦肇興！${LGZ.getDisplayName(node)}自立稱國，國號「${fullName}」（領 ${absorbed.length} 城 · ${persName}）`,
+        title: `新邦肇興！${LGZ.getDisplayName(node)}自立稱國，國號「${fullName}」（領 ${absorbed.length} 城）`,
         severity: 'important', nodeId: node.id, nationId: state.playerNationId
       });
     }
@@ -896,7 +1173,7 @@ window.LGZ = window.LGZ || {};
     const dynChar = state.royalDynasty ? state.royalDynasty[0] + ' ' : '';
     const yearText = `${dynChar}${absYear}年 ${LGZ.SEASONS[totalMonths % 12]}`;
     const payload = {
-      v: '1.2.0',
+      v: '1.3.0',
       repScaleV2: true,
       savedTs: Date.now(),
       savedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -905,6 +1182,7 @@ window.LGZ = window.LGZ || {};
       baseYear: state.baseYear, eraName: state.eraName, eraStartYear: state.eraStartYear, royalDynasty: state.royalDynasty,
       autoPause: !!state.autoPause,
       ritualLaw: state.ritualLaw,
+      templePrayerBonus: state.templePrayerBonus || 0,
       seasonIdx: state.seasonIdx || 0, weather: state.weather || 'clear', hadWinterSnow: !!state.hadWinterSnow,
       nextMinorNationDay: state.nextMinorNationDay, minorNationsFormed: state.minorNationsFormed || 0,
       nextBarbarianDay: state.nextBarbarianDay,
@@ -941,7 +1219,11 @@ window.LGZ = window.LGZ || {};
   }
 
   LGZ.Economy = {
-    getAcademyMul, getNationAcademyXpMul, getNationAcademyTotalLvl,
+    isBuildingActive, getEffectiveBuildingLevel, getMissingPrereqs, getDependentCapstones, stripCapitalOnlyBuildings,
+    getAcademyMul, getNationAcademyXpMul, getNationArmoryXpMul, getNationArmoryMaxLvl,
+    getNationRecruitDiscount, getNationDiplomacyDiscount, getNodePosthouseLvl, getNationPosthouseBonus,
+    getCapitalTempleLvl, performTempleRitual, canCityBuild,
+    getNationAcademyTotalLvl,
     getCityPopCap, getCityPopRateMul, getCourtUpkeep, getCityCivGrainPerMonth,
     getTaskGrainCost, getTaskCorveePop,
     computeNationEconomy, getCityYields, getLocalGrainCap, getBuildingCost, getBuildingTime,

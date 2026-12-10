@@ -1689,3 +1689,129 @@ html, body {
 .city-bldg-row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
 .city-bldg-chip { font-size: 9.5px; padding: 1px 5px; border-radius: 4px; background: rgba(110, 96, 76, 0.10); border: 1px solid rgba(110, 96, 76, 0.22); color: var(--ink-secondary); font-family: var(--mono); }
 .city-bldg-chip.empty { background: rgba(47, 125, 91, 0.08); border-color: rgba(47, 125, 91, 0.32); color: #1f5e42; }
+
+/* === v1.3.0 Phase 1 Enhancements === */
+#top-bar, .map-overlay-tl, .map-overlay-tr, #lens-bar, .map-zoom-ctrls, #ctx-popover, .modal-card {
+  touch-action: manipulation;
+}
+
+/* Compact dual Gold+Grain cost inside building route-tiles (never overflows grid cell) */
+.route-tile .rt-lvl {
+  font-size: 9.5px;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.route-tile .rt-cost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+}
+.route-tile .cost-lack {
+  color: var(--cinnabar);
+  font-weight: 700;
+}
+
+/* Compact 4-row Build Picker (drops glyph badge for clean 3px route accent bar so all 12 fit easily) */
+.route-grid.build-picker {
+  gap: 5px;
+}
+.route-grid.build-picker .route-tile {
+  padding: 5px 4px;
+  gap: 1.5px;
+  border-radius: 8px;
+  border-left-width: 3px;
+}
+.route-grid.build-picker .route-tile.route-agri  { border-left-color: #2f7d5b; }
+.route-grid.build-picker .route-tile.route-civic { border-left-color: #b07d24; }
+.route-grid.build-picker .route-tile.route-mil   { border-left-color: #a8382e; }
+.route-grid.build-picker .route-tile.route-edu   { border-left-color: #2c6694; }
+.route-grid.build-picker .route-tile .rt-name {
+  font-size: 11.5px;
+  line-height: 1.2;
+}
+
+/* Two-line stacked action button (e.g., Building Upgrade with Gold+Grain+Days) */
+.act-btn.btn-stacked {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1.2;
+  padding: 5px 8px;
+  white-space: normal;
+}
+.act-btn.btn-stacked .pb-main {
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.act-btn.btn-stacked .pb-cost {
+  font-size: 10px;
+  font-family: var(--mono);
+  font-weight: 600;
+  opacity: 0.92;
+  letter-spacing: -0.2px;
+}
+
+/* Paused capstone building tile */
+.route-tile.tile-paused {
+  opacity: 0.62;
+  border-style: dashed;
+}
+.tile-queue-tag.paused {
+  background: rgba(168, 56, 46, 0.88);
+  color: #fff;
+}
+
+/* Read-only Foreign Envoy strip (彼使在朝) */
+.foreign-envoy-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(44, 102, 148, 0.07);
+  border: 1px dashed rgba(44, 102, 148, 0.30);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.foreign-envoy-strip:hover {
+  background: rgba(44, 102, 148, 0.13);
+  border-color: rgba(44, 102, 148, 0.55);
+}
+
+/* Colored domain pills for unassigned idle/retainer talents (政/軍/外/國/缺) */
+.trait-pill.unassigned {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 600;
+}
+.trait-pill .tp-dom {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 0 3px;
+  border-radius: 3px;
+  line-height: 1.3;
+  color: #fff;
+}
+.trait-pill.unassigned.dom-admin { background: rgba(47, 125, 91, 0.12); border-color: rgba(47, 125, 91, 0.38); color: #1f5e42; }
+.trait-pill.unassigned.dom-admin .tp-dom { background: #2f7d5b; }
+.trait-pill.unassigned.dom-mil   { background: rgba(168, 56, 46, 0.12); border-color: rgba(168, 56, 46, 0.38); color: #8c231a; }
+.trait-pill.unassigned.dom-mil .tp-dom   { background: #a8382e; }
+.trait-pill.unassigned.dom-dip   { background: rgba(44, 102, 148, 0.12); border-color: rgba(44, 102, 148, 0.38); color: #245178; }
+.trait-pill.unassigned.dom-dip .tp-dom   { background: #2c6694; }
+.trait-pill.unassigned.dom-nat   { background: rgba(176, 125, 36, 0.14); border-color: rgba(176, 125, 36, 0.44); color: #7a5210; }
+.trait-pill.unassigned.dom-nat .tp-dom   { background: #b07d24; }
+.trait-pill.unassigned.dom-flaw  { background: rgba(120, 48, 48, 0.14); border-color: rgba(140, 48, 48, 0.42); color: #7a2222; }
+.trait-pill.unassigned.dom-flaw .tp-dom  { background: #7a2222; }
+

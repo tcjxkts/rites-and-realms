@@ -3,18 +3,18 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="1.2.0">
+<meta name="app-version" content="1.3.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="列國輿圖">
 <meta name="theme-color" content="#f5efe2">
 <title>列國輿圖</title>
-<link rel="manifest" href="manifest.webmanifest?v=1.2.0">
-<link rel="icon" href="favicon.ico?v=1.2.0" sizes="32x32">
-<link rel="icon" href="assets/favicon.svg?v=1.2.0" type="image/svg+xml">
-<link rel="apple-touch-icon" href="assets/icon-180.png?v=1.2.0">
-<link rel="stylesheet" href="css/tokens.css?v=1.2.0">
-<link rel="stylesheet" href="css/main.css?v=1.2.0">
+<link rel="manifest" href="manifest.webmanifest?v=1.3.0">
+<link rel="icon" href="favicon.ico?v=1.3.0" sizes="32x32">
+<link rel="icon" href="assets/favicon.svg?v=1.3.0" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png?v=1.3.0">
+<link rel="stylesheet" href="css/tokens.css?v=1.3.0">
+<link rel="stylesheet" href="css/main.css?v=1.3.0">
 </head>
 <body>
 
@@ -26,7 +26,7 @@
   <div id="launch-hero">
     <div class="hero-seal">列國<br>輿圖</div>
     <h1 class="hero-title">列 國 輿 圖</h1>
-    <div class="hero-en">禮法之治 <span class="hero-ver">v1.2.0</span></div>
+    <div class="hero-en">禮法之治 <span class="hero-ver">v1.3.0</span></div>
     <p class="hero-tagline">禮樂興替，列國爭衡——於水墨輿圖間運籌天下大勢</p>
     <div class="hero-actions">
       <button class="hero-btn primary" id="btn-hero-new">展開新局</button>
@@ -43,7 +43,7 @@
         <div class="seal-mark">列國<br>輿圖</div>
         <div class="brand-title">
           <h1>列 國 輿 圖</h1>
-          <p>禮法之治 · v1.2.0</p>
+          <p>禮法之治 · v1.3.0</p>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -380,6 +380,17 @@
   </div>
 </div>
 
+<!-- ROYAL COALITION STANCE MODAL (勤王討逆・列國表態) -->
+<div class="modal-backdrop" id="coalition-modal">
+  <div class="modal-card glass-panel" style="width:min(500px,94vw);max-height:84vh;display:flex;flex-direction:column;">
+    <div class="modal-head">
+      <h3 id="coalition-title">勤王討逆 · 列國表態</h3>
+      <button class="icon-btn" id="btn-coalition-close">關閉</button>
+    </div>
+    <div id="coalition-body" style="overflow-y:auto;display:flex;flex-direction:column;gap:10px;"></div>
+  </div>
+</div>
+
 <!-- GLOBAL INSTANT TRAIT HOVER TOOLTIP -->
 <div id="trait-tooltip" class="glass-panel hidden"></div>
 
@@ -496,15 +507,15 @@
       <div class="guide-card">
         <div class="gc-hd">二、糧政、營造與公室</div>
         <ul>
-          <li><strong>兵民口糧</strong>：百姓與軍隊日夜耗糧（步 3×、弓 4×、攻城 6×、騎 7×），營造設施須備金糧並徵發民夫。</li>
+          <li><strong>兵民口糧</strong>：百姓與軍隊日夜耗糧（步 3×、弓 4×、輜械 6×、戰車 7×、銳士 5×），營造設施須備金糧並徵發民夫。</li>
           <li><strong>頂欄儀表</strong>：滑鼠移過糧草、金錢、軍團可看大分類收支；<strong>點擊</strong>展開全國細帳，點任一列即飛往該處。</li>
-          <li><strong>公室五等爵</strong>：隨領邑拓廣自動晉升 <strong>男→子→伯→侯→公</strong> 五等爵位，國君稱謂、公室用度與朝饗威望隨之遞進（點左上國君徽章可覽）。</li>
+          <li><strong>公室五等爵</strong>：隨領邑拓廣自動晉升 <strong>男→子→伯→侯→公</strong> 五等爵位，國君稱謂、公室常費與朝饗威望隨之遞進（點左上國君徽章可覽）。</li>
         </ul>
       </div>
       <div class="guide-card">
         <div class="gc-hd">三、城防攻堅與軍團整訓</div>
         <ul>
-          <li><strong>城垣與反擊</strong>：城邑依等級具基礎城垣耐久；興建「城防」可大幅增厚血量並主動矢石反擊，強攻須備攻城械。</li>
+          <li><strong>城垣與反擊</strong>：城邑依等級具基礎城垣耐久；興建「戍樓」可增厚城防並主動矢石反擊，強攻須備輜械；建「武庫」可解鎖戰車（Lv.1）與銳士（Lv.2）。</li>
           <li><strong>軍營整訓</strong>：安全友城建有「軍營」方可召募新軍、擴編（上限 2000）或裁軍縮編（下限 500，兵員歸還全國）。</li>
           <li><strong>主將與晉階</strong>：成軍須授印主將，百戰積功晉階時會彈窗暫停，供你擇定軍團專精技藝。</li>
         </ul>
@@ -571,18 +582,18 @@
   </div>
 </div>
 
-<script src="js/tokens.js?v=1.2.0"></script>
-<script src="js/names.js?v=1.2.0"></script>
-<script src="js/portraits.js?v=1.2.0"></script>
-<script src="js/talents.js?v=1.2.0"></script>
-<script src="js/summit_texts.js?v=1.2.0"></script>
-<script src="js/audio.js?v=1.2.0"></script>
-<script src="js/terrain.js?v=1.2.0"></script>
-<script src="js/economy.js?v=1.2.0"></script>
-<script src="js/diplomacy.js?v=1.2.0"></script>
-<script src="js/military.js?v=1.2.0"></script>
-<script src="js/renderer.js?v=1.2.0"></script>
-<script src="js/main.js?v=1.2.0"></script>
+<script src="js/tokens.js?v=1.3.0"></script>
+<script src="js/names.js?v=1.3.0"></script>
+<script src="js/portraits.js?v=1.3.0"></script>
+<script src="js/talents.js?v=1.3.0"></script>
+<script src="js/summit_texts.js?v=1.3.0"></script>
+<script src="js/audio.js?v=1.3.0"></script>
+<script src="js/terrain.js?v=1.3.0"></script>
+<script src="js/economy.js?v=1.3.0"></script>
+<script src="js/diplomacy.js?v=1.3.0"></script>
+<script src="js/military.js?v=1.3.0"></script>
+<script src="js/renderer.js?v=1.3.0"></script>
+<script src="js/main.js?v=1.3.0"></script>
 <script>
 (function () {
   if (!/^https?:/.test(location.protocol)) return;

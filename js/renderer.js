@@ -58,6 +58,24 @@ window.LGZ = window.LGZ || {};
     ctx.save();
     ctx.globalAlpha = alpha;
 
+    const isFarmLand = (wx, wy) => {
+      if (state.heightGrid && LGZ.Terrain && LGZ.Terrain.sampleField) {
+        const elev = LGZ.Terrain.sampleField(state, state.heightGrid, wx, wy);
+        if (elev <= (T.seaLevel || 0.34) + 0.015) return false;
+      }
+      if (state.rivers && state.rivers.length) {
+        for (let r = 0; r < state.rivers.length; r++) {
+          const pts = state.rivers[r].pts || state.rivers[r];
+          if (!Array.isArray(pts)) continue;
+          for (let k = 0; k < pts.length; k += 2) {
+            const dx = wx - pts[k].x, dy = wy - pts[k].y;
+            if (dx * dx + dy * dy < 144) return false;
+          }
+        }
+      }
+      return true;
+    };
+
     if (hasFarm && n.farmPlots) {
       const seasonIdx = (state.seasonIdx !== undefined ? state.seasonIdx : 0);
       ctx.save();
@@ -68,8 +86,19 @@ window.LGZ = window.LGZ || {};
       const plotCount = Math.min(n.farmPlots.length, 1 + farmLvl);
       for (let i = 0; i < plotCount; i++) {
         const fp = n.farmPlots[i];
-        const fx = n.x + Math.cos(fp.ang) * fp.dist;
-        const fy = n.y + Math.sin(fp.ang) * fp.dist;
+        let ang = fp.ang;
+        let fx = n.x + Math.cos(ang) * fp.dist;
+        let fy = n.y + Math.sin(ang) * fp.dist;
+        if (!isFarmLand(fx, fy)) {
+          // Try mirrored/shifted angles on land before skipping
+          let found = false;
+          for (const off of [Math.PI, Math.PI * 0.5, -Math.PI * 0.5, Math.PI * 0.75, -Math.PI * 0.75]) {
+            const tx = n.x + Math.cos(ang + off) * fp.dist;
+            const ty = n.y + Math.sin(ang + off) * fp.dist;
+            if (isFarmLand(tx, ty)) { fx = tx; fy = ty; ang = ang + off; found = true; break; }
+          }
+          if (!found) continue;
+        }
         ctx.save();
         ctx.translate(fx, fy); ctx.rotate(fp.rot);
         ctx.fillRect(-fp.w * 0.5, -fp.h * 0.5, fp.w, fp.h);
@@ -261,6 +290,54 @@ window.LGZ = window.LGZ || {};
       // Double-eave swept palace roof
       drawPitchedRoof(0, -14.5, 10.2, 4.4, false);
       drawPitchedRoof(0, -18.5, 7.8, 5.2, isCapital || !!royalSeat);
+    }
+
+    // Subtle Route Architecture Silhouette Hints (4-Route Ink Accents)
+    if (!n.isPass && n.buildings && n.buildings.length) {
+      const routeScore = { agri: 0, civic: 0, mil: 0, edu: 0 };
+      for (const b of n.buildings) {
+        const bDef = LGZ.BUILDINGS && LGZ.BUILDINGS[b.type];
+        if (bDef && bDef.route && routeScore[bDef.route] !== undefined) {
+          routeScore[bDef.route] += (b.level || 1) + (bDef.isCapstone ? 1.5 : 0);
+        }
+      }
+      let domRoute = null, domVal = 0;
+      for (const rk of ['agri', 'civic', 'mil', 'edu']) {
+        if (routeScore[rk] > domVal) { domVal = routeScore[rk]; domRoute = rk; }
+      }
+      if (domRoute && domVal >= 2) {
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.62;
+        if (domRoute === 'agri') {
+          // Faint granary dome & canal shimmer on left flank
+          ctx.fillStyle = 'rgba(138, 118, 72, 0.55)';
+          ctx.beginPath(); ctx.arc(-plinthR * 0.58, 3.5, 4.2, Math.PI, 0); ctx.lineTo(-plinthR * 0.58 + 4.2, 6.2); ctx.lineTo(-plinthR * 0.58 - 4.2, 6.2); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = 'rgba(68, 128, 134, 0.55)'; ctx.lineWidth = 1.1;
+          ctx.beginPath(); ctx.moveTo(-plinthR * 0.9, 7.2); ctx.quadraticCurveTo(-plinthR * 0.55, 5.6, -plinthR * 0.2, 7.4); ctx.stroke();
+        } else if (domRoute === 'civic') {
+          // Faint market stall awning & warm lantern glow on right flank
+          ctx.fillStyle = 'rgba(196, 142, 42, 0.55)';
+          ctx.beginPath(); ctx.moveTo(plinthR * 0.38, 2.5); ctx.lineTo(plinthR * 0.82, 2.5); ctx.lineTo(plinthR * 0.74, 5.2); ctx.lineTo(plinthR * 0.44, 5.2); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = 'rgba(232, 178, 62, 0.68)';
+          ctx.beginPath(); ctx.arc(plinthR * 0.6, 6.4, 1.4, 0, Math.PI * 2); ctx.fill();
+        } else if (domRoute === 'mil') {
+          // Faint watchtower silhouette & spear-pennant accent
+          const tx = -plinthR * 0.66;
+          ctx.fillStyle = 'rgba(76, 84, 92, 0.58)';
+          ctx.fillRect(tx - 2.2, -5.5, 4.4, 9.5);
+          ctx.strokeStyle = 'rgba(168, 56, 46, 0.65)'; ctx.lineWidth = 1.0;
+          ctx.beginPath(); ctx.moveTo(tx, -5.5); ctx.lineTo(tx, -11); ctx.stroke();
+          ctx.fillStyle = 'rgba(168, 56, 46, 0.62)';
+          ctx.beginPath(); ctx.moveTo(tx, -11); ctx.lineTo(tx + 4.5, -9.2); ctx.lineTo(tx, -7.8); ctx.closePath(); ctx.fill();
+        } else if (domRoute === 'edu') {
+          // Faint scholar pavilion double-eave silhouette on right flank
+          const px = plinthR * 0.64;
+          ctx.fillStyle = 'rgba(72, 108, 128, 0.55)';
+          ctx.beginPath(); ctx.moveTo(px - 4.8, 1.2); ctx.lineTo(px, -3.5); ctx.lineTo(px + 4.8, 1.2); ctx.closePath(); ctx.fill();
+          ctx.fillRect(px - 2.8, 1.2, 5.6, 4.2);
+        }
+        ctx.restore();
+      }
     }
 
     // Roof Golden Finial + Fluttering Standard (Jing double-pennant > Ji Xuan-Huang > Capital)
@@ -991,7 +1068,7 @@ window.LGZ = window.LGZ || {};
 
   function renderMap(ctx, wrap, state, cfg, getNodeVisibility, tSec) {
     const vw = wrap.clientWidth, vh = wrap.clientHeight;
-    state.hitTargets = { garrisonBadges: [], marchingLegions: [], wildCamps: [], battleBadges: [], envoys: [] };
+    state.hitTargets = { garrisonBadges: [], marchingLegions: [], wildCamps: [], battleBadges: [], envoys: [], caravans: [] };
 
     const bgG = ctx.createRadialGradient(vw * 0.5, vh * 0.5, 100, vw * 0.5, vh * 0.5, Math.max(vw, vh) * 0.85);
     bgG.addColorStop(0, '#ece7dc'); bgG.addColorStop(1, '#dfd9cb');
@@ -1318,7 +1395,7 @@ window.LGZ = window.LGZ || {};
       }
     }
 
-    // 6b) Disguised Diplomatic Caravans (Covered Wagon + Escort Pennant — identical for Trade & Spy!)
+    // 6b) Disguised Diplomatic Caravans (無框拱頂篷車列隊 + 國色篷帶 — identical for Trade & Spy!)
     if (state.caravans) {
       for (const c of state.caravans) {
         if (c.targetNodeId === null || c.edgeIdx < 0) continue;
@@ -1332,27 +1409,45 @@ window.LGZ = window.LGZ || {};
 
         ctx.save();
         ctx.translate(p.x, p.y);
-        ctx.save();
         ctx.rotate(ang);
-        // Lead mule + Covered Caravan + Trailing Cart
-        ctx.fillStyle = '#4a3520';
-        ctx.beginPath(); ctx.arc(6.5, 0, 1.5, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#e8dcc4';
-        ctx.beginPath(); ctx.roundRect(-4.5, -2.8, 8.5, 5.6, 2); ctx.fill();
-        ctx.strokeStyle = '#5c4328'; ctx.lineWidth = 0.9; ctx.stroke();
-        ctx.fillStyle = '#b89a64';
-        ctx.beginPath(); ctx.roundRect(-10.5, -2.2, 4.5, 4.4, 1.2); ctx.fill();
-        ctx.restore();
-        // Tiny faction escort pennant
-        ctx.strokeStyle = '#362c22'; ctx.lineWidth = 0.9;
-        ctx.beginPath(); ctx.moveTo(0, -2); ctx.lineTo(0, -10); ctx.stroke();
+        // Soft ochre dust wake
+        ctx.strokeStyle = 'rgba(154, 122, 68, 0.34)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-21, 0); ctx.lineTo(-14, 0); ctx.stroke();
+        // Ground shadow under convoy
+        ctx.fillStyle = 'rgba(42, 34, 24, 0.22)';
+        ctx.beginPath(); ctx.ellipse(-2.5, 1.4, 12.5, 4.6, 0, 0, Math.PI * 2); ctx.fill();
+        // Trailing pack cart (後輜車)
+        ctx.fillStyle = '#4e3922';
+        ctx.fillRect(-11.8, -3.5, 4.8, 7.0);
+        ctx.fillStyle = '#efe3c6';
+        ctx.strokeStyle = '#6f522e'; ctx.lineWidth = 0.85;
+        ctx.beginPath(); ctx.roundRect(-12.6, -2.9, 6.4, 5.8, 2.2); ctx.fill(); ctx.stroke();
         ctx.fillStyle = col.fill;
-        ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(6, -8); ctx.lineTo(0, -6); ctx.closePath(); ctx.fill();
+        ctx.fillRect(-10.2, -2.8, 1.8, 5.6);
+        // Tow rope & lead draft animal (馱馬/挽牛)
+        ctx.strokeStyle = '#5c462c'; ctx.lineWidth = 0.9;
+        ctx.beginPath(); ctx.moveTo(-6.2, 0); ctx.lineTo(-3.6, 0); ctx.moveTo(5.6, -1.2); ctx.lineTo(8.8, -0.5); ctx.moveTo(5.6, 1.2); ctx.lineTo(8.8, 0.5); ctx.stroke();
+        ctx.fillStyle = '#5c4328';
+        ctx.beginPath(); ctx.ellipse(9.6, 0, 2.5, 1.5, 0, 0, Math.PI * 2); ctx.fill();
+        // Lead covered wagon (主拱頂篷車)
+        ctx.fillStyle = '#46331e';
+        ctx.fillRect(-2.4, -4.6, 6.4, 9.2); // wooden wheel rims
+        ctx.fillStyle = '#f8f0dc';
+        ctx.strokeStyle = '#6e502c'; ctx.lineWidth = 0.95;
+        ctx.beginPath(); ctx.roundRect(-3.8, -3.9, 9.6, 7.8, 3.0); ctx.fill(); ctx.stroke();
+        // Faction-colored canopy band (無字印，僅以國色點綴)
+        ctx.fillStyle = col.fill;
+        ctx.fillRect(-0.5, -3.7, 3.0, 7.4);
+        // Subtle canopy ridge highlight
+        ctx.strokeStyle = 'rgba(255, 252, 244, 0.72)'; ctx.lineWidth = 0.75;
+        ctx.beginPath(); ctx.moveTo(-2.6, 0); ctx.lineTo(4.6, 0); ctx.stroke();
         ctx.restore();
+
+        state.hitTargets.caravans.push({ caravan: c, x: p.x, y: p.y, r: 14 });
       }
     }
 
-    // 6c) Physical Envoys (Directional Chariot Canopy 軺車華蓋)
+    // 6c) Physical Envoys (無框軺車持節旄 + 國號小印 — Sleek silhouette with fluttering imperial tassels)
     if (state.envoys) {
       for (const ev of state.envoys) {
         if (ev.state === 'stationed' || ev.targetNodeId === null || ev.edgeIdx < 0) continue;
@@ -1363,31 +1458,54 @@ window.LGZ = window.LGZ || {};
         const pAhead = LGZ.Terrain.samplePolyline(e.pts, Math.max(0, Math.min(1, ev.marchT + ev.marchDir * 0.03)));
         const ang = Math.atan2(pAhead.y - p.y, pAhead.x - p.x);
         const col = getFactionColor(state, ev.nationId);
+        const ch = getFactionChar(state, ev.nationId);
 
         ctx.save();
-        ctx.translate(p.x, p.y - 2);
-        // Subtle trail
+        ctx.translate(p.x, p.y);
+        // Directional golden wake & sleek envoy carriage/rider base
         ctx.save();
         ctx.rotate(ang);
-        ctx.strokeStyle = 'rgba(181, 128, 36, 0.35)'; ctx.lineWidth = 2.0;
-        ctx.beginPath(); ctx.moveTo(-14, 0); ctx.lineTo(-4, 0); ctx.stroke();
-        // Chariot shafts + lead steed
-        ctx.strokeStyle = '#4a3824'; ctx.lineWidth = 1.0;
-        ctx.beginPath(); ctx.moveTo(2, -2); ctx.lineTo(8, -1.5); ctx.moveTo(2, 2); ctx.lineTo(8, 1.5); ctx.stroke();
-        ctx.fillStyle = '#3b2d1e';
-        ctx.beginPath(); ctx.arc(9, 0, 1.8, 0, Math.PI * 2); ctx.fill();
-        // Chariot body & wheels
-        ctx.fillStyle = '#f5efe2';
-        ctx.beginPath(); ctx.roundRect(-5, -3.5, 7, 7, 1.5); ctx.fill();
-        ctx.strokeStyle = col.stroke; ctx.lineWidth = 1.0; ctx.stroke();
-        ctx.restore();
-        // Imperial Canopy Umbrella (華蓋)
+        ctx.strokeStyle = 'rgba(186, 138, 42, 0.42)'; ctx.lineWidth = 1.9; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(-7.5, 0); ctx.stroke();
+        ctx.fillStyle = 'rgba(40, 32, 22, 0.22)';
+        ctx.beginPath(); ctx.ellipse(0, 1.5, 7.2, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+        // Slender pointed carriage/rider silhouette (no troop pill)
+        ctx.fillStyle = '#382e24';
+        ctx.beginPath(); ctx.moveTo(8.5, 0); ctx.lineTo(-4.2, -3.6); ctx.lineTo(-6.2, 0); ctx.lineTo(-4.2, 3.6); ctx.closePath(); ctx.fill();
         ctx.fillStyle = col.fill;
-        ctx.beginPath(); ctx.arc(-1, -4, 4.5, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#fff5dc'; ctx.lineWidth = 1.0; ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(-0.6, 0, 3.6, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#f2d072'; ctx.lineWidth = 0.85; ctx.stroke();
         ctx.restore();
 
-        state.hitTargets.envoys.push({ envoy: ev, x: p.x, y: p.y - 2, r: 14 });
+        // Upright Imperial Tassel Staff (持節旄 — slender bamboo pole + 3 fluttering vermilion plumes)
+        ctx.strokeStyle = '#3a2b1c'; ctx.lineWidth = 1.45; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-0.5, -1.5); ctx.lineTo(2.4, -19.5); ctx.stroke();
+        ctx.fillStyle = '#e8bd4a';
+        ctx.beginPath(); ctx.arc(2.5, -20.2, 1.6, 0, Math.PI * 2); ctx.fill();
+        const wave = Math.sin(tSec * 5.2 + (ev.id || 0)) * 1.3;
+        for (let t = 0; t < 3; t++) {
+          const sy = -17.2 + t * 3.4;
+          const sx = 2.0 - t * 0.55;
+          const wOff = wave * (0.65 + t * 0.25);
+          ctx.fillStyle = '#b8382c';
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.quadraticCurveTo(sx + 4.4, sy - 0.6 + wOff * 0.5, sx + 7.2, sy + 1.0 + wOff);
+          ctx.quadraticCurveTo(sx + 4.0, sy + 2.3 + wOff * 0.4, sx, sy + 1.4);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = '#f0ca62';
+          ctx.beginPath(); ctx.arc(sx + 0.3, sy + 0.6, 0.85, 0, Math.PI * 2); ctx.fill();
+        }
+        // Compact faction micro-seal floating beside staff (no bulky disk)
+        ctx.fillStyle = col.fill;
+        ctx.beginPath(); ctx.arc(-6.0, -13.0, 5.2, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = 1.0; ctx.stroke();
+        ctx.fillStyle = '#fffaf2'; ctx.font = '700 7.2px "Noto Serif TC", serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(ch, -6.0, -12.7);
+        ctx.restore();
+
+        state.hitTargets.envoys.push({ envoy: ev, x: p.x, y: p.y - 8, r: 16 });
       }
     }
 

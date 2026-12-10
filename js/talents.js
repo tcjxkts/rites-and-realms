@@ -40,57 +40,57 @@ window.LGZ = window.LGZ || {};
     { id: 'ml10', name: '老馬識途', cat: 'military', appliesTo: ['general'], eff: { marchPct: 0.07 }, desc: '軍團行軍速度 +7%' },
     { id: 'ml11', name: '省糧節用', cat: 'military', appliesTo: ['general'], eff: { upkeepPct: -0.09 }, desc: '軍團耗糧 -9%' },
     { id: 'ml12', name: '百戰餘生', cat: 'military', appliesTo: ['general'], eff: { defPct: 0.05, xpPct: 0.08 }, desc: '防禦 +5% · 經驗 +8%' },
-    { id: 'ml13', name: '枕戈待旦', cat: 'military', appliesTo: ['governor'], eff: { cityDefPct: 0.09 }, desc: '本城城防戰力 +9%' },
+    { id: 'ml13', name: '枕戈待旦', cat: 'military', appliesTo: ['governor'], eff: { cityDefPct: 0.09 }, desc: '本城城垣戰力 +9%' },
     { id: 'ml14', name: '堅壁清野', cat: 'military', appliesTo: ['governor'], eff: { siegeDrainPct: -0.09 }, desc: '本城圍城耗糧 -9%' },
     { id: 'ml15', name: '尚武練卒', cat: 'military', appliesTo: ['governor'], eff: { recruitPct: 0.09 }, desc: '本城徵召與補員 +9%' },
-    { id: 'ml16', name: '深溝高壘', cat: 'military', appliesTo: ['governor'], eff: { cityDefPct: 0.08 }, desc: '本城城防戰力 +8%' },
-    { id: 'ml17', name: '嚴查奸細', cat: 'military', appliesTo: ['governor'], eff: { cityDefPct: 0.06, siegeDrainPct: -0.05 }, desc: '城防 +6% · 圍城省糧 5%' },
+    { id: 'ml16', name: '深溝高壘', cat: 'military', appliesTo: ['governor'], eff: { cityDefPct: 0.08 }, desc: '本城城垣戰力 +8%' },
+    { id: 'ml17', name: '嚴查奸細', cat: 'military', appliesTo: ['governor'], eff: { cityDefPct: 0.06, siegeDrainPct: -0.05 }, desc: '城垣 +6% · 圍城省糧 5%' },
     { id: 'ml18', name: '寓兵於農', cat: 'military', appliesTo: ['governor'], eff: { recruitPct: 0.07, cityGrainPct: 0.03 }, desc: '徵補 +7% · 本城產糧 +3%' },
-    { id: 'ml19', name: '登陴固守', cat: 'military', appliesTo: ['governor'], eff: { cityDefPct: 0.10 }, desc: '本城城防戰力 +10%' },
-    { id: 'ml20', name: '軍械精良', cat: 'military', appliesTo: ['governor'], eff: { recruitPct: 0.08, cityDefPct: 0.04 }, desc: '徵補 +8% · 城防 +4%' },
+    { id: 'ml19', name: '登陴固守', cat: 'military', appliesTo: ['governor'], eff: { cityDefPct: 0.10 }, desc: '本城城垣戰力 +10%' },
+    { id: 'ml20', name: '軍械精良', cat: 'military', appliesTo: ['governor'], eff: { recruitPct: 0.08, cityDefPct: 0.04 }, desc: '徵補 +8% · 城垣 +4%' },
 
     // --- 3. 地方治理 (25) — 僅任城主（含國君治首都）時生效 ---
     { id: 'gv01', name: '勸課農桑', cat: 'govern', appliesTo: ['governor'], eff: { cityGrainPct: 0.08 }, desc: '本城產糧 +8%' },
     { id: 'gv02', name: '錙銖必較', cat: 'govern', appliesTo: ['governor'], eff: { cityGoldPct: 0.08 }, desc: '本城稅收 +8%' },
-    { id: 'gv03', name: '清靜無為', cat: 'govern', appliesTo: ['governor'], eff: { cityPopRatePct: 0.09 }, desc: '本城人口回復 +9%' },
+    { id: 'gv03', name: '清靜無為', cat: 'govern', appliesTo: ['governor'], eff: { cityPopRatePct: 0.09 }, desc: '本城人口成長 +9%' },
     { id: 'gv04', name: '大興土木', cat: 'govern', appliesTo: ['governor'], eff: { cityBuildPct: 0.09 }, desc: '本城建造速度 +9%' },
     { id: 'gv05', name: '廣積糧倉', cat: 'govern', appliesTo: ['governor'], eff: { cityGranaryPct: 0.10 }, desc: '本城存糧上限 +10%' },
     { id: 'gv06', name: '招撫流民', cat: 'govern', appliesTo: ['governor'], eff: { cityPopCapPct: 0.08 }, desc: '本城人口上限 +8%' },
-    { id: 'gv07', name: '興修水利', cat: 'govern', appliesTo: ['governor'], eff: { cityGrainPct: 0.07, cityPopRatePct: 0.04 }, desc: '本城產糧 +7% · 人口回復 +4%' },
+    { id: 'gv07', name: '興修水利', cat: 'govern', appliesTo: ['governor'], eff: { cityGrainPct: 0.07, cityPopRatePct: 0.04 }, desc: '本城產糧 +7% · 人口成長 +4%' },
     { id: 'gv08', name: '通商惠工', cat: 'govern', appliesTo: ['governor'], eff: { cityGoldPct: 0.07, cityPopCapPct: 0.04 }, desc: '本城稅收 +7% · 人口上限 +4%' },
     { id: 'gv09', name: '精打細算', cat: 'govern', appliesTo: ['governor'], eff: { cityGoldPct: 0.06, cityBuildPct: 0.05 }, desc: '本城稅收 +6% · 建造 +5%' },
-    { id: 'gv10', name: '勤政愛民', cat: 'govern', appliesTo: ['governor'], eff: { cityPopRatePct: 0.07, cityGrainPct: 0.04 }, desc: '人口回復 +7% · 產糧 +4%' },
+    { id: 'gv10', name: '勤政愛民', cat: 'govern', appliesTo: ['governor'], eff: { cityPopRatePct: 0.07, cityGrainPct: 0.04 }, desc: '人口成長 +7% · 產糧 +4%' },
     { id: 'gv11', name: '善理倉廩', cat: 'govern', appliesTo: ['governor'], eff: { cityGranaryPct: 0.08, cityGrainPct: 0.04 }, desc: '城糧上限 +8% · 產糧 +4%' },
     { id: 'gv12', name: '營造奇巧', cat: 'govern', appliesTo: ['governor'], eff: { cityBuildPct: 0.10 }, desc: '本城建造速度 +10%' },
     { id: 'gv13', name: '夜市繁華', cat: 'govern', appliesTo: ['governor'], eff: { cityGoldPct: 0.09 }, desc: '本城稅收 +9%' },
     { id: 'gv14', name: '五穀豐登', cat: 'govern', appliesTo: ['governor'], eff: { cityGrainPct: 0.09 }, desc: '本城產糧 +9%' },
-    { id: 'gv15', name: '安居樂業', cat: 'govern', appliesTo: ['governor'], eff: { cityPopCapPct: 0.07, cityPopRatePct: 0.05 }, desc: '人口上限 +7% · 回復 +5%' },
+    { id: 'gv15', name: '安居樂業', cat: 'govern', appliesTo: ['governor'], eff: { cityPopCapPct: 0.07, cityPopRatePct: 0.05 }, desc: '人口上限 +7% · 成長 +5%' },
     { id: 'gv16', name: '明察秋毫', cat: 'govern', appliesTo: ['governor'], eff: { cityGoldPct: 0.07 }, desc: '本城稅收 +7%' },
     { id: 'gv17', name: '深耕易耨', cat: 'govern', appliesTo: ['governor'], eff: { cityGrainPct: 0.07 }, desc: '本城產糧 +7%' },
     { id: 'gv18', name: '度量衡一', cat: 'govern', appliesTo: ['governor'], eff: { cityGoldPct: 0.05, cityGranaryPct: 0.06 }, desc: '稅收 +5% · 城糧上限 +6%' },
-    { id: 'gv19', name: '輕徭薄賦', cat: 'govern', appliesTo: ['governor'], eff: { cityPopRatePct: 0.10 }, desc: '本城人口回復 +10%' },
+    { id: 'gv19', name: '輕徭薄賦', cat: 'govern', appliesTo: ['governor'], eff: { cityPopRatePct: 0.10 }, desc: '本城人口成長 +10%' },
     { id: 'gv20', name: '畫地為坊', cat: 'govern', appliesTo: ['governor'], eff: { cityPopCapPct: 0.09 }, desc: '本城人口上限 +9%' },
     { id: 'gv21', name: '督工甚嚴', cat: 'govern', appliesTo: ['governor'], eff: { cityBuildPct: 0.08 }, desc: '本城建造速度 +8%' },
     { id: 'gv22', name: '開渠引河', cat: 'govern', appliesTo: ['governor'], eff: { cityGrainPct: 0.06, cityGranaryPct: 0.06 }, desc: '產糧 +6% · 城糧上限 +6%' },
     { id: 'gv23', name: '百工匯聚', cat: 'govern', appliesTo: ['governor'], eff: { cityBuildPct: 0.06, cityGoldPct: 0.05 }, desc: '建造 +6% · 稅收 +5%' },
-    { id: 'gv24', name: '仁政清名', cat: 'govern', appliesTo: ['governor'], eff: { cityPopCapPct: 0.06, cityPopRatePct: 0.06 }, desc: '人口上限 +6% · 回復 +6%' },
+    { id: 'gv24', name: '仁政清名', cat: 'govern', appliesTo: ['governor'], eff: { cityPopCapPct: 0.06, cityPopRatePct: 0.06 }, desc: '人口上限 +6% · 成長 +6%' },
     { id: 'gv25', name: '積穀防饑', cat: 'govern', appliesTo: ['governor'], eff: { cityGranaryPct: 0.09 }, desc: '本城存糧上限 +9%' },
 
     // --- 4. 全國加成 (15，稀有大才！) — 只要在朝任職（不限國君）即對全國生效 ---
     { id: 'nt01', name: '王佐之才', cat: 'national', appliesTo: ['any'], eff: { natGoldPct: 0.05 }, desc: '【全國】全國稅收 +5%' },
     { id: 'nt02', name: '社稷之器', cat: 'national', appliesTo: ['any'], eff: { natGrainPct: 0.05 }, desc: '【全國】全國產糧 +5%' },
     { id: 'nt03', name: '國士無雙', cat: 'national', appliesTo: ['any'], eff: { natXpPct: 0.08 }, desc: '【全國】全國軍團經驗 +8%' },
-    { id: 'nt04', name: '萬世師表', cat: 'national', appliesTo: ['any'], eff: { natRepRate: 0.04, natPopRatePct: 0.04 }, desc: '【全國】聲譽緩步回升 · 人口回復 +4%' },
-    { id: 'nt05', name: '海納百川', cat: 'national', appliesTo: ['any'], eff: { natPopRatePct: 0.06 }, desc: '【全國】全國人口回復 +6%' },
+    { id: 'nt04', name: '萬世師表', cat: 'national', appliesTo: ['any'], eff: { natRepRate: 0.04, natPopRatePct: 0.04 }, desc: '【全國】聲譽緩步回升 · 人口成長 +4%' },
+    { id: 'nt05', name: '海納百川', cat: 'national', appliesTo: ['any'], eff: { natPopRatePct: 0.06 }, desc: '【全國】全國人口成長 +6%' },
     { id: 'nt06', name: '富國強兵', cat: 'national', appliesTo: ['any'], eff: { natGoldPct: 0.03, natGrainPct: 0.03 }, desc: '【全國】全國稅糧各 +3%' },
     { id: 'nt07', name: '名動列國', cat: 'national', appliesTo: ['any'], eff: { natRepRate: 0.04 }, desc: '【全國】國家聲譽緩步回升' },
     { id: 'nt08', name: '經世濟民', cat: 'national', appliesTo: ['any'], eff: { natGrainPct: 0.06 }, desc: '【全國】全國產糧 +6%' },
     { id: 'nt09', name: '陶朱遺風', cat: 'national', appliesTo: ['any'], eff: { natGoldPct: 0.06 }, desc: '【全國】全國稅收 +6%' },
-    { id: 'nt10', name: '天下歸心', cat: 'national', appliesTo: ['any'], eff: { natPopRatePct: 0.05, natRepRate: 0.03 }, desc: '【全國】人口回復 +5% · 聲譽微增' },
+    { id: 'nt10', name: '天下歸心', cat: 'national', appliesTo: ['any'], eff: { natPopRatePct: 0.05, natRepRate: 0.03 }, desc: '【全國】人口成長 +5% · 聲譽微增' },
     { id: 'nt11', name: '兵學宗師', cat: 'national', appliesTo: ['any'], eff: { natXpPct: 0.09 }, desc: '【全國】全國軍團經驗 +9%' },
     { id: 'nt12', name: '禮樂教化', cat: 'national', appliesTo: ['any'], eff: { natGoldPct: 0.03, natRepRate: 0.04 }, desc: '【全國】全國稅收 +3% · 聲譽緩步回升' },
-    { id: 'nt13', name: '生聚教訓', cat: 'national', appliesTo: ['any'], eff: { natPopRatePct: 0.07 }, desc: '【全國】全國人口回復 +7%' },
-    { id: 'nt14', name: '燮理陰陽', cat: 'national', appliesTo: ['any'], eff: { natGrainPct: 0.04, natPopRatePct: 0.04 }, desc: '【全國】全國產糧與人口回復 +4%' },
+    { id: 'nt13', name: '生聚教訓', cat: 'national', appliesTo: ['any'], eff: { natPopRatePct: 0.07 }, desc: '【全國】全國人口成長 +7%' },
+    { id: 'nt14', name: '燮理陰陽', cat: 'national', appliesTo: ['any'], eff: { natGrainPct: 0.04, natPopRatePct: 0.04 }, desc: '【全國】全國產糧與人口成長 +4%' },
     { id: 'nt15', name: '管晏之風', cat: 'national', appliesTo: ['any'], eff: { natGoldPct: 0.04, natXpPct: 0.05 }, desc: '【全國】稅收 +4% · 軍團經驗 +5%' },
 
     // --- 5. 負面脾性 (20) — 僅於對應職位發作，用對地方可避開 ---
@@ -100,13 +100,13 @@ window.LGZ = window.LGZ || {};
     { id: 'fl04', name: '口拙木訥', cat: 'flaw', appliesTo: ['envoy'], eff: { summitScore: -2.0 }, desc: '使節：朝饗評分 -2' },
     { id: 'fl05', name: '優柔寡斷', cat: 'flaw', appliesTo: ['governor'], eff: { cityBuildPct: -0.07 }, desc: '城主：本城建造速度 -7%' },
     { id: 'fl06', name: '一毛不拔', cat: 'flaw', appliesTo: ['envoy'], eff: { tradePct: -0.06 }, desc: '使節：通商收益 -6%' },
-    { id: 'fl07', name: '苛政猛虎', cat: 'flaw', appliesTo: ['governor'], eff: { cityPopRatePct: -0.07 }, desc: '城主：本城人口回復 -7%' },
+    { id: 'fl07', name: '苛政猛虎', cat: 'flaw', appliesTo: ['governor'], eff: { cityPopRatePct: -0.07 }, desc: '城主：本城人口成長 -7%' },
     { id: 'fl08', name: '好大喜功', cat: 'flaw', appliesTo: ['general'], eff: { upkeepPct: 0.07 }, desc: '將領：軍團耗糧 +7%' },
     { id: 'fl09', name: '膽小怕事', cat: 'flaw', appliesTo: ['general'], eff: { defPct: -0.05 }, desc: '將領：野戰防禦 -5%' },
     { id: 'fl10', name: '不善理財', cat: 'flaw', appliesTo: ['governor'], eff: { cityGoldPct: -0.06 }, desc: '城主：本城稅收 -6%' },
     { id: 'fl11', name: '疏於農務', cat: 'flaw', appliesTo: ['governor'], eff: { cityGrainPct: -0.06 }, desc: '城主：本城產糧 -6%' },
     { id: 'fl12', name: '畏妻如虎', cat: 'flaw', appliesTo: ['envoy'], eff: { envoySpdPct: -0.07 }, desc: '使節：出使行速 -7%' },
-    { id: 'fl13', name: '高枕無憂', cat: 'flaw', appliesTo: ['governor'], eff: { cityDefPct: -0.07 }, desc: '城主：本城城防 -7%' },
+    { id: 'fl13', name: '高枕無憂', cat: 'flaw', appliesTo: ['governor'], eff: { cityDefPct: -0.07 }, desc: '城主：本城城垣 -7%' },
     { id: 'fl14', name: '藏私匿報', cat: 'flaw', appliesTo: ['envoy'], eff: { spyPct: -0.07 }, desc: '使節：諜報進度 -7%' },
     { id: 'fl15', name: '奢靡成性', cat: 'flaw', appliesTo: ['any'], eff: { natGoldPct: -0.03 }, desc: '任職：全國稅收 -3%' },
     { id: 'fl16', name: '眼高手低', cat: 'flaw', appliesTo: ['governor'], eff: { cityBuildPct: -0.05, cityGoldPct: -0.03 }, desc: '城主：建造 -5% · 稅收 -3%' },
@@ -129,34 +129,47 @@ window.LGZ = window.LGZ || {};
   };
 
   /* ==================== TEMPORARY HOBBY / RECENT LIFE SYSTEM (近況：0.5–2年，含趣味與搞笑嗜好) ==================== */
-  const PET_NAMES = ['烏雲','雪羽','阿黃','大福','黑風','小橘','蒼狼','白眉','赤電','圓圓','霸王','阿呆','踏雪','虎子','毛球'];
+  const PET_PREFIXES = ['烏','雪','赤','青','玄','白','蒼','金','鐵','花','小','大','阿','老','墨','霜','疾','錦','玉','飛'];
+  const PET_SUFFIXES = ['雲','羽','風','電','狼','虎','福','橘','眉','球','牙','尾','爪','翼','駒','星','霜','靈','呆','圓'];
+  function pickUniquePetName(state, rng) {
+    const r = rng || Math.random;
+    const used = new Set();
+    for (const t of ((state && state.talents) || [])) {
+      if (t.alive && t.hobby && t.hobby.petName) used.add(t.hobby.petName);
+    }
+    for (let i = 0; i < 24; i++) {
+      const cand = PET_PREFIXES[Math.floor(r() * PET_PREFIXES.length)] + PET_SUFFIXES[Math.floor(r() * PET_SUFFIXES.length)];
+      if (!used.has(cand)) return cand;
+    }
+    return PET_PREFIXES[Math.floor(r() * PET_PREFIXES.length)] + PET_SUFFIXES[Math.floor(r() * PET_SUFFIXES.length)];
+  }
   const HOBBY_POOL = [
-    { id: 'hb_dog',     name: '豢養愛犬', visual: 'pet_dog',     isPet: true,  eff: { cityPopRatePct: 0.04, defPct: 0.03 }, desc: '近況：愛犬相伴（人口回復 +4% · 野戰防禦 +3%）', gainLog: '偶得忠犬「{pet}」，日夕相隨、寸步不離', endLog: '愛犬「{pet}」年邁歸去，悵然久之' },
-    { id: 'hb_cat',     name: '沉迷吸貓', visual: 'pet_cat',     isPet: true,  eff: { cityPopRatePct: 0.05, summitScore: 1.0 }, desc: '近況：案頭養貓（人口回復 +5% · 朝饗 +1）', gainLog: '收留靈貓「{pet}」，批閱公文時常趴於竹簡之上', endLog: '愛貓「{pet}」翻牆出走，另尋新主' },
+    { id: 'hb_dog',     name: '豢養愛犬', visual: 'pet_dog',     isPet: true,  eff: { cityPopRatePct: 0.04, defPct: 0.03 }, desc: '近況：愛犬相伴（人口成長 +4% · 野戰防禦 +3%）', gainLog: '偶得忠犬「{pet}」，日夕相隨、寸步不離', endLog: '愛犬「{pet}」年邁歸去，悵然久之' },
+    { id: 'hb_cat',     name: '沉迷吸貓', visual: 'pet_cat',     isPet: true,  eff: { cityPopRatePct: 0.05, summitScore: 1.0 }, desc: '近況：案頭養貓（人口成長 +5% · 朝饗 +1）', gainLog: '收留靈貓「{pet}」，批閱公文時常趴於竹簡之上', endLog: '愛貓「{pet}」翻牆出走，另尋新主' },
     { id: 'hb_hawk',    name: '臂鷹走馬', visual: 'pet_hawk',    isPet: true,  nomadWeight: 3, eff: { marchPct: 0.05, spyPct: 0.04 }, desc: '近況：馴養猛禽（行軍 +5% · 諜報 +4%）', gainLog: '馴得俊鷹「{pet}」，常於校場放飛巡天', endLog: '愛鷹「{pet}」振翅入雲，杳然遠去' },
     { id: 'hb_crane',   name: '庭前養鶴', visual: 'pet_crane',   isPet: true,  eff: { summitScore: 2.0, cityBuildPct: 0.04 }, desc: '近況：雅蓄仙鶴（朝饗 +2 · 建造 +4%）', gainLog: '於府邸蓄養丹頂鶴「{pet}」，頗有高士風骨', endLog: '仙鶴「{pet}」隨群南飛，徒留清韻' },
     { id: 'hb_fox',     name: '豢養靈狐', visual: 'pet_fox',     isPet: true,  eff: { spyPct: 0.06, treatyCostPct: -0.04 }, desc: '近況：飼養靈狐（諜報 +6% · 議約省金 4%）', gainLog: '於山野拾得幼狐「{pet}」，機敏異常', endLog: '靈狐「{pet}」羽翼漸豐，重歸山林' },
     { id: 'hb_deer',    name: '林苑養鹿', visual: 'pet_deer',    isPet: true,  eff: { cityGrainPct: 0.04, cityPopCapPct: 0.04 }, desc: '近況：豢養小鹿（產糧 +4% · 人口上限 +4%）', gainLog: '府中圈養斑鹿「{pet}」，見者皆讚祥瑞', endLog: '斑鹿「{pet}」放歸山澤，不再圈養' },
     { id: 'hb_horse',   name: '相馬愛駒', visual: 'pet_horse',   isPet: true,  nomadWeight: 3, eff: { marchPct: 0.05, envoySpdPct: 0.06 }, desc: '近況：親飼駿駒（行軍 +5% · 出使 +6%）', gainLog: '得駿駒「{pet}」，每日親手刷毛餵料', endLog: '駿駒「{pet}」已撥充軍中坐騎' },
-    { id: 'hb_goose',   name: '蓄養兇鵝', visual: 'pet_goose',   isPet: true,  eff: { cityDefPct: 0.05, atkPct: 0.03 }, desc: '近況：大白鵝看門（城防 +5% · 野戰攻擊 +3%）', gainLog: '養了隻脾氣暴躁的大白鵝「{pet}」，連副將都不敢靠近營帳', endLog: '兇鵝「{pet}」追咬巡卒太甚，無奈送往鄉間' },
+    { id: 'hb_goose',   name: '蓄養兇鵝', visual: 'pet_goose',   isPet: true,  eff: { cityDefPct: 0.05, atkPct: 0.03 }, desc: '近況：大白鵝看門（城垣 +5% · 野戰攻擊 +3%）', gainLog: '養了隻脾氣暴躁的大白鵝「{pet}」，連副將都不敢靠近營帳', endLog: '兇鵝「{pet}」追咬巡卒太甚，無奈送往鄉間' },
     { id: 'hb_pig',     name: '迷上相豬', visual: 'pet_pig',     isPet: true,  eff: { cityGrainPct: 0.05, upkeepPct: -0.04 }, desc: '近況：親養肥豬（產糧 +5% · 耗糧 -4%）', gainLog: '近來迷上養肥豬「{pet}」，逢人便誇其體態勻稱', endLog: '愛豬「{pet}」實在太胖走不動，只好留於莊園享福' },
     { id: 'hb_cricket', name: '沉迷鬥蟋', visual: 'quirk_cricket', eff: { cityGoldPct: 0.04, tradePct: 0.05 }, desc: '近況：促織成癖（稅收 +4% · 通商 +5%）', gainLog: '近來沉迷鬥蟋蟀，私下常與幕僚開盤小賭', endLog: '常勝蟋蟀敗給書童的草蟲，從此封罐不鬥' },
     { id: 'hb_divine',  name: '逢事必卜', visual: 'quirk_divine', eff: { summitScore: 1.5, defPct: 0.04 }, desc: '近況：龜甲問卜（朝饗 +1.5 · 防禦 +4%）', gainLog: '連午膳吃啥都要炙龜占卜，左右哭笑不得', endLog: '連卜三卦皆不準，終於把龜甲收進箱底' },
-    { id: 'hb_foodie',  name: '遍嚐怪菜', visual: 'quirk_foodie', eff: { cityPopRatePct: 0.04, upkeepPct: -0.04 }, desc: '近況：鑽研奇膳（人口回復 +4% · 耗糧 -4%）', gainLog: '迷上研發暗黑料理並強迫部屬試吃，廚師集體請假', endLog: '吃壞肚子臥床三日，發誓乖乖吃清粥小菜' },
-    { id: 'hb_rock',    name: '拜石成癡', visual: 'quirk_rock',   eff: { cityBuildPct: 0.05, cityDefPct: 0.04 }, desc: '近況：蒐集奇石（建造 +5% · 城防 +4%）', gainLog: '偶見怪石便對之行禮稱兄，搬滿整個庭院', endLog: '院子再也塞不下石頭，只好暫歇此癖' },
+    { id: 'hb_foodie',  name: '遍嚐怪菜', visual: 'quirk_foodie', eff: { cityPopRatePct: 0.04, upkeepPct: -0.04 }, desc: '近況：鑽研奇膳（人口成長 +4% · 耗糧 -4%）', gainLog: '迷上研發暗黑料理並強迫部屬試吃，廚師集體請假', endLog: '吃壞肚子臥床三日，發誓乖乖吃清粥小菜' },
+    { id: 'hb_rock',    name: '拜石成癡', visual: 'quirk_rock',   eff: { cityBuildPct: 0.05, cityDefPct: 0.04 }, desc: '近況：蒐集奇石（建造 +5% · 城垣 +4%）', gainLog: '偶見怪石便對之行禮稱兄，搬滿整個庭院', endLog: '院子再也塞不下石頭，只好暫歇此癖' },
     { id: 'hb_story',   name: '愛吹牛皮', visual: 'quirk_story',  eff: { treatyCostPct: -0.05, xpPct: 0.05 }, desc: '近況：說書講古（議約省金 5% · 經驗 +5%）', gainLog: '近來迷上拉著賓客說書吹牛，把自己說成戰神轉世', endLog: '同個故事講了三十遍，連親衛都會背了' },
     { id: 'hb_sing',    name: '走調高歌', visual: 'art_sing',     eff: { atkPct: 0.04, summitScore: -0.5 }, desc: '近況：酷愛高歌（野戰攻擊 +4% · 朝饗 -0.5）', gainLog: '近來逢人必高歌一曲，雖五音不全卻自我陶醉', endLog: '連唱三日啞了嗓子，眾人暗自鬆了口氣' },
     { id: 'hb_stargaze',name: '夜半數星', visual: 'quirk_stargaze',eff: { spyPct: 0.05, envoySpdPct: 0.04 }, desc: '近況：失眠觀星（諜報 +5% · 出使 +4%）', gainLog: '近來半夜睡不著常爬上屋頂數星星，被巡兵誤認刺客', endLog: '作息終於恢復正常，不再半夜上屋頂' },
     { id: 'hb_surf',    name: '弄潮逐浪', visual: 'sport_surf',   eff: { marchPct: 0.05, envoySpdPct: 0.05 }, desc: '近況：踏板逐浪（行軍 +5% · 出使 +5%）', gainLog: '迷上踩著木板在急流中弄潮逐浪，濕身返府亦樂此不疲', endLog: '水勢轉寒，暫時收起弄潮木板' },
     { id: 'hb_chariot', name: '飆車御馬', visual: 'sport_chariot',nomadWeight: 2, eff: { marchPct: 0.05, atkPct: 0.03 }, desc: '近況：駕車馳騁（行軍 +5% · 攻擊 +3%）', gainLog: '酷愛親駕戰車於郊外疾馳過彎，嚇壞不少路人', endLog: '車軸跑斷兩回後，總算收心慢行' },
     { id: 'hb_read',    name: '手不釋卷', visual: 'art_read',     eff: { cityBuildPct: 0.05, summitScore: 1.5 }, desc: '近況：嗜讀古籍（建造 +5% · 朝饗 +1.5）', gainLog: '近來埋首竹簡古籍，連吃飯都捧著書卷', endLog: '藏書盡數翻遍，暫別書齋' },
-    { id: 'hb_qin',     name: '撫琴雅興', visual: 'art_qin',      eff: { summitScore: 2.0, cityPopRatePct: 0.03 }, desc: '近況：清夜撫琴（朝饗 +2 · 人口回復 +3%）', gainLog: '得一張古桐琴，常於月下撫弄自娛', endLog: '琴弦斷裂，興致亦隨之淡去' },
-    { id: 'hb_chess',   name: '殘局棋癡', visual: 'art_chess',    eff: { defPct: 0.05, cityDefPct: 0.04 }, desc: '近況：迷戀手談（野戰防禦 +5% · 城防 +4%）', gainLog: '常微服去巷口找老翁下殘局，輸了便賴著重來', endLog: '終於贏了巷口老翁一盤，心滿意足收手' },
+    { id: 'hb_qin',     name: '撫琴雅興', visual: 'art_qin',      eff: { summitScore: 2.0, cityPopRatePct: 0.03 }, desc: '近況：清夜撫琴（朝饗 +2 · 人口成長 +3%）', gainLog: '得一張古桐琴，常於月下撫弄自娛', endLog: '琴弦斷裂，興致亦隨之淡去' },
+    { id: 'hb_chess',   name: '殘局棋癡', visual: 'art_chess',    eff: { defPct: 0.05, cityDefPct: 0.04 }, desc: '近況：迷戀手談（野戰防禦 +5% · 城垣 +4%）', gainLog: '常微服去巷口找老翁下殘局，輸了便賴著重來', endLog: '終於贏了巷口老翁一盤，心滿意足收手' },
     { id: 'hb_hunt',    name: '射獵馳騁', visual: 'sport_hunt',   nomadWeight: 3, eff: { atkPct: 0.04, xpPct: 0.05 }, desc: '近況：彎弓校獵（攻擊 +4% · 經驗 +5%）', gainLog: '閒暇便攜弓入林校獵，箭法愈發精進', endLog: '政務繁忙，暫收弓矢' },
     { id: 'hb_sword',   name: '聞雞舞劍', visual: 'sport_sword',  eff: { atkPct: 0.04, defPct: 0.03 }, desc: '近況：晨起練劍（攻擊 +4% · 防禦 +3%）', gainLog: '每日天未亮便在院中舞劍，精神抖擻', endLog: '劍法小成，改回尋常操練' },
     { id: 'hb_wine',    name: '好飲佳釀', visual: 'life_wine',    eff: { atkPct: 0.05, cityGoldPct: -0.02 }, desc: '近況：嗜酒豪飲（野戰攻擊 +5% · 本城稅收 -2%）', gainLog: '近來四處搜羅陳年佳釀，常與部屬痛飲達旦', endLog: '大夫勸戒酒傷身，只得暫封酒罈' },
     { id: 'hb_tea',     name: '烹茶煮茗', visual: 'life_tea',     eff: { cityGoldPct: 0.04, treatyCostPct: -0.04 }, desc: '近況：精研茶道（稅收 +4% · 議約省金 4%）', gainLog: '迷上以山泉烹茶會客，席間談笑甚歡', endLog: '好茶喝罄，茶興漸歇' },
-    { id: 'hb_flower',  name: '蒔花弄草', visual: 'life_flower',  eff: { cityPopCapPct: 0.04, cityPopRatePct: 0.04 }, desc: '近況：植梅養蘭（人口上限 +4% · 回復 +4%）', gainLog: '於庭院親手蒔花養蘭，怡然自得', endLog: '花期已過，交予園丁照料' }
+    { id: 'hb_flower',  name: '蒔花弄草', visual: 'life_flower',  eff: { cityPopCapPct: 0.04, cityPopRatePct: 0.04 }, desc: '近況：植梅養蘭（人口上限 +4% · 成長 +4%）', gainLog: '於庭院親手蒔花養蘭，怡然自得', endLog: '花期已過，交予園丁照料' }
   ];
   const HOBBY_MAP = {};
   for (const h of HOBBY_POOL) HOBBY_MAP[h.id] = h;
@@ -166,13 +179,15 @@ window.LGZ = window.LGZ || {};
     const r = rng || Math.random;
     const weighted = [];
     for (const h of HOBBY_POOL) {
+      if (talent.lastHobbyId && h.id === talent.lastHobbyId) continue;
       const w = (talent.culture === 'nomad' && h.nomadWeight) ? h.nomadWeight : 1;
       for (let i = 0; i < w; i++) weighted.push(h);
     }
-    const pick = weighted[Math.floor(r() * weighted.length)];
+    const pick = weighted.length ? weighted[Math.floor(r() * weighted.length)] : HOBBY_POOL[0];
     const petSeed = Math.floor(r() * 899999 + 100000);
-    const petName = pick.isPet ? PET_NAMES[petSeed % PET_NAMES.length] : null;
+    const petName = pick.isPet ? pickUniquePetName(state, r) : null;
     const durDays = 180 + Math.floor(r() * 541);
+    talent.lastHobbyId = pick.id;
     talent.hobby = {
       id: pick.id,
       name: petName ? `${pick.name}「${petName}」` : pick.name,
@@ -304,11 +319,12 @@ window.LGZ = window.LGZ || {};
     if (choice === 'promote' && (opts.mustPromote || opts.canPromote)) {
       t.rankIdx = Math.min(4, (t.rankIdx ?? 2) + 1);
       t.resentment = 0;
+      t.devotionRem = 180;
       t.modestCount = 0;
       const newMeta = getRankMeta(t.rankIdx);
-      addTalentLog(state, t, `論功行賞，蒙君拔擢晉位「${newMeta.name}」`);
+      addTalentLog(state, t, `論功行賞，蒙君拔擢晉位「${newMeta.name}」，感激歸心（180日）`);
       if (onEvent && t.nationId === state.playerNationId) {
-        onEvent({ title: `拔擢「${t.name}」晉位「${newMeta.name}」（月俸 ${getTalentSalary(t)} 金）`, severity: 'world', nodeId: nat.capitalId, nationId: t.nationId });
+        onEvent({ title: `拔擢「${t.name}」晉位「${newMeta.name}」（月俸 ${getTalentSalary(t)} 金 · 歸心 180 日）`, severity: 'world', nodeId: nat.capitalId, nationId: t.nationId });
       }
       return true;
     }
@@ -316,10 +332,11 @@ window.LGZ = window.LGZ || {};
       nat.gold = Math.max(-9999, (nat.gold || 0) - opts.generous.gold);
       nat.grain = Math.max(0, (nat.grain || 0) - opts.generous.grain);
       t.resentment = 0;
+      t.devotionRem = 180;
       t.modestCount = 0;
-      addTalentLog(state, t, `蒙君厚賞金糧（${opts.generous.gold}金·${opts.generous.grain}糧），感激涕零`);
+      addTalentLog(state, t, `蒙君厚賞金糧（${opts.generous.gold}金·${opts.generous.grain}糧），感激涕零、忠心歸附（180日）`);
       if (onEvent && t.nationId === state.playerNationId) {
-        onEvent({ title: `厚賞「${t.name}」${opts.generous.gold} 金、${opts.generous.grain} 糧，臣心大悅`, severity: 'world', nodeId: nat.capitalId, nationId: t.nationId });
+        onEvent({ title: `厚賞「${t.name}」${opts.generous.gold} 金、${opts.generous.grain} 糧，臣心歸附（能力 115%）`, severity: 'world', nodeId: nat.capitalId, nationId: t.nationId });
       }
       return true;
     }
@@ -329,6 +346,7 @@ window.LGZ = window.LGZ || {};
       t.modestCount = (t.modestCount || 0) + 1;
       if (t.modestCount >= 2) {
         t.resentment = Math.min(2, (t.resentment || 0) + 1);
+        t.devotionRem = 0;
         t.modestCount = 0;
         addTalentLog(state, t, `屢獲薄賞，心中頗生怨懟`);
       } else {
@@ -338,6 +356,7 @@ window.LGZ = window.LGZ || {};
     }
     // 'stingy' (吝賞不封)
     t.resentment = Math.min(2, (t.resentment || 0) + 1);
+    t.devotionRem = 0;
     addTalentLog(state, t, '有功未賞，心生怨懟、意氣漸消');
     if (onEvent && t.nationId === state.playerNationId) {
       onEvent({ title: `吝賞「${t.name}」，其心生怨懟（能力發揮大減）`, severity: 'important', nodeId: nat.capitalId, nationId: t.nationId });
@@ -381,6 +400,7 @@ window.LGZ = window.LGZ || {};
       }
       if (t.renown === undefined || t.renown === null) t.renown = 0;
       if (t.resentment === undefined || t.resentment === null) t.resentment = 0;
+      if (t.devotionRem === undefined || t.devotionRem === null) t.devotionRem = 0;
       if (t.pendingReward === undefined) t.pendingReward = false;
       if (t.birthYear === undefined || t.birthYear === null) {
         initLifespanFields(state, t, Math.random, t.role === 'idle' ? 20 : 24, t.role === 'idle' ? 32 : 44);
@@ -454,6 +474,7 @@ window.LGZ = window.LGZ || {};
       rankIdx, // 0:隸 1:庶 2:士 3:大夫 4:卿 (null for monarch)
       renown: opts.renown || 0,
       resentment: 0,
+      devotionRem: 0,
       pendingReward: false,
       migrateDays: role === 'idle' ? (90 + Math.floor(r() * 90)) : 0,
       roleTargetId: opts.roleTargetId !== undefined ? opts.roleTargetId : null,
@@ -505,21 +526,34 @@ window.LGZ = window.LGZ || {};
     }
     entries.push({ yr: bYr, text: `${dyn}${bYr}年 · ${originTxt}` });
 
-    const milPool = isNomad
-      ? ['隨部眾南下狩獵，控弦百步穿楊，名動諸部', '於秋獵比武奪魁，得授萬騎先鋒之譽', '孤騎探察邊關虛實，全師而返']
-      : ['弱冠從軍戍邊，於山隘擊退流寇，初顯將才', '潛心研讀先秦兵書，演練車徒陣法，鄉勇多從之', '護送商隊過險道，以寡敵眾，義聲聞於鄰邑', '值歲饑盜起，率鄉人結塢自保，保全一隅'];
-    const civPool = [
-      `助修${homeNm}陂塘溝渠，歲收大豐，鄉里稱賢`,
-      '遍訪列國農桑市集，著書論平糶聚民之策',
-      '佐理鄉邑賦稅帳冊，清廉明察，吏民不敢欺',
-      '於學宮講論禮法德政，門下遊學之士日眾'
-    ];
-    const dipPool = [
-      '負笈遊學諸侯，善辨縱橫利害，頗受名士器重',
-      '曾代鄉賢赴鄰邦說和爭端，一言息兵，聲名漸起',
-      '廣交四方商旅與門客，洞悉列國朝堂虛實',
-      '於列國會盟旁觀禮儀，通曉辭令與邦交之道'
-    ];
+    const pickF = (arr) => arr[Math.floor(r() * arr.length)];
+    const mkBio = (cat) => {
+      if (isNomad) {
+        const w = pickF(['秋獵之際', '霜降南牧時', '大漠風雪中', '部落盟會上']);
+        const a = pickF(['挽強弓射落飛鷹', '率輕騎夜襲敵營', '孤騎探察邊關虛實', '徒手馴服烈馬', '於比武奪魁']);
+        const o = pickF(['名動諸部', '眾酋皆服其勇', '獲授先鋒之譽', '部眾爭相歸附']);
+        return `${w}，${a}，${o}`;
+      }
+      if (cat === 'mil') {
+        const w = pickF(['弱冠之年', '值歲饑盜起', '戍守邊隘時', '鄉里演武之際']);
+        const a = pickF([`於${homeNm}外山隘擊退流寇`, '潛心研讀古兵法、演練車徒陣式', '護送商旅過險道、以寡敵眾', '率鄉勇結塢自保、秋毫無犯', '校場比試連勝數將']);
+        const o = pickF(['初顯將才', '義聲聞於鄰邑', '鄉勇多願從之', '時人皆稱其沈勇']);
+        return `${w}，${a}，${o}`;
+      }
+      if (cat === 'civ') {
+        const w = pickF(['年少佐政', '歲遇旱澇之際', '居鄉理務時', '負笈歸里後']);
+        const a = pickF([`助修${homeNm}陂塘溝渠`, '遍訪列國農桑市集、著論平糶之策', '清查鄉邑田畝帳冊、杜絕私匿', '於里社講論禮法德政', '賑濟流民、勸課農桑']);
+        const o = pickF(['歲收大豐，鄉里稱賢', '清廉明察，吏民不敢欺', '戶口漸增，鄰邑皆效之', '門下遊學之士日眾']);
+        return `${w}，${a}，${o}`;
+      }
+      const w = pickF(['遊學列國時', '列國會盟之際', '客居鄰邦期間', '市井交游之餘']);
+      const a = pickF(['善辨縱橫利害、條分縷析', '代鄉賢赴鄰邦說和爭端', '廣交四方商旅與門客、洞悉朝堂虛實', '於酒席間從容應對諸侯使臣', '評點天下形勢、切中時弊']);
+      const o = pickF(['頗受名士器重', '一言息兵，聲名漸起', '時人許為良使之才', '賓客皆折服其辭令']);
+      return `${w}，${a}，${o}`;
+    };
+    const milPool = [mkBio('mil'), mkBio('mil'), mkBio('mil')];
+    const civPool = [mkBio('civ'), mkBio('civ'), mkBio('civ')];
+    const dipPool = [mkBio('dip'), mkBio('dip'), mkBio('dip')];
 
     const traitObjs = (t.traits || []).map(id => TRAIT_MAP[id]).filter(Boolean);
     const hasMil = traitObjs.some(tr => tr.appliesTo && tr.appliesTo.includes('general'));
@@ -700,9 +734,16 @@ window.LGZ = window.LGZ || {};
   }
   const getNationPayrollPerMin = getNationPayrollPerMonth;
 
+  function getMoodState(talent) {
+    if (!talent) return { key: 'calm', label: '平穩', scale: 1.0, color: '#5c5244', bg: 'rgba(120,106,86,0.12)' };
+    if ((talent.resentment || 0) >= 2) return { key: 'deep_resent', label: '深怨', scale: 0.30, color: '#8a261e', bg: 'rgba(168,56,46,0.16)' };
+    if ((talent.resentment || 0) === 1) return { key: 'mild_resent', label: '微怨', scale: 0.65, color: '#9c5a18', bg: 'rgba(181,128,36,0.16)' };
+    if ((talent.devotionRem || 0) > 0) return { key: 'devoted', label: '歸心', scale: 1.15, color: '#24663c', bg: 'rgba(46,125,74,0.15)' };
+    return { key: 'calm', label: '平穩', scale: 1.0, color: '#5c5244', bg: 'rgba(120,106,86,0.12)' };
+  }
+
   function getResentmentScale(talent) {
-    if (!talent || !talent.resentment) return 1.0;
-    return talent.resentment >= 2 ? 0.30 : 0.65;
+    return getMoodState(talent).scale;
   }
 
   function applyTraitEffWithResentment(out, eff, scale, isFlaw) {
@@ -1330,17 +1371,38 @@ window.LGZ = window.LGZ || {};
     return line;
   }
 
-  function buildDeathEpitaph(talent, cause) {
+  function buildDeathEpitaph(talent, cause, roleOverride) {
+    const role = roleOverride || (talent && talent.role) || 'retainer';
     const trs = (talent.traits || []).map(id => TRAIT_MAP[id]).filter(Boolean);
     const mainTr = trs.find(tr => tr.cat === 'national') || trs.find(tr => tr.cat !== 'flaw') || trs[0];
     const flawTr = trs.find(tr => tr.cat === 'flaw');
-    const causeLine = cause === 'battle' ? '力戰不退，終與麾下將士同歸黃土。'
-      : (cause === 'siege' ? '登陴固守至最後一刻，城破之日以身殉職。'
-      : (cause === 'raze' ? '遭逢屠城大劫，滿城煙塵之中竟無倖免。'
-      : (cause === 'assassinate' ? '異邦折節，雖身陷險境猶不屈膝，天下為之震動。'
-      : '鞠躬盡瘁，終歸於山陵，宗廟為之縞素。')));
+    let causeLine = '';
+    if (role === 'monarch') {
+      causeLine = cause === 'battle' ? '御駕親征、血染王旗，竟與三軍同殉沙場，舉國縞素。'
+        : (cause === 'siege' || cause === 'raze' ? '社稷傾危之際死守國門，君王死社稷，史筆為之肅然。'
+        : (cause === 'illness' ? '宵衣旰食、驟染沉痾而崩於寢宮，宗廟震悼。'
+        : '統御邦國多年，壽終正寢於玉階之上，遺詔猶存。'));
+    } else if (role === 'general') {
+      causeLine = cause === 'battle' ? '身先士卒、力戰不退，終與麾下將士同歸黃土，馬革裹屍。'
+        : (cause === 'siege' || cause === 'raze' ? '據城死戰至矢盡援絕，與孤城共存亡。'
+        : (cause === 'illness' ? '久歷戎馬、積勞成疾，驟逝於軍帳之中。'
+        : '一生征戰沙場，終得解甲歸休而老死牖下。'));
+    } else if (role === 'governor') {
+      causeLine = cause === 'siege' ? '登陴固守至最後一刻，城破之日手握城印以身殉職。'
+        : (cause === 'raze' ? '遭逢屠城大劫，滿城煙塵之中與百姓同殉，聞者無不痛惜。'
+        : (cause === 'illness' ? '案牘勞形、驟發急病逝於官署，邑人罷市相悼。'
+        : '治邑多年頗著政聲，年邁壽終於任所，百姓為之立碑。'));
+    } else if (role === 'envoy') {
+      causeLine = cause === 'assassinate' ? '奉使異邦、折節不屈，雖遭暗算遇害，天下諸侯皆為震動。'
+        : (cause === 'illness' ? '奔波列國、風霜染疾，溘逝於驛館之中。'
+        : '一生持節周旋於列國朝堂，如今符節猶在，斯人已渺。');
+    } else {
+      causeLine = cause === 'raze' ? '亂世兵燹波及故里，竟歿於焦土之中。'
+        : (cause === 'illness' ? '壯志未酬而驟染急病，客逝於都城門館。'
+        : '雖未竟大用，仍留清名於士林，唯餘舊檔數行供後人憑弔。');
+    }
     const echo1 = mainTr ? `生前素負「${mainTr.name}」之譽，` : '平生忠謹任事，';
-    const echo2 = flawTr ? `世人雖偶議其「${flawTr.name}」，今日追思亦添幾分唏噓。` : '如今斯人已逝，唯餘舊檔數行供後人憑弔。';
+    const echo2 = flawTr ? `世人雖偶議其「${flawTr.name}」，今日追思亦添幾分唏噓。` : '如今斯人已逝，唯餘竹簡舊檔供後人憑弔。';
     return `${echo1}${causeLine}${echo2}`;
   }
 
@@ -1387,7 +1449,7 @@ window.LGZ = window.LGZ || {};
       cause: actualCause,
       reasonText: reasonText || `「${talent.name}」殞命於亂世`,
       traits: [...(talent.traits || [])],
-      epitaph: buildDeathEpitaph(talent, actualCause),
+      epitaph: buildDeathEpitaph(talent, actualCause, wasRole),
       logs: [...(talent.logs || [])]
     };
 
@@ -1413,23 +1475,108 @@ window.LGZ = window.LGZ || {};
     node.governorId = null;
   }
 
+  function getDefeatMoodIdleShift(talent) {
+    if (!talent) return 0;
+    if ((talent.resentment || 0) >= 2) return 0.35;
+    if ((talent.resentment || 0) === 1) return 0.15;
+    return 0; // 歸心 / 平穩 no extra desertion
+  }
+
+  function sendDefeatedToIdle(state, talent, localNodeId, newLocalOwnerId, logReason) {
+    if (!talent || talent.role === 'monarch') return null;
+    if (talent.role === 'governor' && talent.roleTargetId !== null) {
+      const nd = state.nodes[talent.roleTargetId];
+      if (nd && nd.governorId === talent.id) nd.governorId = null;
+    } else if (talent.role === 'general' && talent.roleTargetId !== null) {
+      const leg = state.legions.find(l => l.id === talent.roleTargetId);
+      if (leg && leg.generalId === talent.id) leg.generalId = null;
+    }
+    talent.role = 'idle';
+    talent.roleTargetId = null;
+    talent.pendingReward = false;
+    talent.resentment = 0;
+    talent.devotionRem = 0;
+    talent.migrateDays = 90 + Math.floor(Math.random() * 90);
+    const localNd = state.nodes[localNodeId];
+    const stayLocal = localNd && localNd.level > 0 && Math.random() < 0.70;
+    let dest = null;
+    if (stayLocal) {
+      dest = localNd;
+    } else {
+      const ret = findReturnHomeNode(state, talent, localNodeId);
+      dest = ret.node || localNd;
+    }
+    if (dest) {
+      talent.nodeId = dest.id;
+      talent.nationId = (dest.id === localNodeId && newLocalOwnerId !== undefined)
+        ? (newLocalOwnerId >= 0 ? newLocalOwnerId : -1)
+        : (dest.ownerId >= 0 ? dest.ownerId : -1);
+      addTalentLog(state, talent, `${logReason}，流落「${LGZ.getDisplayName(dest)}」成為在野賢士`);
+    } else {
+      talent.nationId = -1;
+    }
+    return dest;
+  }
+
   function onCityCaptured(state, node, oldOwnerId, newOwnerId, onEvent) {
     if (!state.talents || !node) return;
+    const place = LGZ.getDisplayName(node);
     if (node.governorId) {
       const oldGov = getTalentById(state, node.governorId);
       node.governorId = null;
       if (oldGov && oldGov.alive) {
-        if (Math.random() < 0.15) {
-          killTalent(state, oldGov, `城主「${oldGov.name}」於${LGZ.getDisplayName(node)}城破時殉國`, onEvent, 'siege');
-        } else if (oldGov.role !== 'monarch') {
-          const oldNat = oldOwnerId >= 0 ? state.nations[oldOwnerId] : null;
-          const escapeNode = (oldNat && !oldNat.eliminated) ? oldNat.capitalId : node.id;
-          releaseTalentToIdle(state, oldGov, escapeNode);
-          if (oldOwnerId === -2) oldGov.nationId = newOwnerId >= 0 ? newOwnerId : -1;
+        const roll = Math.random();
+        if (oldGov.role === 'monarch') {
+          // Monarch in fallen city: 10% KIA, 90% escape to capital, 0% idle
+          if (roll < 0.10) {
+            killTalent(state, oldGov, `驚變！${place}城破，親守城池之國君「${oldGov.name}」殉國！`, onEvent, 'siege');
+          } else {
+            oldGov.roleTargetId = null;
+            const oldNat = oldOwnerId >= 0 ? state.nations[oldOwnerId] : null;
+            if (oldNat && !oldNat.eliminated) oldGov.nodeId = oldNat.capitalId;
+            addTalentLog(state, oldGov, `${place}城破，幸率親衛突圍退回都城`);
+            if (onEvent && oldOwnerId === state.playerNationId) {
+              onEvent({ title: `${place}失守，國君「${oldGov.name}」幸率親衛突圍返歸都城`, severity: 'urgent', nodeId: node.id, nationId: oldOwnerId });
+            }
+          }
+        } else if (oldOwnerId === -2) {
+          // Gray minor city governor: 15% KIA, 85% local idle right in captured city
+          if (roll < 0.15) {
+            killTalent(state, oldGov, `守吏「${oldGov.name}」於${place}城破時殉職`, onEvent, 'siege');
+          } else {
+            oldGov.role = 'idle';
+            oldGov.roleTargetId = null;
+            oldGov.nodeId = node.id;
+            oldGov.nationId = newOwnerId >= 0 ? newOwnerId : -1;
+            oldGov.migrateDays = 100 + Math.floor(Math.random() * 80);
+            addTalentLog(state, oldGov, `${place}歸降後卸職下野，留居本城成為在野賢士`);
+            if (onEvent && newOwnerId === state.playerNationId) {
+              onEvent({ title: `原${place}守吏「${oldGov.name}」卸印下野，留居本城可供延攬`, severity: 'world', nodeId: node.id, nationId: newOwnerId });
+            }
+          }
         } else {
-          oldGov.roleTargetId = null;
+          // Major subject governor: 15% KIA / base 65% escape retainer (-5 renown) / base 20% idle (+mood shift)
           const oldNat = oldOwnerId >= 0 ? state.nations[oldOwnerId] : null;
-          if (oldNat && !oldNat.eliminated) oldGov.nodeId = oldNat.capitalId;
+          const canEscape = !!(oldNat && !oldNat.eliminated);
+          const moodShift = getDefeatMoodIdleShift(oldGov);
+          const idleThreshold = Math.min(0.85, 0.15 + 0.20 + moodShift);
+          if (roll < 0.15) {
+            killTalent(state, oldGov, `城主「${oldGov.name}」於${place}城破時以身殉國`, onEvent, 'siege');
+          } else if (canEscape && roll >= idleThreshold) {
+            releaseToRetainer(state, oldGov, true);
+            addRenown(state, oldGov, -5);
+            addTalentLog(state, oldGov, `${place}失守，突圍逃回都城為門客（名望 -5）`);
+            if (onEvent && oldOwnerId === state.playerNationId) {
+              onEvent({ title: `${place}失守，城主「${oldGov.name}」突圍退回都城為門客（名望 -5）`, severity: 'important', nodeId: node.id, nationId: oldOwnerId });
+            }
+          } else {
+            const dest = sendDefeatedToIdle(state, oldGov, node.id, newOwnerId, `${place}城破後失散下野`);
+            if (onEvent && oldOwnerId === state.playerNationId) {
+              onEvent({ title: `${place}失守，原城主「${oldGov.name}」流落「${dest ? LGZ.getDisplayName(dest) : place}」成為在野賢士`, severity: 'important', nodeId: dest ? dest.id : node.id, nationId: oldOwnerId });
+            } else if (onEvent && newOwnerId === state.playerNationId && dest && dest.ownerId === state.playerNationId) {
+              onEvent({ title: `敵國原城主「${oldGov.name}」於${place}城破後下野，留落我境「${LGZ.getDisplayName(dest)}」可供延攬`, severity: 'world', nodeId: dest.id, nationId: newOwnerId });
+            }
+          }
         }
       }
     }
@@ -1587,32 +1734,57 @@ window.LGZ = window.LGZ || {};
     const gen = getTalentById(state, legion.generalId);
     legion.generalId = null;
     if (!gen || !gen.alive) return;
-    // Anti-suicide rule: 30% killed in action, 70% break out & escape back to capital (subjects lose -8 renown)
-    if (Math.random() < 0.30) {
-      if (gen.role === 'monarch') gen.commandLegionId = null;
-      killTalent(state, gen, gen.role === 'monarch'
-        ? `驚變！「${legion.name}」全軍覆沒，御駕親征之君主「${gen.name}」戰死沙場！`
-        : `「${legion.name}」全軍覆沒，主將「${gen.name}」戰死沙場`, onEvent, 'battle');
-    } else {
-      if (gen.role === 'monarch') {
-        gen.commandLegionId = null;
-        addTalentLog(state, gen, `「${legion.name}」覆沒，親率親衛突圍返歸都城`);
-        if (onEvent && gen.nationId === state.playerNationId) {
-          onEvent({
-            title: `「${legion.name}」全軍覆沒，國君「${gen.name}」幸率親衛突圍返歸都城`,
-            severity: 'urgent', nodeId: legion.nodeId, nationId: gen.nationId
-          });
-        }
+    const roll = Math.random();
+    const origNatId = gen.nationId;
+    const localNd = state.nodes[legion.nodeId];
+
+    // Gray minor garrison general: 15% KIA / 85% local idle
+    if (legion.isMinor || origNatId === -2) {
+      if (roll < 0.15) {
+        killTalent(state, gen, `守軍主將「${gen.name}」戰死沙場`, onEvent, 'battle');
       } else {
-        releaseToRetainer(state, gen, true);
-        addRenown(state, gen, -8);
-        addTalentLog(state, gen, `「${legion.name}」覆沒，突圍返歸都城為門客（名望 -8）`);
-        if (onEvent && gen.nationId === state.playerNationId) {
-          onEvent({
-            title: `「${legion.name}」全軍覆沒，主將「${gen.name}」率殘部突圍返歸都城（名望 -8）`,
-            severity: 'important', nodeId: legion.nodeId, nationId: gen.nationId
-          });
+        const dest = sendDefeatedToIdle(state, gen, legion.nodeId, localNd ? localNd.ownerId : -1, `「${legion.name}」敗散後解甲下野`);
+        if (onEvent && dest && dest.ownerId === state.playerNationId) {
+          onEvent({ title: `原地方守將「${gen.name}」敗散下野，流落我境「${LGZ.getDisplayName(dest)}」可供延攬`, severity: 'world', nodeId: dest.id, nationId: state.playerNationId });
         }
+      }
+      return;
+    }
+
+    // Monarch leading legion: 30% KIA / 70% escape / 0% idle
+    if (gen.role === 'monarch') {
+      gen.commandLegionId = null;
+      if (roll < 0.30) {
+        killTalent(state, gen, `驚變！「${legion.name}」全軍覆沒，御駕親征之君主「${gen.name}」戰死沙場！`, onEvent, 'battle');
+      } else {
+        addTalentLog(state, gen, `「${legion.name}」覆沒，親率親衛突圍返歸都城`);
+        if (onEvent && origNatId === state.playerNationId) {
+          onEvent({ title: `「${legion.name}」全軍覆沒，國君「${gen.name}」幸率親衛突圍返歸都城`, severity: 'urgent', nodeId: legion.nodeId, nationId: origNatId });
+        }
+      }
+      return;
+    }
+
+    // Major subject general: 30% KIA / base 55% escape retainer (-8 renown) / base 15% idle (+mood shift)
+    const nat = origNatId >= 0 ? state.nations[origNatId] : null;
+    const canEscape = !!(nat && !nat.eliminated);
+    const moodShift = getDefeatMoodIdleShift(gen);
+    const idleThreshold = Math.min(0.95, 0.30 + 0.15 + moodShift);
+    if (roll < 0.30) {
+      killTalent(state, gen, `「${legion.name}」全軍覆沒，主將「${gen.name}」戰死沙場`, onEvent, 'battle');
+    } else if (canEscape && roll >= idleThreshold) {
+      releaseToRetainer(state, gen, true);
+      addRenown(state, gen, -8);
+      addTalentLog(state, gen, `「${legion.name}」覆沒，突圍返歸都城為門客（名望 -8）`);
+      if (onEvent && origNatId === state.playerNationId) {
+        onEvent({ title: `「${legion.name}」全軍覆沒，主將「${gen.name}」率殘部突圍返歸都城（名望 -8）`, severity: 'important', nodeId: legion.nodeId, nationId: origNatId });
+      }
+    } else {
+      const dest = sendDefeatedToIdle(state, gen, legion.nodeId, localNd ? localNd.ownerId : -1, `「${legion.name}」覆沒後流散下野`);
+      if (onEvent && origNatId === state.playerNationId) {
+        onEvent({ title: `「${legion.name}」全軍覆沒，主將「${gen.name}」流落「${dest ? LGZ.getDisplayName(dest) : '他鄉'}」成為在野賢士`, severity: 'important', nodeId: dest ? dest.id : legion.nodeId, nationId: origNatId });
+      } else if (onEvent && dest && dest.ownerId === state.playerNationId) {
+        onEvent({ title: `敗軍敵將「${gen.name}」於「${legion.name}」覆沒後流落我境「${LGZ.getDisplayName(dest)}」，可供延攬`, severity: 'world', nodeId: dest.id, nationId: state.playerNationId });
       }
     }
   }
@@ -1628,12 +1800,17 @@ window.LGZ = window.LGZ || {};
     const monthFrac = dDays / 30;
     for (const t of [...state.talents]) {
       if (!t.alive) continue;
+      // 0. Devotion (歸心) decay
+      if ((t.devotionRem || 0) > 0) {
+        t.devotionRem = Math.max(0, t.devotionRem - dDays);
+      }
       // 1. Hobby tick
       if (t.hobby) {
         t.hobby.remDays = (t.hobby.remDays || 0) - dDays;
         if (t.hobby.remDays <= 0) {
           const hm = HOBBY_MAP[t.hobby.id];
           if (hm && hm.endLog) addTalentLog(state, t, hm.endLog.replace('{pet}', t.hobby.petName || ''));
+          t.lastHobbyId = t.hobby.id;
           t.hobby = null;
           t.hobbyCoolDays = 90 + Math.floor(Math.random() * 150);
         }
@@ -1797,7 +1974,7 @@ window.LGZ = window.LGZ || {};
   LGZ.Talents = {
     TRAITS, TRAIT_MAP, CAT_LABELS, HOBBY_POOL, HOBBY_MAP, assignRandomHobby,
     getRankMeta, getRecruitCost, getCurrentYear, getTalentAge, getAgeTier,
-    getRenownThreshold, addRenown, getRewardOptions, resolveReward, getResentmentScale,
+    getRenownThreshold, addRenown, getRewardOptions, resolveReward, getMoodState, getResentmentScale,
     getDismissRepCost, getRetirementPension, dismissTalent, retireTalent, onNationEliminated,
     syncIds, createTalent, rollThreeTraits, isTraitActiveForRole, addTalentLog,
     buildAppointmentQuote, buildMonarchRemark, buildDeathEpitaph,

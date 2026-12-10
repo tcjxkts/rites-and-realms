@@ -89,9 +89,10 @@ window.LGZ = window.LGZ || {};
 
   function samplePolyline(pts, t) {
     if (!pts || pts.length < 2) return { x: 0, y: 0 };
-    const clamped = Math.max(0, Math.min(1, t));
+    const safeT = Number.isFinite(t) ? t : 0;
+    const clamped = Math.max(0, Math.min(1, safeT));
     const exact = clamped * (pts.length - 1);
-    const i = Math.min(pts.length - 2, Math.floor(exact));
+    const i = Math.max(0, Math.min(pts.length - 2, Math.floor(exact)));
     const f = exact - i;
     return {
       x: pts[i].x + (pts[i + 1].x - pts[i].x) * f,

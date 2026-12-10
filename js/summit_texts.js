@@ -537,13 +537,14 @@ window.LGZ = window.LGZ || {};
     return { maxAc, embLvl, score: maxAc + embLvl };
   }
 
-  function sampleFrom(arr, count, style, baseScore, state, nationId) {
-    const copy = [...arr];
-    for (let i = copy.length - 1; i > 0; i--) {
+  function sampleFrom(arr, count, style, baseScore, state, nationId, usedSet) {
+    let pool = usedSet ? arr.filter(([title]) => !usedSet.has(title)) : [...arr];
+    if (pool.length < count) pool = [...arr];
+    for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
-      [copy[i], copy[j]] = [copy[j], copy[i]];
+      [pool[i], pool[j]] = [pool[j], pool[i]];
     }
-    return copy.slice(0, count).map(([title, raw], idx) => ({
+    return pool.slice(0, count).map(([title, raw], idx) => ({
       id: `${style}_${idx}_${Math.floor(Math.random() * 9999)}`,
       style,
       title,
@@ -560,25 +561,25 @@ window.LGZ = window.LGZ || {};
   // 0-1 (Low): 3 low (crude) + 1 mid
   // 2-3 (Mid): 1 high + 2 mid + 1 low
   // 4+  (High): 2 high + 1 mid + 1 low (for fun)
-  function drawOptionsForNation(theme, state, nationId) {
+  function drawOptionsForNation(theme, state, nationId, usedSet) {
     const { score } = getCultureScore(state, nationId);
     let picks;
     if (score <= 1) {
       picks = [
-        ...sampleFrom(theme.low, 3, 'crude', -7, state, nationId),
-        ...sampleFrom(theme.mid, 1, 'pragmatic', 8, state, nationId)
+        ...sampleFrom(theme.low, 3, 'crude', -7, state, nationId, usedSet),
+        ...sampleFrom(theme.mid, 1, 'pragmatic', 8, state, nationId, usedSet)
       ];
     } else if (score <= 3) {
       picks = [
-        ...sampleFrom(theme.high, 1, 'refined', 16, state, nationId),
-        ...sampleFrom(theme.mid, 2, 'pragmatic', 10, state, nationId),
-        ...sampleFrom(theme.low, 1, 'crude', -6, state, nationId)
+        ...sampleFrom(theme.high, 1, 'refined', 16, state, nationId, usedSet),
+        ...sampleFrom(theme.mid, 2, 'pragmatic', 10, state, nationId, usedSet),
+        ...sampleFrom(theme.low, 1, 'crude', -6, state, nationId, usedSet)
       ];
     } else {
       picks = [
-        ...sampleFrom(theme.high, 2, 'refined', 17, state, nationId),
-        ...sampleFrom(theme.mid, 1, 'pragmatic', 11, state, nationId),
-        ...sampleFrom(theme.low, 1, 'crude', -6, state, nationId)
+        ...sampleFrom(theme.high, 2, 'refined', 17, state, nationId, usedSet),
+        ...sampleFrom(theme.mid, 1, 'pragmatic', 11, state, nationId, usedSet),
+        ...sampleFrom(theme.low, 1, 'crude', -6, state, nationId, usedSet)
       ];
     }
     for (let i = picks.length - 1; i > 0; i--) {
@@ -588,14 +589,18 @@ window.LGZ = window.LGZ || {};
     return picks;
   }
 
-  function pickAiSpeech(theme, state, nationId) {
-    const opts = drawOptionsForNation(theme, state, nationId);
+  function pickAiSpeech(theme, state, nationId, usedSet) {
+    const opts = drawOptionsForNation(theme, state, nationId, usedSet);
     const nat = state.nations[nationId];
+    let chosen;
     if (nat && (nat.personality === 'virtuous' || nat.personality === 'guardian')) {
       opts.sort((a, b) => b.baseScore - a.baseScore);
-      return opts[0];
+      chosen = opts[0];
+    } else {
+      chosen = opts[Math.floor(Math.random() * opts.length)];
     }
-    return opts[Math.floor(Math.random() * opts.length)];
+    if (usedSet && chosen && chosen.title) usedSet.add(chosen.title);
+    return chosen;
   }
 
   /* ==================== MILESTONE 3: 3-ACT ROYAL SUMMIT HELPERS ==================== */
@@ -607,7 +612,7 @@ window.LGZ = window.LGZ || {};
       relDelta: 12,
       repDelta: 3,
       scoreBonus: 4,
-      ritDelta: 0.8,
+      ritDelta: 1,
       desc: '玉帛鐘鼎並獻，厚禮尊王，天子必大悅。'
     },
     {
@@ -617,7 +622,7 @@ window.LGZ = window.LGZ || {};
       relDelta: 4,
       repDelta: 1,
       scoreBonus: 1,
-      ritDelta: 0.3,
+      ritDelta: 0,
       desc: '按爵位常制備貢，不亢不卑，合於周禮。'
     },
     {
@@ -627,7 +632,7 @@ window.LGZ = window.LGZ || {};
       relDelta: -6,
       repDelta: -2,
       scoreBonus: -3,
-      ritDelta: -0.5,
+      ritDelta: -1,
       desc: '僅備菲儀充數，節省國庫，然恐遭王庭微詞。'
     }
   ];
@@ -639,7 +644,8 @@ window.LGZ = window.LGZ || {};
     if (!nat) return [];
     const cities = Math.max(1, state.nodes.filter(n => n.ownerId === nationId && n.level > 0).length);
     const mul = COURT_TRIBUTE_MUL[nat.courtTier || 'nan'] || 1.0;
-    const rawGold = Math.max(0, Math.floor(nat.gold || 0));
+    const curGold = Math.floor(nat.gold || 0);
+    const rawGold = Math.max(0, curGold);
     const rawGrain = Math.max(0, Math.floor(nat.grain || 0));
 
     return TRIBUTE_TIERS.map(t => {
@@ -654,8 +660,10 @@ window.LGZ = window.LGZ || {};
         gold = Math.min(rawGold, Math.round((25 + cities * 4) / 5) * 5);
         grain = Math.min(rawGrain, Math.round((35 + cities * 5) / 5) * 5);
       }
-      const canAfford = t.id === 'meager' ? true : (rawGold >= gold && rawGrain >= grain);
-      return Object.assign({}, t, { gold, grain, canAfford });
+      // 舉債上貢：只要目前國庫 >= -150 金且存糧足夠，即可舉債獻貢（標記 isDebt）
+      const canAfford = t.id === 'meager' ? true : (curGold >= -150 && rawGrain >= grain);
+      const isDebt = t.id !== 'meager' && curGold < gold;
+      return Object.assign({}, t, { gold, grain, canAfford, isDebt });
     });
   }
 
@@ -664,13 +672,13 @@ window.LGZ = window.LGZ || {};
     const nat = state.nations[nationId];
     if (!opts.length || !nat) return opts[1] || opts[0];
     const gen = opts[0], std = opts[1], mea = opts[2];
-    const loyal = ['virtuous', 'guardian', 'pacifist'].includes(nat.personality);
-    if (loyal && gen.canAfford && nat.gold > gen.gold * 2.2 && Math.random() < 0.62) return gen;
+    const loyal = ['virtuous', 'guardian'].includes(nat.personality);
+    if (loyal && gen.canAfford && !gen.isDebt && nat.gold > gen.gold * 2.0 && Math.random() < 0.62) return gen;
     if (nat.personality === 'hegemon' || nat.personality === 'opportunist') {
-      if (std.canAfford && Math.random() < 0.55) return std;
+      if (std.canAfford && !std.isDebt && Math.random() < 0.55) return std;
       return mea;
     }
-    if (std.canAfford && nat.gold > std.gold * 1.4) return std;
+    if (std.canAfford && !std.isDebt && nat.gold > std.gold * 1.4) return std;
     return mea;
   }
 
@@ -774,8 +782,8 @@ window.LGZ = window.LGZ || {};
         targetNationId: otherNat.id,
         scene: `鐘磬聲起，${otherNat.name}使節${otherEvName}執青銅爵緩步上前，笑吟吟道：「久聞貴邦近來氣象日新，今日王庭一聚，特敬貴使一爵，不知貴國來年有何宏圖？」`,
         choices: [
-          { id: 'a', label: '滿飲回敬 · 論交示好', hint: `與${otherNat.name}邦交 +12 · 聲譽 +1 · 使節名望 +3` },
-          { id: 'b', label: '沉聲設問 · 探其虛實', hint: `獲${otherNat.name}暗樁情資 Lv.1 · +60 金 · 邦交 -4 · 使節名望 +4` }
+          { id: 'a', label: '滿飲回敬 · 備禮示好', hint: `-50 金 · 與${otherNat.name}邦交 +12 · 聲譽 +1 · 使節名望 +3` },
+          { id: 'b', label: '沉聲設問 · 探其虛實', hint: `獲${otherNat.name}暗樁情資 Lv.1 · +60 金 · 邦交 -8 · 聲譽 -2 · 使節名望 +4` }
         ]
       });
       pool.push({
@@ -788,8 +796,8 @@ window.LGZ = window.LGZ || {};
         targetNationId: otherNat.id,
         scene: `宴至中場，${otherNat.name}使節${otherEvName}於迴廊暗處低聲攔住我使：「列國分合無常，敝國願與貴邦私通聲氣，日後若有風雲，彼此照應一二，如何？」`,
         choices: [
-          { id: 'a', label: '執手締誼 · 互贈玉帛', hint: (pNat && pNat.gold >= 80) ? `-80 金 · 與${otherNat.name}邦交 +16 · 聲譽 +2` : `口頭結誼 · 與${otherNat.name}邦交 +10 · 聲譽 +1` },
-          { id: 'b', label: '正色拒私 · 奏聞天子', hint: `王室邦交 +10 · 禮法 +2 · 與${otherNat.name}邦交 -8` }
+          { id: 'a', label: '執手締誼 · 互贈玉帛', hint: `-100 金 · 與${otherNat.name}邦交 +16 · 王室邦交 -6 · 使節名望 +3` },
+          { id: 'b', label: '正色拒私 · 奏聞天子', hint: `王室邦交 +10 · 禮法 +2 · 與${otherNat.name}邦交 -12 · 使節名望 +4` }
         ]
       });
       pool.push({
@@ -802,8 +810,8 @@ window.LGZ = window.LGZ || {};
         targetNationId: otherNat.id,
         scene: `行酒之際，${otherNat.name}使節${otherEvName}忽向司儀輕咳一聲，話裡帶刺：「敝國領土廣於貴邦，今席次卻並肩而坐，於古禮恐有未妥罷？」四座聞言頓靜。`,
         choices: [
-          { id: 'a', label: '據禮力爭 · 寸步不讓', hint: `聲譽 +3 · 王室邦交 +4 · 與${otherNat.name}邦交 -6 · 使節名望 +5` },
-          { id: 'b', label: '謙退一步 · 以和為貴', hint: '出席諸侯邦交皆 +5 · 天下禮法 +1.5 · 使節名望 +3' }
+          { id: 'a', label: '據禮力爭 · 寸步不讓', hint: `聲譽 +3 · 王室邦交 +4 · 與${otherNat.name}邦交 -10 · 使節名望 +5` },
+          { id: 'b', label: '謙退一步 · 以和為貴', hint: '出席諸侯邦交皆 +5 · 天下禮法 +1 · 聲譽 -1 · 使節名望 +3' }
         ]
       });
     }
@@ -818,8 +826,8 @@ window.LGZ = window.LGZ || {};
       targetNationId: suz ? suz.id : -1,
       scene: '雅樂甫歇，王室太史令引一名布衣策士前來拜揖：「此人通曉經史治道，頃聞貴使殿上陳詞，心折不已，願隨貴使歸邦遊學。」',
       choices: [
-        { id: 'a', label: '備禮延請 · 引歸敝邦', hint: (pNat && pNat.gold >= 60) ? '-60 金 · 招引一名在野賢士至我都城 · 使節名望 +4' : '誠意延請 · 招引一名在野賢士至我都城 · 使節名望 +4' },
-        { id: 'b', label: '贈詩相謝 · 廣結善緣', hint: '聲譽 +3 · 出席諸侯邦交皆 +4 · 使節名望 +3' }
+        { id: 'a', label: '備禮延請 · 引歸敝邦', hint: '-100 金 · 招引一名在野賢士至我都城 · 使節名望 +4' },
+        { id: 'b', label: '贈詩贈糧 · 廣結善緣', hint: '-40 糧 · 聲譽 +3 · 出席諸侯邦交皆 +4 · 使節名望 +3' }
       ]
     });
 
@@ -833,8 +841,8 @@ window.LGZ = window.LGZ || {};
       targetNationId: suz ? suz.id : -1,
       scene: '御宴散席前，王室大司農與我使對飲，透露今歲王畿糧道暢通、鹽鐵商貨雲集，若趁朝饗之便定約採辦，可得豐利；然王畿近郊偶有貧戶待賑。',
       choices: [
-        { id: 'a', label: '當席定約 · 採辦珍貨', hint: '+140 金 · +160 糧 · 聲譽 +1' },
-        { id: 'b', label: '以糧賑畿 · 博取清名', hint: (pNat && pNat.grain >= 100) ? '-100 糧 · 王室邦交 +10 · 聲譽 +4 · 天下禮法 +1.5' : '進獻賑災策 · 王室邦交 +6 · 聲譽 +2 · 禮法 +1' }
+        { id: 'a', label: '當席定約 · 採辦珍貨', hint: '+140 金 · +120 糧 · 王室邦交 -5 · 聲譽 -1' },
+        { id: 'b', label: '以糧賑畿 · 博取清名', hint: (pNat && pNat.grain >= 120) ? '-120 糧 · 王室邦交 +10 · 聲譽 +4 · 天下禮法 +2' : '-60 金代賑 · 王室邦交 +8 · 聲譽 +3 · 天下禮法 +1' }
       ]
     });
 
