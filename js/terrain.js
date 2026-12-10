@@ -260,6 +260,7 @@ window.LGZ = window.LGZ || {};
         depth: 0.27 + rng() * 0.05
       });
     }
+    state.lakeBasins = lakeBasins;
 
     for (let y = 0; y < gh; y++) {
       const ny = y / gh;

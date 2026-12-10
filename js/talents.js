@@ -505,6 +505,24 @@ window.LGZ = window.LGZ || {};
     const homeNm = homeNd ? (LGZ.getDisplayName ? LGZ.getDisplayName(homeNd) : (homeNd.baseName || '故里')) : '故里';
     const isNomad = t.culture === 'nomad';
 
+    const daySec = LGZ.DAY_SEC || (150 / 90);
+    const totalDays = Math.floor((state.elapsedSec || 0) / daySec);
+    const curSeasonIdx = Math.floor((totalDays % 360) / 90);
+    const sNames = ['春', '夏', '秋', '冬'];
+    const pickSeasonIdx = (yr, txt) => {
+      let sIdx = Math.floor(r() * 4);
+      if (txt) {
+        if (/秋獵|霜降/.test(txt)) sIdx = 2;
+        else if (/風雪/.test(txt)) sIdx = 3;
+      }
+      if (yr >= curYr) sIdx = Math.min(sIdx, curSeasonIdx);
+      return sIdx;
+    };
+    const pushEntry = (yr, txt) => {
+      const sIdx = pickSeasonIdx(yr, txt);
+      entries.push({ yr, sIdx, text: `${dyn}${yr}年${sNames[sIdx]} · ${txt}` });
+    };
+
     const entries = [];
     let originTxt;
     if (isNomad) {
@@ -524,7 +542,7 @@ window.LGZ = window.LGZ || {};
       ];
       originTxt = originByRank[Math.max(0, Math.min(4, t.rankIdx !== null && t.rankIdx !== undefined ? t.rankIdx : 2))];
     }
-    entries.push({ yr: bYr, text: `${dyn}${bYr}年 · ${originTxt}` });
+    pushEntry(bYr, originTxt);
 
     const pickF = (arr) => arr[Math.floor(r() * arr.length)];
     const mkBio = (cat) => {
@@ -580,12 +598,12 @@ window.LGZ = window.LGZ || {};
       let txt = chosenPool[Math.floor(r() * chosenPool.length)];
       if (usedTexts.has(txt)) txt = dipPool[Math.floor(r() * dipPool.length)];
       usedTexts.add(txt);
-      entries.push({ yr, text: `${dyn}${yr}年 · ${txt}` });
+      pushEntry(yr, txt);
     }
 
     if (t.hobby && age >= 24 && r() < 0.55) {
       const hYr = Math.min(curYr, Math.max(bYr + 19, curYr - 1 - Math.floor(r() * 3)));
-      entries.push({ yr: hYr, text: `${dyn}${hYr}年 · 閒暇頗好「${t.hobby.name}」，時人皆以為雅趣` });
+      pushEntry(hYr, `閒暇頗好「${t.hobby.name}」，時人皆以為雅趣`);
     }
 
     if (includeRoleEntry && t.role !== 'idle') {
@@ -595,28 +613,28 @@ window.LGZ = window.LGZ || {};
       if (t.role === 'monarch' && nat) {
         const reignYr = (nat.monarch && nat.monarch.reignStartYear) ? nat.monarch.reignStartYear : Math.max(appMin, curYr - 1 - Math.floor(r() * 6));
         const mTitle = nat.isSuzerain ? '天子' : ((nat.nomadic || nat.isBarbarian) ? (LGZ.getBarbarianRulerTitle ? LGZ.getBarbarianRulerTitle(nat.name) : '大酋') : `${nat.name}君`);
-        entries.push({ yr: reignYr, text: `${dyn}${reignYr}年 · 嗣立為${mTitle}，總攬國政` });
+        pushEntry(reignYr, `嗣立為${mTitle}，總攬國政`);
       } else if (t.role === 'governor') {
         const gNd = t.roleTargetId !== null ? state.nodes[t.roleTargetId] : state.nodes[t.nodeId];
         const gNm = gNd ? (LGZ.getDisplayName ? LGZ.getDisplayName(gNd) : gNd.baseName) : '城邑';
-        entries.push({ yr: appYr, text: `${dyn}${appYr}年 · 受命出任「${gNm}」城主，總理民政賦稅` });
+        pushEntry(appYr, `受命出任「${gNm}」城主，總理民政賦稅`);
       } else if (t.role === 'general') {
         const gLeg = (state.legions || []).find(l => !l.disbanded && (l.id === t.roleTargetId || l.generalId === t.id));
         const lNm = gLeg ? gLeg.name : '本國軍團';
-        entries.push({ yr: appYr, text: `${dyn}${appYr}年 · 拜受將印，統領「${lNm}」` });
+        pushEntry(appYr, `拜受將印，統領「${lNm}」`);
       } else if (t.role === 'envoy') {
-        entries.push({ yr: appYr, text: `${dyn}${appYr}年 · 受命為邦交使節，候命於都城` });
+        pushEntry(appYr, '受命為邦交使節，候命於都城');
       } else if (t.role === 'retainer') {
-        entries.push({ yr: appYr, text: `${dyn}${appYr}年 · 應召入朝，列席國都門客` });
+        pushEntry(appYr, '應召入朝，列席國都門客');
       }
     }
 
-    entries.sort((a, b) => a.yr - b.yr);
+    entries.sort((a, b) => (b.yr - a.yr) || (b.sIdx - a.sIdx));
     const seededLogs = entries.map(e => e.text);
     const keepExisting = includeRoleEntry
       ? (t.logs || []).filter(lg => !seededLogs.includes(lg) && !/拜受.*城主之印|領兵符出任|拜受符節出任外交使節|親理.*城政/.test(lg))
       : (t.logs || []).filter(lg => !seededLogs.includes(lg));
-    t.logs = [...seededLogs, ...keepExisting];
+    t.logs = [...keepExisting, ...seededLogs];
   }
 
   function isTraitActiveForRole(trait, role, isMonarchGoverning, isMonarchGeneral) {

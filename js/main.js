@@ -68,6 +68,9 @@ window.LGZ = window.LGZ || {};
     ritualLaw: 50,
     seasonIdx: 0,
     weather: 'clear',
+    weatherTier: 0,
+    weatherStreak: 0,
+    disaster: null,
     hadWinterSnow: false,
     nextWeatherDay: 24,
     lastRumorAt: -999,
@@ -410,8 +413,8 @@ window.LGZ = window.LGZ || {};
       comps = getComponents();
     }
 
-    const customTrim = (cfg.customNation || '').trim();
-    const customChar = customTrim ? customTrim[0] : '';
+    const customTrim = (cfg.customNation || '').replace(/\s+/g, '');
+    const customChar = customTrim ? Array.from(customTrim)[0] : '';
     const poolChars = Ter.shuffle(LGZ.NATION_CHARS.filter(c => c !== customChar), rng);
     const nations = [];
 
@@ -423,9 +426,9 @@ window.LGZ = window.LGZ || {};
 
       let ch = poolChars[i];
       let fullName = ch + '國';
-      if (i === 0 && customTrim) {
-        ch = customTrim[0];
-        fullName = customTrim.length === 1 ? customTrim + '國' : customTrim;
+      if (i === 0 && customChar) {
+        ch = customChar;
+        fullName = customChar + '國';
       }
 
       const pKeys = (LGZ.MAJOR_PERSONALITIES && LGZ.MAJOR_PERSONALITIES.length) ? LGZ.MAJOR_PERSONALITIES : Object.keys(LGZ.AI_PERSONALITIES);
@@ -637,6 +640,9 @@ window.LGZ = window.LGZ || {};
     state.ritualLaw = scenRitualMap[cfg.scenario] !== undefined ? scenRitualMap[cfg.scenario] : 62;
     state.seasonIdx = 0;
     state.weather = 'clear';
+    state.weatherTier = 0;
+    state.weatherStreak = 0;
+    state.disaster = null;
     state.hadWinterSnow = false;
     state.nextWeatherDay = 24;
     state.lastRumorAt = -999;
@@ -672,6 +678,9 @@ window.LGZ = window.LGZ || {};
       if (savedOverlay.ritualLaw !== undefined) state.ritualLaw = savedOverlay.ritualLaw;
       if (savedOverlay.seasonIdx !== undefined) state.seasonIdx = savedOverlay.seasonIdx;
       if (savedOverlay.weather) state.weather = savedOverlay.weather;
+      if (savedOverlay.weatherTier !== undefined) state.weatherTier = savedOverlay.weatherTier;
+      if (savedOverlay.weatherStreak !== undefined) state.weatherStreak = savedOverlay.weatherStreak;
+      if (savedOverlay.disaster !== undefined) state.disaster = savedOverlay.disaster;
       if (savedOverlay.hadWinterSnow !== undefined) state.hadWinterSnow = !!savedOverlay.hadWinterSnow;
       if (savedOverlay.nextMinorNationDay !== undefined) state.nextMinorNationDay = savedOverlay.nextMinorNationDay;
       if (savedOverlay.minorNationsFormed !== undefined) state.minorNationsFormed = savedOverlay.minorNationsFormed;
@@ -1020,14 +1029,18 @@ window.LGZ = window.LGZ || {};
 
   function getCalendarText() {
     const c = getCalendarInfo();
-    const wName = LGZ.getWeatherEffect ? LGZ.getWeatherEffect(state).name : (LGZ.WEATHER_META[state.weather || 'clear'] || LGZ.WEATHER_META.clear).name;
-    return `${c.dyn}${c.absYear}年 ${c.season}·${wName}`;
+    const eff = LGZ.getWeatherEffect ? LGZ.getWeatherEffect(state) : null;
+    const wName = eff ? eff.name : (LGZ.WEATHER_META[state.weather || 'clear'] || LGZ.WEATHER_META.clear).name;
+    const dTag = (eff && eff.disasterShort) ? `·${eff.disasterShort}` : '';
+    return `${c.dyn}${c.absYear}年 ${c.season}·${wName}${dTag}`;
   }
 
   function getCalendarHtml() {
     const c = getCalendarInfo();
-    const wName = LGZ.getWeatherEffect ? LGZ.getWeatherEffect(state).name : (LGZ.WEATHER_META[state.weather || 'clear'] || LGZ.WEATHER_META.clear).name;
-    return `<span class="dyn-char${c.isChaos ? ' chaos' : ''}">${c.dyn}</span> ${c.absYear}年 ${c.season}·${wName}`;
+    const eff = LGZ.getWeatherEffect ? LGZ.getWeatherEffect(state) : null;
+    const wName = eff ? eff.name : (LGZ.WEATHER_META[state.weather || 'clear'] || LGZ.WEATHER_META.clear).name;
+    const dTag = (eff && eff.disasterShort) ? `<span style="color:var(--cinnabar);font-weight:700;">·${eff.disasterShort}</span>` : '';
+    return `<span class="dyn-char${c.isChaos ? ' chaos' : ''}">${c.dyn}</span> ${c.absYear}年 ${c.season}·${wName}${dTag}`;
   }
 
   function addChronicle(text, major) {
@@ -1041,23 +1054,19 @@ window.LGZ = window.LGZ || {};
     const daySec = LGZ.DAY_SEC || (150 / 90);
     const totalDays = Math.floor(state.elapsedSec / daySec);
     const newSeason = Math.floor((totalDays % 360) / 90);
-    const rollForSeason = (s) => {
-      if (s === 0) return Math.random() < 0.45 ? 'rain' : 'clear';
-      if (s === 1) return Math.random() < 0.25 ? 'rain' : 'clear';
-      if (s === 2) return Math.random() < 0.28 ? 'rain' : 'clear';
-      return Math.random() < 0.60 ? 'snow' : 'clear';
-    };
     if (newSeason !== state.seasonIdx) {
       state.seasonIdx = newSeason;
       if (newSeason === 0 && totalDays > 0 && state.running) {
         try { Eco.saveToSlot('auto', state, cfg); } catch (_) {}
       }
       if (newSeason === 1) state.hadWinterSnow = false;
-      state.weather = rollForSeason(newSeason);
-      if (newSeason === 3 && state.weather === 'snow') state.hadWinterSnow = true;
+      const stepRes = LGZ.stepWeatherMarkov ? LGZ.stepWeatherMarkov(state) : { changed: false, disasterChanged: false };
       state.nextWeatherDay = totalDays + 45;
       const eff = LGZ.getWeatherEffect ? LGZ.getWeatherEffect(state) : null;
-      if (newSeason === 0 && state.hadWinterSnow) {
+      if (stepRes.disasterChanged && stepRes.nextDisaster && eff && eff.disasterName) {
+        pushEvent({ title: `天降災異「${eff.disasterName}」 · ${eff.desc}`, severity: 'important', groupKey: 'weather_disaster' });
+        addChronicle(`天時異變，${eff.disasterName}。`, false);
+      } else if (newSeason === 0 && state.hadWinterSnow) {
         pushEvent({ title: '瑞雪兆豐年，開春農田產糧額外 +8%', severity: 'world', groupKey: 'weather_shift' });
       } else if (newSeason === 2 && eff) {
         pushEvent({ title: `時入秋收 · ${eff.desc}`, severity: 'world', groupKey: 'weather_shift' });
@@ -1066,14 +1075,16 @@ window.LGZ = window.LGZ || {};
       }
     } else if (totalDays >= (state.nextWeatherDay || 45)) {
       state.nextWeatherDay = totalDays + 45;
-      const prevW = state.weather;
-      state.weather = rollForSeason(state.seasonIdx);
-      if (state.seasonIdx === 3 && state.weather === 'snow') state.hadWinterSnow = true;
-      if (state.weather !== prevW && LGZ.getWeatherEffect) {
-        const eff = LGZ.getWeatherEffect(state);
-        if (state.weather === 'rain' || state.weather === 'snow') {
-          pushEvent({ title: `天時轉為「${eff.name}」 · ${eff.desc}`, severity: 'world', groupKey: 'weather_shift' });
-        }
+      const stepRes = LGZ.stepWeatherMarkov ? LGZ.stepWeatherMarkov(state) : { changed: false, disasterChanged: false };
+      const eff = LGZ.getWeatherEffect ? LGZ.getWeatherEffect(state) : null;
+      if (stepRes.disasterChanged && stepRes.nextDisaster && eff && eff.disasterName) {
+        pushEvent({ title: `天降災異「${eff.disasterName}」 · ${eff.desc}`, severity: 'important', groupKey: 'weather_disaster' });
+        addChronicle(`天時異變，${eff.disasterName}。`, false);
+      } else if (stepRes.disasterChanged && !stepRes.nextDisaster && stepRes.prevDisaster) {
+        const prevMeta = LGZ.DISASTER_META && LGZ.DISASTER_META[stepRes.prevDisaster];
+        if (prevMeta) pushEvent({ title: `「${prevMeta.name}」漸息，天時轉為${eff ? eff.name : '和暢'}`, severity: 'world', groupKey: 'weather_shift' });
+      } else if (stepRes.changed && eff && Math.abs(stepRes.nextTier) >= 1) {
+        pushEvent({ title: `天時轉為「${eff.name}」 · ${eff.desc}`, severity: 'world', groupKey: 'weather_shift' });
       }
     }
   }
@@ -3538,7 +3549,7 @@ window.LGZ = window.LGZ || {};
     const maxCamps = Math.floor((LGZ.LEGION_RULES.maxSize || 2000) / stepSz);
     if (!spec.camps) spec.camps = { inf: 1, arc: 1, cav: 0, siege: 0, elite: 0 };
     const camps = spec.camps;
-    const uKeys = (Mil.UNIT_KEYS || ['inf', 'arc', 'cav', 'siege', 'elite']);
+    const uKeys = (Mil.UNIT_KEYS || ['inf', 'arc', 'siege', 'cav', 'elite']);
     const sumCamps = () => uKeys.reduce((s, k) => s + (camps[k] || 0), 0);
     const totCamps = sumCamps();
     const totTroops = totCamps * stepSz;
@@ -3625,7 +3636,7 @@ window.LGZ = window.LGZ || {};
         renderPopover();
       });
       row.querySelector('[data-d="1"]').addEventListener('click', () => {
-        if (!ulk.ok || totCamps >= maxCamps) return;
+        if (!isUnlocked || totCamps >= maxCamps) return;
         Sound.click();
         camps[k] = (camps[k] || 0) + 1;
         renderPopover();
@@ -3890,10 +3901,11 @@ window.LGZ = window.LGZ || {};
       pop.appendChild(stNote);
     }
 
-    const cavShort = (nat && nat.isBarbarian) ? '騎' : '車';
+    const lNatComp = l.nationId >= 0 ? state.nations[l.nationId] : null;
+    const cavShort = (lNatComp && lNatComp.isBarbarian) ? '騎' : '車';
     const compRow = document.createElement('div');
     compRow.style.cssText = 'font-size:11px;font-family:var(--mono);color:var(--ink-secondary);display:flex;justify-content:space-between;background:rgba(255,255,255,0.5);padding:5px 8px;border-radius:8px;';
-    compRow.innerHTML = `<span>步 ${Math.floor(l.troops.inf || 0)}</span><span>弓 ${Math.floor(l.troops.arc || 0)}</span><span>${cavShort} ${Math.floor(l.troops.cav || 0)}</span><span>械 ${Math.floor(l.troops.siege || 0)}</span><span>銳 ${Math.floor(l.troops.elite || 0)}</span>`;
+    compRow.innerHTML = `<span>步 ${Math.floor(l.troops.inf || 0)}</span><span>弓 ${Math.floor(l.troops.arc || 0)}</span><span>械 ${Math.floor(l.troops.siege || 0)}</span><span>${cavShort} ${Math.floor(l.troops.cav || 0)}</span><span>銳 ${Math.floor(l.troops.elite || 0)}</span>`;
     pop.appendChild(compRow);
 
     if (l.isRoyalGuard) {
@@ -4007,7 +4019,7 @@ window.LGZ = window.LGZ || {};
     const l = state.legions.find(x => x.id === legionId && !x.disbanded && x.nationId === state.playerNationId);
     if (!l) return;
     const stepSz = LGZ.LEGION_RULES.stepSize || 250;
-    const uKeys = Mil.UNIT_KEYS || ['inf', 'arc', 'cav', 'siege', 'elite'];
+    const uKeys = Mil.UNIT_KEYS || ['inf', 'arc', 'siege', 'cav', 'elite'];
     const camps = {
       inf: Math.round((l.targetComp?.inf || 0) / stepSz),
       arc: Math.round((l.targetComp?.arc || 0) / stepSz),
@@ -4324,7 +4336,7 @@ window.LGZ = window.LGZ || {};
 
     const atkLegs = state.legions.filter(l => !l.disbanded && l.nationId === b.atkId && l.nodeId === nodeId && l.targetNodeId === null);
     const defLegs = state.legions.filter(l => !l.disbanded && l.nationId === b.defId && l.nodeId === nodeId && l.targetNodeId === null);
-    const uKeys = Mil.UNIT_KEYS || ['inf', 'arc', 'cav', 'siege', 'elite'];
+    const uKeys = Mil.UNIT_KEYS || ['inf', 'arc', 'siege', 'cav', 'elite'];
     const sumL = (list) => list.reduce((a, l) => {
       for (const k of uKeys) a[k] += (l.troops[k] || 0);
       return a;
@@ -4421,7 +4433,7 @@ window.LGZ = window.LGZ || {};
 
     const atkLegs = state.legions.filter(l => !l.disbanded && l.nationId === b.atkId && l.nodeId === nodeId && l.targetNodeId === null);
     const defLegs = state.legions.filter(l => !l.disbanded && l.nationId === b.defId && l.nodeId === nodeId && l.targetNodeId === null);
-    const uKeys = Mil.UNIT_KEYS || ['inf', 'arc', 'cav', 'siege', 'elite'];
+    const uKeys = Mil.UNIT_KEYS || ['inf', 'arc', 'siege', 'cav', 'elite'];
     const sumL = (list) => list.reduce((a, l) => {
       for (const k of uKeys) a[k] += (l.troops[k] || 0);
       return a;
@@ -6942,7 +6954,20 @@ window.LGZ = window.LGZ || {};
     bindOptGroup('opt-fog', 'fog', false);
     bindOptGroup('opt-ai-diff', 'aiDifficulty', false);
     bindOptGroup('opt-lucky', 'luckyNations', false);
-    document.getElementById('custom-nation-input').addEventListener('input', (e) => { cfg.customNation = e.target.value; });
+    const customNationEl = document.getElementById('custom-nation-input');
+    if (customNationEl) {
+      const clampOneChar = (el) => {
+        const clean = (el.value || '').replace(/\s+/g, '');
+        const one = clean ? Array.from(clean)[0] : '';
+        if (el.value !== one) el.value = one;
+        cfg.customNation = one;
+      };
+      customNationEl.addEventListener('input', (e) => {
+        if (e.isComposing) return;
+        clampOneChar(e.target);
+      });
+      customNationEl.addEventListener('compositionend', (e) => clampOneChar(e.target));
+    }
 
     // Two-Stage Launch Screen Controls
     const heroEl = document.getElementById('launch-hero');

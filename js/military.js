@@ -5,7 +5,7 @@ window.LGZ = window.LGZ || {};
 
   const U = LGZ.UNITS;
   const R = LGZ.LEGION_RULES;
-  const UNIT_KEYS = ['inf', 'arc', 'cav', 'siege', 'elite'];
+  const UNIT_KEYS = ['inf', 'arc', 'siege', 'cav', 'elite'];
   let nextLegionId = 1;
 
   function syncIds(state) {
@@ -41,17 +41,14 @@ window.LGZ = window.LGZ || {};
     return armLvl >= req;
   }
 
-  // Returns speed multiplier (>0 if allowed, 0 if blocked)
+  // Returns speed multiplier (>0 if allowed, 0 if blocked — strictly requires local Barracks)
   function getRecruitSpeedMul(state, nationId, node) {
     if (!node || node.ownerId !== nationId || state.battles[node.id]) return 0;
     const bLvl = getBarracksLevel(node);
+    if (bLvl <= 0) return 0;
     const acMul = LGZ.Economy.getAcademyMul(node);
     const govMul = LGZ.Talents ? Math.max(0.6, 1 + (LGZ.Talents.getCityGovMods(state, node).recruitPct || 0)) : 1;
-    if (bLvl > 0) return (1.0 + (bLvl - 1) * 0.15) * acMul * govMul;
-    // Fallback: if nation has 0 barracks nationwide, Capital can recruit/reinforce at half speed!
-    const nat = state.nations[nationId];
-    if (nat && nat.capitalId === node.id && !nationHasAnyBarracks(state, nationId)) return 0.5 * acMul * govMul;
-    return 0;
+    return (1.0 + (bLvl - 1) * 0.15) * acMul * govMul;
   }
 
   function ensureSkills(legion) {
@@ -1258,7 +1255,9 @@ window.LGZ = window.LGZ || {};
         const e = state.edges[l.edgeIdx];
         const a = state.nodes[e.a], b = state.nodes[e.b];
         const dist = Math.max(120, Math.hypot(a.x - b.x, a.y - b.y));
-        const weatherSpd = (wEff && wEff.marchMul) ? wEff.marchMul : 1.0;
+        const weatherSpd = (e.style === 'mountain' && wEff && wEff.mountainMarchMul)
+          ? wEff.mountainMarchMul
+          : ((wEff && wEff.marchMul) ? wEff.marchMul : 1.0);
         // v1.3.0: Posthouse (驛站) boosts march speed along owned road segments (+10%/lv)
         let postBoost = 1.0;
         if (LGZ.Economy && LGZ.Economy.getNodePosthouseLvl) {

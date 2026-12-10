@@ -391,7 +391,7 @@ window.LGZ = window.LGZ || {};
       ctx.beginPath(); ctx.arc(Math.sin(tSec * 1.5 + n.id) * 2.5, sy, 2.5, 0, Math.PI * 2); ctx.fill();
     }
 
-    // Frosted Glass Nameplate Pill (Priority: 京 > 畿 > 都)
+    // Nameplate Pill
     const seatChar = royalSeat === 'jing' ? '京' : (royalSeat === 'ji' ? '畿' : (isCapital ? '都' : null));
     const label = LGZ.getDisplayName(n);
     ctx.font = `600 ${n.level >= 3 || hasSeatMarker ? 12.5 : 11.5}px "Noto Serif TC", serif`;
@@ -1092,23 +1092,47 @@ window.LGZ = window.LGZ || {};
     for (let y = minGY; y <= maxGY; y += gStep) { ctx.beginPath(); ctx.moveTo(minGX, y); ctx.lineTo(maxGX, y); ctx.stroke(); }
     ctx.restore();
 
-    // Smoothly interpolate visual weather & seasonal landscape weights (slow 8-12s transitions)
-    const wv = state.weatherVisual || (state.weatherVisual = { snowCover: 0, autumnMix: 0, winterMix: 0, rainAlpha: 0, snowAlpha: 0, cloudDark: 0 });
+    // Smoothly interpolate visual weather, seasonal landscape, disaster & ritual-law lighting weights
+    const wv = state.weatherVisual || (state.weatherVisual = {
+      snowCover: 0, autumnMix: 0, winterMix: 0, droughtMix: 0, floodMix: 0,
+      rainAlpha: 0, snowAlpha: 0, stormAlpha: 0, cloudDark: 0,
+      ritualDusk: 0, ritualGloom: 0, nightMix: 0,
+      locustAlpha: 0, wildfireAlpha: 0, plagueAlpha: 0, blizzardAlpha: 0
+    });
     const sIdx = state.seasonIdx || 0;
     const wType = state.weather || 'clear';
-    const lerpRate = 0.012;
-    const tgtSnowCover = sIdx === 3 ? (wType === 'snow' ? 0.92 : 0.52) : (sIdx === 0 ? 0.08 : 0);
+    const wTier = (state.weatherTier !== undefined && state.weatherTier !== null) ? state.weatherTier : 0;
+    const dis = state.disaster || null;
+    const ritNow = state.ritualLaw !== undefined ? state.ritualLaw : 50;
+    const lerpRate = 0.014;
+    const tgtSnowCover = sIdx === 3 ? (wType === 'snow' ? (wTier >= 2 ? 0.96 : 0.78) : 0.45) : (sIdx === 0 ? 0.06 : 0);
     const tgtAutumn = sIdx === 2 ? 1.0 : 0;
     const tgtWinter = sIdx === 3 ? 1.0 : 0;
-    const tgtRain = wType === 'rain' ? 1.0 : 0;
-    const tgtSnow = wType === 'snow' ? 1.0 : 0;
-    const tgtCloudDark = (wType === 'rain' || wType === 'snow') ? 1.0 : 0;
-    wv.snowCover += (tgtSnowCover - wv.snowCover) * lerpRate;
-    wv.autumnMix += (tgtAutumn - wv.autumnMix) * lerpRate;
-    wv.winterMix += (tgtWinter - wv.winterMix) * lerpRate;
-    wv.rainAlpha += (tgtRain - wv.rainAlpha) * 0.025;
-    wv.snowAlpha += (tgtSnow - wv.snowAlpha) * 0.025;
-    wv.cloudDark += (tgtCloudDark - wv.cloudDark) * 0.02;
+    const tgtDrought = wTier <= -2 ? 1.0 : (wTier === -1 ? 0.35 : 0);
+    const tgtFlood = (wType === 'storm' || (wTier >= 2 && sIdx !== 3)) ? 1.0 : (wType === 'rain' ? 0.40 : 0);
+    const tgtRain = (wType === 'rain' || wType === 'storm') ? (wType === 'storm' ? 1.35 : 0.85) : 0;
+    const tgtSnow = wType === 'snow' ? (wTier >= 2 ? 1.25 : 0.85) : 0;
+    const tgtStorm = wType === 'storm' ? 1.0 : 0;
+    const tgtCloudDark = (wType === 'storm' || dis === 'blizzard') ? 1.2 : ((wType === 'rain' || wType === 'snow') ? 0.85 : 0);
+    const tgtDusk = (ritNow >= 40 && ritNow < 60) ? 1.0 : 0;
+    const tgtGloom = (ritNow >= 20 && ritNow < 40) ? 1.0 : 0;
+    const tgtNight = ritNow < 20 ? 1.0 : 0;
+    wv.snowCover += (tgtSnowCover - (wv.snowCover || 0)) * lerpRate;
+    wv.autumnMix += (tgtAutumn - (wv.autumnMix || 0)) * lerpRate;
+    wv.winterMix += (tgtWinter - (wv.winterMix || 0)) * lerpRate;
+    wv.droughtMix = (wv.droughtMix || 0) + (tgtDrought - (wv.droughtMix || 0)) * lerpRate;
+    wv.floodMix = (wv.floodMix || 0) + (tgtFlood - (wv.floodMix || 0)) * lerpRate;
+    wv.rainAlpha += (tgtRain - (wv.rainAlpha || 0)) * 0.025;
+    wv.snowAlpha += (tgtSnow - (wv.snowAlpha || 0)) * 0.025;
+    wv.stormAlpha = (wv.stormAlpha || 0) + (tgtStorm - (wv.stormAlpha || 0)) * 0.025;
+    wv.cloudDark += (tgtCloudDark - (wv.cloudDark || 0)) * 0.02;
+    wv.ritualDusk = (wv.ritualDusk || 0) + (tgtDusk - (wv.ritualDusk || 0)) * 0.015;
+    wv.ritualGloom = (wv.ritualGloom || 0) + (tgtGloom - (wv.ritualGloom || 0)) * 0.015;
+    wv.nightMix = (wv.nightMix || 0) + (tgtNight - (wv.nightMix || 0)) * 0.015;
+    wv.locustAlpha = (wv.locustAlpha || 0) + ((dis === 'locust' ? 1 : 0) - (wv.locustAlpha || 0)) * 0.025;
+    wv.wildfireAlpha = (wv.wildfireAlpha || 0) + ((dis === 'wildfire' ? 1 : 0) - (wv.wildfireAlpha || 0)) * 0.025;
+    wv.plagueAlpha = (wv.plagueAlpha || 0) + ((dis === 'plague' ? 1 : 0) - (wv.plagueAlpha || 0)) * 0.025;
+    wv.blizzardAlpha = (wv.blizzardAlpha || 0) + ((dis === 'blizzard' ? 1 : 0) - (wv.blizzardAlpha || 0)) * 0.025;
 
     if (state.offscreen) ctx.drawImage(state.offscreen, 0, 0);
     if (state.snowOverlay && wv.snowCover > 0.015) {
@@ -1118,9 +1142,61 @@ window.LGZ = window.LGZ || {};
       ctx.restore();
     }
 
-    // 1) Breathing Forest Canopies (Seasonal Foliage Shift, Autumn Gold/Maple, Winter Bare & Snow Caps)
+    // 0b) Dynamic River & Lake Terrain Visuals (Drought Sandbanks / Flood Swell / Winter Ice Sheen)
+    const freezeMix = Math.max(0, Math.min(1, (wv.snowCover - 0.35) * 1.45 + wv.blizzardAlpha * 0.55));
+    if ((wv.droughtMix > 0.08 || wv.floodMix > 0.08 || freezeMix > 0.08) && (state.rivers || state.lakeBasins)) {
+      ctx.save();
+      if (state.rivers && state.rivers.length) {
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (const rv of state.rivers) {
+          const pts = rv.pts || rv;
+          if (!Array.isArray(pts) || pts.length < 3) continue;
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+          if (wv.droughtMix > 0.08 && freezeMix < 0.25) {
+            ctx.strokeStyle = `rgba(202, 180, 134, ${(0.34 * wv.droughtMix).toFixed(3)})`;
+            ctx.lineWidth = 6.2;
+            ctx.stroke();
+          } else if (wv.floodMix > 0.08 && freezeMix < 0.25) {
+            ctx.strokeStyle = `rgba(56, 106, 132, ${(0.32 * wv.floodMix).toFixed(3)})`;
+            ctx.lineWidth = 8.4;
+            ctx.stroke();
+          }
+          if (freezeMix > 0.08) {
+            ctx.strokeStyle = `rgba(226, 240, 250, ${(0.56 * freezeMix).toFixed(3)})`;
+            ctx.lineWidth = 5.4;
+            ctx.stroke();
+          }
+        }
+      }
+      if (state.lakeBasins && state.lakeBasins.length) {
+        const W = state.worldW || 2400, H = state.worldH || 1600;
+        for (const lb of state.lakeBasins) {
+          const lx = lb.nx * W, ly = lb.ny * H, rx = lb.rx * W * 0.62, ry = lb.ry * H * 0.62;
+          ctx.save();
+          ctx.translate(lx, ly); ctx.rotate(lb.rot || 0);
+          if (wv.droughtMix > 0.08 && freezeMix < 0.25) {
+            ctx.strokeStyle = `rgba(204, 182, 138, ${(0.38 * wv.droughtMix).toFixed(3)})`;
+            ctx.lineWidth = 7.5;
+            ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+          } else if (wv.floodMix > 0.08 && freezeMix < 0.25) {
+            ctx.fillStyle = `rgba(54, 102, 128, ${(0.20 * wv.floodMix).toFixed(3)})`;
+            ctx.beginPath(); ctx.ellipse(0, 0, rx * 1.12, ry * 1.12, 0, 0, Math.PI * 2); ctx.fill();
+          }
+          if (freezeMix > 0.08) {
+            ctx.fillStyle = `rgba(228, 242, 252, ${(0.42 * freezeMix).toFixed(3)})`;
+            ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.96, ry * 0.96, 0, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+    }
+
+    // 1) Breathing Forest Canopies (Seasonal Foliage Shift, Drought Parched, Flood Lush, Winter Snow Caps)
     for (const c of state.liveCanopies) {
-      const swayX = Math.sin(tSec * 0.95 + c.phase + c.x * 0.006) * (1.5 + wv.rainAlpha * 0.9);
+      const swayX = Math.sin(tSec * 0.95 + c.phase + c.x * 0.006) * (1.5 + wv.rainAlpha * 0.9 + wv.blizzardAlpha * 1.4);
       const swayY = Math.cos(tSec * 0.72 + c.phase) * 0.8;
       const latBias = 1 - (c.ny || 0.5);
       if (c.pine) {
@@ -1141,6 +1217,17 @@ window.LGZ = window.LGZ || {};
       } else {
         let rCol = 118, gCol = 160, bCol = 118, aCol = 0.28;
         if (sIdx === 0) { rCol = 132; gCol = 176; bCol = 114; aCol = 0.30; }
+        if (wv.floodMix > 0.05 && wv.winterMix < 0.3) {
+          rCol = Math.round(rCol - 18 * wv.floodMix);
+          gCol = Math.round(gCol + 14 * wv.floodMix);
+          bCol = Math.round(bCol - 8 * wv.floodMix);
+        }
+        if (wv.droughtMix > 0.05) {
+          const mD = Math.min(1, wv.droughtMix * 0.85);
+          rCol = Math.round(rCol + (176 - rCol) * mD);
+          gCol = Math.round(gCol + (152 - gCol) * mD);
+          bCol = Math.round(bCol + (92 - bCol) * mD);
+        }
         if (wv.autumnMix > 0.03) {
           const hs = c.hueShift !== undefined ? c.hueShift : 0.5;
           const tR = hs < 0.45 ? 204 : (hs < 0.8 ? 186 : 168);
@@ -1645,7 +1732,11 @@ window.LGZ = window.LGZ || {};
 
     ctx.restore();
 
-    // 11) Screen-space Layered Weather & Seasonal Atmosphere (Smooth Fade-in/out + Parallax)
+    // 11) Screen-space Layered Weather, Seasonal Atmosphere, Disasters & Ritual-Law Lighting
+    if (wv.droughtMix > 0.03) {
+      ctx.fillStyle = `rgba(214, 174, 108, ${(0.075 * wv.droughtMix).toFixed(3)})`;
+      ctx.fillRect(0, 0, vw, vh);
+    }
     if (wv.autumnMix > 0.02) {
       ctx.fillStyle = `rgba(255, 234, 186, ${(0.055 * wv.autumnMix).toFixed(3)})`;
       ctx.fillRect(0, 0, vw, vh);
@@ -1655,53 +1746,131 @@ window.LGZ = window.LGZ || {};
       ctx.fillRect(0, 0, vw, vh);
     }
     if (wv.rainAlpha > 0.02) {
-      ctx.fillStyle = `rgba(110, 134, 152, ${(0.065 * wv.rainAlpha).toFixed(3)})`;
+      const rA = Math.min(1.4, wv.rainAlpha);
+      ctx.fillStyle = `rgba(98, 122, 142, ${(0.068 * rA).toFixed(3)})`;
       ctx.fillRect(0, 0, vw, vh);
       ctx.save();
+      const farCnt = wv.stormAlpha > 0.25 ? 68 : 45;
+      const nearCnt = wv.stormAlpha > 0.25 ? 74 : 48;
+      const windX = wv.stormAlpha > 0.25 ? 11 : 5;
       // Far light rain layer
-      ctx.strokeStyle = `rgba(148, 178, 198, ${(0.20 * wv.rainAlpha).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(148, 178, 198, ${(0.20 * Math.min(1.2, rA)).toFixed(3)})`;
       ctx.lineWidth = 0.85;
-      for (let i = 0; i < 45; i++) {
-        const rx = ((i * 191 + tSec * 165) % (vw + 60)) - 30;
-        const ry = ((i * 263 + tSec * 310) % (vh + 60)) - 30;
-        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 5, ry + 13); ctx.stroke();
+      for (let i = 0; i < farCnt; i++) {
+        const rx = ((i * 191 + tSec * (165 + wv.stormAlpha * 95)) % (vw + 60)) - 30;
+        const ry = ((i * 263 + tSec * (310 + wv.stormAlpha * 110)) % (vh + 60)) - 30;
+        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - windX, ry + 14); ctx.stroke();
       }
       // Near rain streaks
-      ctx.strokeStyle = `rgba(124, 160, 182, ${(0.32 * wv.rainAlpha).toFixed(3)})`;
-      ctx.lineWidth = 1.2;
-      for (let i = 0; i < 48; i++) {
-        const rx = ((i * 173 + tSec * 255) % (vw + 60)) - 30;
-        const ry = ((i * 251 + tSec * 440) % (vh + 60)) - 30;
-        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 8, ry + 20); ctx.stroke();
+      ctx.strokeStyle = `rgba(120, 156, 178, ${(0.32 * Math.min(1.2, rA)).toFixed(3)})`;
+      ctx.lineWidth = 1.2 + wv.stormAlpha * 0.35;
+      for (let i = 0; i < nearCnt; i++) {
+        const rx = ((i * 173 + tSec * (255 + wv.stormAlpha * 130)) % (vw + 60)) - 30;
+        const ry = ((i * 251 + tSec * (440 + wv.stormAlpha * 150)) % (vh + 60)) - 30;
+        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - (windX + 3), ry + 21); ctx.stroke();
       }
       // Subtle ground/water rain ripples
-      ctx.strokeStyle = `rgba(225, 240, 248, ${(0.24 * wv.rainAlpha).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(225, 240, 248, ${(0.24 * Math.min(1.15, rA)).toFixed(3)})`;
       ctx.lineWidth = 0.8;
       for (let i = 0; i < 14; i++) {
         const phase = (tSec * 1.4 + i * 0.37) % 1;
         const px = ((i * 317 + Math.floor(tSec * 1.4 + i * 0.37) * 97) % vw);
         const py = ((i * 223 + Math.floor(tSec * 1.4 + i * 0.37) * 71) % vh);
-        ctx.globalAlpha = (1 - phase) * wv.rainAlpha * 0.45;
+        ctx.globalAlpha = (1 - phase) * Math.min(1.1, rA) * 0.45;
         ctx.beginPath(); ctx.ellipse(px, py, 2 + phase * 9, 1 + phase * 4.5, 0, 0, Math.PI * 2); ctx.stroke();
       }
       ctx.restore();
     }
     if (wv.snowAlpha > 0.02) {
+      const sA = Math.min(1.3, wv.snowAlpha);
+      const gust = 1 + wv.blizzardAlpha * 2.6;
+      const flakeCnt = wv.blizzardAlpha > 0.2 ? 104 : 72;
       ctx.save();
-      for (let i = 0; i < 72; i++) {
+      for (let i = 0; i < flakeCnt; i++) {
         const near = i % 3 === 0;
-        const spdY = near ? (42 + (i % 4) * 7) : (22 + (i % 4) * 5);
-        const sx = ((i * 197 + Math.sin(tSec * (near ? 0.9 : 0.55) + i) * (near ? 34 : 20) + tSec * (near ? 24 : 14)) % (vw + 24)) - 12;
+        const spdY = (near ? (42 + (i % 4) * 7) : (22 + (i % 4) * 5)) * (1 + wv.blizzardAlpha * 0.65);
+        const sx = ((i * 197 + Math.sin(tSec * (near ? 0.9 : 0.55) + i) * (near ? 34 : 20) + tSec * (near ? 24 : 14) * gust) % (vw + 24)) - 12;
         const sy = ((i * 239 + tSec * spdY) % (vh + 24)) - 12;
-        ctx.fillStyle = `rgba(255, 255, 255, ${((near ? 0.78 : 0.46) * wv.snowAlpha).toFixed(3)})`;
+        ctx.fillStyle = `rgba(255, 255, 255, ${((near ? 0.78 : 0.46) * Math.min(1.15, sA)).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(sx, sy, near ? (1.8 + (i % 3) * 0.65) : (1.1 + (i % 2) * 0.5), 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
+
+    // 11b) 4 Seasonal Secondary Disasters VFX
+    if (wv.locustAlpha > 0.03) {
+      ctx.save();
+      ctx.fillStyle = `rgba(128, 102, 54, ${(0.08 * wv.locustAlpha).toFixed(3)})`;
+      ctx.fillRect(0, 0, vw, vh);
+      for (let i = 0; i < 64; i++) {
+        const lx = ((i * 181 + tSec * (145 + (i % 5) * 28)) % (vw + 40)) - 20;
+        const ly = ((i * 227 + Math.sin(tSec * 4.5 + i) * 18 + tSec * (28 + (i % 3) * 12)) % (vh + 40)) - 20;
+        ctx.fillStyle = `rgba(62, 46, 26, ${((0.36 + (i % 3) * 0.14) * wv.locustAlpha).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(lx, ly, 3.2 + (i % 2), 1.2, 0.25 + Math.sin(tSec * 14 + i) * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    if (wv.wildfireAlpha > 0.03) {
+      // Visual-only ember glow & drifting sparks (never damages buildings)
+      ctx.save();
+      const fg = ctx.createLinearGradient(0, vh * 0.55, 0, vh);
+      fg.addColorStop(0, 'rgba(196, 84, 34, 0)');
+      fg.addColorStop(1, `rgba(196, 84, 34, ${(0.14 * wv.wildfireAlpha).toFixed(3)})`);
+      ctx.fillStyle = fg;
+      ctx.fillRect(0, vh * 0.55, vw, vh * 0.45);
+      for (let i = 0; i < 42; i++) {
+        const ex = ((i * 229 + Math.sin(tSec * 1.4 + i) * 32 + tSec * 22) % (vw + 24)) - 12;
+        const ey = vh - (((i * 197 + tSec * (38 + (i % 4) * 14)) % (vh + 24)) - 12);
+        const flicker = 0.55 + Math.sin(tSec * 8 + i * 2.1) * 0.45;
+        ctx.fillStyle = i % 3 === 0
+          ? `rgba(255, 206, 92, ${(0.72 * flicker * wv.wildfireAlpha).toFixed(3)})`
+          : `rgba(232, 102, 42, ${(0.64 * flicker * wv.wildfireAlpha).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(ex, ey, 1.3 + (i % 3) * 0.55, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    if (wv.plagueAlpha > 0.03) {
+      ctx.save();
+      const pg = ctx.createRadialGradient(vw * 0.5, vh * 0.5, Math.min(vw, vh) * 0.22, vw * 0.5, vh * 0.5, Math.max(vw, vh) * 0.72);
+      pg.addColorStop(0, 'rgba(68, 118, 106, 0)');
+      pg.addColorStop(1, `rgba(68, 118, 106, ${(0.16 * wv.plagueAlpha).toFixed(3)})`);
+      ctx.fillStyle = pg;
+      ctx.fillRect(0, 0, vw, vh);
+      for (let i = 0; i < 12; i++) {
+        const mx = ((i * 263 + tSec * 14) % (vw + 180)) - 90;
+        const my = ((i * 179 + Math.sin(tSec * 0.45 + i) * 26) % vh);
+        const mr = 64 + (i % 4) * 22;
+        const mg = ctx.createRadialGradient(mx, my, 8, mx, my, mr);
+        mg.addColorStop(0, `rgba(94, 148, 132, ${(0.11 * wv.plagueAlpha).toFixed(3)})`);
+        mg.addColorStop(1, 'rgba(94, 148, 132, 0)');
+        ctx.fillStyle = mg;
+        ctx.beginPath(); ctx.ellipse(mx, my, mr * 1.45, mr * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    if (wv.blizzardAlpha > 0.03) {
+      ctx.save();
+      const bg = ctx.createRadialGradient(vw * 0.5, vh * 0.5, Math.min(vw, vh) * 0.28, vw * 0.5, vh * 0.5, Math.max(vw, vh) * 0.76);
+      bg.addColorStop(0, 'rgba(220, 236, 248, 0)');
+      bg.addColorStop(1, `rgba(214, 232, 246, ${(0.34 * wv.blizzardAlpha).toFixed(3)})`);
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, vw, vh);
+      ctx.strokeStyle = `rgba(240, 248, 255, ${(0.22 * wv.blizzardAlpha).toFixed(3)})`;
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 24; i++) {
+        const wx = ((i * 241 + tSec * 390) % (vw + 120)) - 60;
+        const wy = ((i * 173 + tSec * 75) % (vh + 40)) - 20;
+        ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + 48, wy + 8); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     // Subtle seasonal drifting petals (Spring clear) or autumn leaves (Autumn)
-    if (sIdx === 0 && wv.rainAlpha < 0.35) {
+    if (sIdx === 0 && wv.rainAlpha < 0.35 && wv.locustAlpha < 0.25) {
       ctx.save();
       for (let i = 0; i < 14; i++) {
         const px = ((i * 271 + Math.sin(tSec * 0.6 + i) * 42 + tSec * 28) % (vw + 24)) - 12;
@@ -1720,6 +1889,180 @@ window.LGZ = window.LGZ || {};
       }
       ctx.restore();
     }
+
+    // 11c) 4-Tier Ritual Law Map Lighting (60+ Daylight / 40-59 Slanted Dusk / 20-39 Smoky Crimson Dusk / 0-19 Ash-Ink Desolation + Embers)
+    if (wv.ritualDusk > 0.02) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillStyle = `rgba(246, 212, 156, ${(0.36 * wv.ritualDusk).toFixed(3)})`;
+      ctx.fillRect(0, 0, vw, vh);
+      ctx.globalCompositeOperation = 'source-over';
+      // Slanted evening-sun directional wash (warm apricot-gold from west fading to rose-amber east)
+      const sunG = ctx.createLinearGradient(0, 0, vw, vh * 0.85);
+      sunG.addColorStop(0, `rgba(236, 152, 66, ${(0.15 * wv.ritualDusk).toFixed(3)})`);
+      sunG.addColorStop(0.55, `rgba(216, 134, 68, ${(0.06 * wv.ritualDusk).toFixed(3)})`);
+      sunG.addColorStop(1, `rgba(142, 86, 62, ${(0.10 * wv.ritualDusk).toFixed(3)})`);
+      ctx.fillStyle = sunG;
+      ctx.fillRect(0, 0, vw, vh);
+      ctx.restore();
+    }
+    if (wv.ritualGloom > 0.02) {
+      // 20-39: Smoky Crimson Dusk (烽煙暮霞 — deeper ochre-rose twilight descending from slanted dusk)
+      ctx.save();
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillStyle = `rgba(214, 166, 140, ${(0.36 * wv.ritualGloom).toFixed(3)})`;
+      ctx.fillRect(0, 0, vw, vh);
+      ctx.globalCompositeOperation = 'source-over';
+      const duskG = ctx.createLinearGradient(0, 0, vw, vh * 0.9);
+      duskG.addColorStop(0, `rgba(182, 88, 56, ${(0.16 * wv.ritualGloom).toFixed(3)})`);
+      duskG.addColorStop(0.55, `rgba(136, 76, 58, ${(0.08 * wv.ritualGloom).toFixed(3)})`);
+      duskG.addColorStop(1, `rgba(76, 48, 52, ${(0.14 * wv.ritualGloom).toFixed(3)})`);
+      ctx.fillStyle = duskG;
+      ctx.fillRect(0, 0, vw, vh);
+      const gg = ctx.createRadialGradient(vw * 0.5, vh * 0.5, Math.min(vw, vh) * 0.28, vw * 0.5, vh * 0.5, Math.max(vw, vh) * 0.78);
+      gg.addColorStop(0, 'rgba(54, 30, 26, 0)');
+      gg.addColorStop(1, `rgba(54, 30, 26, ${(0.18 * wv.ritualGloom).toFixed(3)})`);
+      ctx.fillStyle = gg;
+      ctx.fillRect(0, 0, vw, vh);
+      // Subtle smoky war-dust motes drifting in dusk air
+      for (let i = 0; i < 16; i++) {
+        const dx = ((i * 257 + Math.sin(tSec * 0.45 + i) * 30 + tSec * 16) % (vw + 30)) - 15;
+        const dy = ((i * 199 + tSec * (9 + (i % 3) * 4)) % (vh + 30)) - 15;
+        ctx.fillStyle = `rgba(128, 78, 56, ${((0.18 + (i % 3) * 0.06) * wv.ritualGloom).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(dx, dy, 1.4 + (i % 2) * 0.7, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    if (wv.nightMix > 0.02) {
+      // 0-19: Ash-Ink Desolation (灰燼枯世 — drains landscape color into cold ink-ash while preserving full map/label legibility)
+      ctx.save();
+      ctx.globalCompositeOperation = 'saturation';
+      ctx.fillStyle = `rgba(128, 128, 128, ${(0.84 * wv.nightMix).toFixed(3)})`;
+      ctx.fillRect(0, 0, vw, vh);
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillStyle = `rgba(198, 202, 208, ${(0.28 * wv.nightMix).toFixed(3)})`;
+      ctx.fillRect(0, 0, vw, vh);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = `rgba(68, 74, 82, ${(0.09 * wv.nightMix).toFixed(3)})`;
+      ctx.fillRect(0, 0, vw, vh);
+      const ng = ctx.createRadialGradient(vw * 0.5, vh * 0.5, Math.min(vw, vh) * 0.26, vw * 0.5, vh * 0.5, Math.max(vw, vh) * 0.80);
+      ng.addColorStop(0, 'rgba(30, 34, 40, 0)');
+      ng.addColorStop(1, `rgba(30, 34, 40, ${(0.26 * wv.nightMix).toFixed(3)})`);
+      ctx.fillStyle = ng;
+      ctx.fillRect(0, 0, vw, vh);
+
+      // Drifting pale & charred ash flakes (飄飛灰燼)
+      for (let i = 0; i < 46; i++) {
+        const near = i % 3 === 0;
+        const ax = ((i * 223 + Math.sin(tSec * (near ? 0.85 : 0.5) + i * 1.3) * (near ? 36 : 22) + tSec * (near ? 24 : 13)) % (vw + 32)) - 16;
+        const ay = ((i * 191 + tSec * (near ? 22 : 12) + Math.cos(tSec * 0.7 + i) * 8) % (vh + 32)) - 16;
+        const rot = tSec * (near ? 0.9 : 0.5) + i;
+        if (i % 5 === 0) {
+          ctx.fillStyle = `rgba(232, 228, 220, ${((near ? 0.52 : 0.34) * wv.nightMix).toFixed(3)})`;
+        } else {
+          ctx.fillStyle = `rgba(58, 56, 54, ${((near ? 0.42 : 0.26) * wv.nightMix).toFixed(3)})`;
+        }
+        ctx.beginPath();
+        ctx.ellipse(ax, ay, near ? 2.2 : 1.5, near ? 1.0 : 0.75, rot, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Subtle stray warm cinders drifting upward (零星餘燼)
+      for (let i = 0; i < 10; i++) {
+        const cx = ((i * 311 + Math.sin(tSec * 1.1 + i * 2.1) * 28 + tSec * 18) % (vw + 24)) - 12;
+        const cy = vh - (((i * 241 + tSec * (18 + (i % 3) * 7)) % (vh + 24)) - 12);
+        const flk = 0.55 + Math.sin(tSec * 6.5 + i * 2.7) * 0.45;
+        ctx.fillStyle = `rgba(238, 122, 48, ${(0.56 * flk * wv.nightMix).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(cx, cy, 1.35 + (i % 2) * 0.45, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Vivid Warm Firelight, City Embers & Marching Torches (rendered AFTER desaturation so fire pops against the ash world!)
+    const lanternMix = Math.min(1, wv.nightMix + wv.ritualGloom * 0.26);
+    if (lanternMix > 0.04) {
+      ctx.save();
+      const z = state.cam.zoom;
+      for (const n of state.nodes) {
+        if (visMap[n.id] === 'shroud') continue;
+        const sx = (n.x - state.cam.x) * z + vw * 0.5;
+        const sy = (n.y - state.cam.y) * z + vh * 0.5;
+        if (sx < -100 || sx > vw + 100 || sy < -100 || sy > vh + 100) continue;
+        const inBat = !!(state.battles && state.battles[n.id]);
+        if (inBat) {
+          // Pulsing battle beacon firelight + rising sparks (vermilion-orange pops vividly on ash parchment)
+          ctx.globalCompositeOperation = 'source-over';
+          const fRad = Math.max(18, (54 + Math.sin(tSec * 9.2 + n.id) * 8) * z);
+          const fg = ctx.createRadialGradient(sx, sy, 2, sx, sy, fRad);
+          fg.addColorStop(0, `rgba(255, 142, 42, ${(0.52 * lanternMix).toFixed(3)})`);
+          fg.addColorStop(0.42, `rgba(218, 66, 26, ${(0.30 * lanternMix).toFixed(3)})`);
+          fg.addColorStop(1, 'rgba(196, 48, 18, 0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath(); ctx.arc(sx, sy, fRad, 0, Math.PI * 2); ctx.fill();
+          for (let k = 0; k < 6; k++) {
+            const ang = (k * 1.05) + n.id * 0.7;
+            const dist = (6 + ((k * 7) % 14)) * z;
+            const rise = ((tSec * 15 + k * 4.5 + n.id) % 12) * z;
+            const px = sx + Math.cos(ang + Math.sin(tSec * 4 + k) * 0.25) * dist;
+            const py = sy + Math.sin(ang) * dist * 0.55 - rise;
+            const flk = 0.55 + Math.sin(tSec * 13 + k * 2.3 + n.id) * 0.45;
+            ctx.fillStyle = `rgba(255, 198, 72, ${(0.88 * flk * lanternMix).toFixed(3)})`;
+            ctx.beginPath(); ctx.arc(px, py, Math.max(1.3, 1.9 * z), 0, Math.PI * 2); ctx.fill();
+          }
+        } else if (n.level > 0) {
+          const isCap = n.ownerId >= 0 && state.nations[n.ownerId] && state.nations[n.ownerId].capitalId === n.id;
+          // 1) Warm amber-orange hearth glow (source-over so it retains rich warmth on light ash parchment)
+          ctx.globalCompositeOperation = 'source-over';
+          const baseR = Math.max(14, (isCap ? 44 : (n.level >= 3 ? 36 : (n.level === 2 ? 28 : 22))) * z);
+          const flick = 0.88 + Math.sin(tSec * 3.1 + n.id * 1.7) * 0.12;
+          const lg = ctx.createRadialGradient(sx, sy, 2, sx, sy, baseR);
+          lg.addColorStop(0, `rgba(246, 154, 46, ${((isCap ? 0.34 : 0.25) * flick * lanternMix).toFixed(3)})`);
+          lg.addColorStop(0.55, `rgba(218, 96, 32, ${((isCap ? 0.16 : 0.11) * flick * lanternMix).toFixed(3)})`);
+          lg.addColorStop(1, 'rgba(196, 74, 24, 0)');
+          ctx.fillStyle = lg;
+          ctx.beginPath(); ctx.arc(sx, sy, baseR, 0, Math.PI * 2); ctx.fill();
+
+          // 2) Crisp warm ember/lantern pinpoints (點點餘火)
+          if (wv.nightMix > 0.08) {
+            const dotCnt = isCap ? 7 : (n.level >= 3 ? 6 : (n.level === 2 ? 4 : 3));
+            const spread = (isCap ? 17 : (n.level >= 3 ? 15 : (n.level === 2 ? 12 : 9))) * z;
+            for (let k = 0; k < dotCnt; k++) {
+              const seedA = ((n.id * 37 + k * 73) % 360) * Math.PI / 180;
+              const radFrac = k === 0 ? 0.12 : (0.38 + ((n.id * 13 + k * 29) % 62) / 100);
+              const lx = sx + Math.cos(seedA) * spread * radFrac;
+              const ly = sy + Math.sin(seedA) * spread * radFrac * 0.62 - 2 * z;
+              const dFlk = 0.68 + Math.sin(tSec * (3.6 + (k % 3) * 1.4) + n.id * 2.1 + k * 1.9) * 0.32;
+              const dr = Math.max(1.2, (k === 0 && isCap ? 2.1 : 1.45) * z);
+              ctx.fillStyle = `rgba(232, 98, 28, ${(0.52 * dFlk * wv.nightMix).toFixed(3)})`;
+              ctx.beginPath(); ctx.arc(lx, ly, dr * 2.2, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = `rgba(255, 224, 134, ${(0.94 * dFlk * wv.nightMix).toFixed(3)})`;
+              ctx.beginPath(); ctx.arc(lx, ly, dr, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+        }
+      }
+
+      // Marching legion torches (行軍火把)
+      if (wv.nightMix > 0.12 && state.legions && LGZ.Terrain && LGZ.Terrain.samplePolyline) {
+        ctx.globalCompositeOperation = 'source-over';
+        for (const l of state.legions) {
+          if (l.disbanded || l.targetNodeId === null || l.edgeIdx < 0) continue;
+          const e = state.edges[l.edgeIdx];
+          if (!e) continue;
+          if (l.nationId !== state.playerNationId && visMap[e.a] !== 'clear' && visMap[e.b] !== 'clear') continue;
+          const p = LGZ.Terrain.samplePolyline(e.pts, l.marchT);
+          const sx = (p.x - state.cam.x) * z + vw * 0.5;
+          const sy = (p.y - state.cam.y) * z + vh * 0.5;
+          if (sx < -40 || sx > vw + 40 || sy < -40 || sy > vh + 40) continue;
+          const flk = 0.72 + Math.sin(tSec * 7.5 + l.id * 2.3) * 0.28;
+          ctx.fillStyle = `rgba(232, 92, 28, ${(0.44 * flk * wv.nightMix).toFixed(3)})`;
+          ctx.beginPath(); ctx.arc(sx, sy, Math.max(4.5, 8.2 * z), 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = `rgba(255, 218, 122, ${(0.92 * flk * wv.nightMix).toFixed(3)})`;
+          ctx.beginPath(); ctx.arc(sx, sy, Math.max(1.3, 1.9 * z), 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
   }
 
   LGZ.Renderer = { renderMap };

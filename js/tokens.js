@@ -189,8 +189,9 @@ LGZ.getRitualEraMeta = function(val) {
   else if (v >= 40) mul = 0.96 + ((v - 40) / 10) * 0.12;
   else if (v >= 30) mul = 0.70 + ((v - 30) / 10) * 0.26;
   else mul = Math.max(0.42, 0.52 + ((v - 20) / 10) * 0.18);
-  const title = v >= 80 ? '禮樂盛世' : (v >= 60 ? '王綱尚存' : (v >= 40 ? '諸侯漸橫' : '禮崩樂壞'));
-  return { title, mul };
+  const title = v >= 80 ? '禮樂盛世' : (v >= 60 ? '王綱尚存' : (v >= 40 ? '諸侯漸橫' : (v >= 20 ? '禮崩樂壞' : '文明永夜')));
+  const tier = v >= 60 ? 3 : (v >= 40 ? 2 : (v >= 20 ? 1 : 0));
+  return { title, mul, tier, nightMode: v < 20 };
 };
 
 LGZ.getRitualQualitative = function(val) {
@@ -216,10 +217,17 @@ LGZ.getRitualQualitative = function(val) {
       summary: '王權微弱而禮制尚維一線；王使仍會干預列國私戰，然霸主擴張漸盛、塞外胡騎亦開始窺伺邊疆。'
     };
   }
+  if (v >= 20) {
+    return {
+      title: '禮崩樂壞',
+      color: '#a8382e',
+      summary: '王室式微、貢賦枯竭，王師漸難維繫；天子已無力遣使干預諸侯兼併，塞外胡騎趁亂頻頻南下。'
+    };
+  }
   return {
-    title: '禮崩樂壞',
-    color: '#a8382e',
-    summary: '王室式微、貢賦枯竭，王師漸難維繫；天子已無力遣使干預諸侯兼併，塞外胡騎趁亂頻頻南下。'
+    title: '文明永夜',
+    color: '#4a3d6e',
+    summary: '禮樂盡毀、長夜漫漫，王綱徹底傾頹；天下陷入無盡攻伐，唯有城池孤燈與烽火照亮山河。'
   };
 };
 
@@ -393,49 +401,210 @@ LGZ.DAY_SEC = 150 / 90;
 LGZ.MONTH_SEC = 50; // 30 game-days = 1 game-month
 
 LGZ.WEATHER_META = {
-  clear: { name: '晴朗', desc: '風調雨順，行止如常' },
-  rain:  { name: '細雨', desc: '細雨潤土，行軍微緩' },
-  snow:  { name: '降雪', desc: '瑞雪紛飛，行軍受阻' }
+  drought: { name: '大旱', desc: '赤地千里、河道淺枯，農收驟減' },
+  dry:     { name: '亢陽', desc: '日照偏盛、道途乾爽，宜出師行軍' },
+  clear:   { name: '和暢', desc: '風調雨順，行止如常' },
+  rain:    { name: '霪雨', desc: '細雨綿綿，道途微濡、行軍稍緩' },
+  storm:   { name: '豪雨', desc: '滂沱大雨、河水暴漲，泥濘阻道' },
+  snow:    { name: '暴雪', desc: '大雪紛飛、寒風凜冽，行軍耗糧甚鉅' }
+};
+
+LGZ.DISASTER_META = {
+  locust:   { id: 'locust',   name: '飛蝗蔽日', short: '飛蝗', desc: '久旱生蝗、遮天蔽日，諸城農田收成銳減' },
+  wildfire: { id: 'wildfire', name: '野火燎原', short: '野火', desc: '秋冬亢旱、荒原起火，煙塵蔽空（不損城內營建）' },
+  plague:   { id: 'plague',   name: '大水生疫', short: '疫癘', desc: '積水成潦、疫癘暗生，人口成長遲緩且道途泥濘' },
+  blizzard: { id: 'blizzard', name: '冰封道絕', short: '冰封', desc: '酷寒封江、關山積雪，山道行軍大滯且遠征耗糧劇增' }
+};
+
+// v1.4.0: 5-tier continuous Markov weather (-2 大旱 .. 0 和暢 .. +2 豪雨/暴雪)
+LGZ.weatherTierToId = function(tier, seasonIdx) {
+  const t = Math.max(-2, Math.min(2, Math.round(tier || 0)));
+  if (t <= -2) return 'drought';
+  if (t === -1) return 'dry';
+  if (t === 0) return 'clear';
+  if (t === 1) return seasonIdx === 3 ? 'snow' : 'rain';
+  return seasonIdx === 3 ? 'snow' : 'storm';
+};
+
+LGZ.stepWeatherMarkov = function(state) {
+  if (!state) return { changed: false, disasterChanged: false };
+  const sIdx = state.seasonIdx || 0;
+  const prevTier = (state.weatherTier !== undefined && state.weatherTier !== null) ? state.weatherTier : 0;
+  const prevDisaster = state.disaster || null;
+  let nextTier = prevTier;
+
+  // Temple Prayer gently pulls extreme weather back toward 0 (和暢)
+  const hasPrayer = (state.templePrayerBonus || 0) > 0;
+  if (hasPrayer && prevTier !== 0 && Math.random() < 0.68) {
+    nextTier = prevTier > 0 ? prevTier - 1 : prevTier + 1;
+    state.templePrayerBonus = Math.max(0, state.templePrayerBonus - 1);
+  } else {
+    // Continuous Markov transition: step by -1, 0, or +1 (never teleports -2 <-> +2)
+    // Season bias: Spring slightly wet, Summer slight dry/storm variance, Autumn drier, Winter wetter/colder
+    const seasonBias = [0.06, -0.04, -0.08, 0.12][sIdx % 4];
+    // Natural mean-reversion from extremes so droughts/blizzards ebb naturally
+    const meanRev = -prevTier * 0.14;
+    const drift = seasonBias + meanRev;
+    const pUp = Math.max(0.08, Math.min(0.56, 0.28 + drift));
+    const pDown = Math.max(0.08, Math.min(0.56, 0.28 - drift));
+    const r = Math.random();
+    if (r < pDown) nextTier = Math.max(-2, prevTier - 1);
+    else if (r < pDown + pUp) nextTier = Math.min(2, prevTier + 1);
+    else nextTier = prevTier;
+  }
+
+  state.weatherTier = nextTier;
+  state.weather = LGZ.weatherTierToId(nextTier, sIdx);
+  if (Math.abs(nextTier) === 2 && nextTier === prevTier) {
+    state.weatherStreak = (state.weatherStreak || 1) + 1;
+  } else if (Math.abs(nextTier) === 2) {
+    state.weatherStreak = 1;
+  } else {
+    state.weatherStreak = 0;
+  }
+  if (sIdx === 3 && nextTier >= 1) state.hadWinterSnow = true;
+
+  // Secondary Disasters (only at extremes -2 / +2)
+  let nextDisaster = null;
+  const streak = state.weatherStreak || 0;
+  if (nextTier === -2) {
+    if (sIdx === 0 || sIdx === 1) {
+      if (prevDisaster === 'locust' || Math.random() < (streak >= 2 ? 0.90 : 0.62)) nextDisaster = 'locust';
+    } else {
+      if (prevDisaster === 'wildfire' || Math.random() < (streak >= 2 ? 0.85 : 0.58)) nextDisaster = 'wildfire';
+    }
+  } else if (nextTier === 2) {
+    if (sIdx === 3) {
+      if (prevDisaster === 'blizzard' || Math.random() < (streak >= 2 ? 0.95 : 0.72)) nextDisaster = 'blizzard';
+    } else {
+      if (prevDisaster === 'plague' || Math.random() < (streak >= 2 ? 0.88 : 0.56)) nextDisaster = 'plague';
+    }
+  }
+  state.disaster = nextDisaster;
+  return {
+    prevTier,
+    nextTier,
+    changed: nextTier !== prevTier,
+    prevDisaster,
+    nextDisaster,
+    disasterChanged: nextDisaster !== prevDisaster
+  };
 };
 
 LGZ.getWeatherEffect = function(state) {
   const s = (state && state.seasonIdx !== undefined) ? state.seasonIdx : 0;
+  let tier = (state && state.weatherTier !== undefined && state.weatherTier !== null) ? state.weatherTier : null;
   const w = (state && state.weather) || 'clear';
+  if (tier === null) {
+    if (w === 'drought') tier = -2;
+    else if (w === 'dry') tier = -1;
+    else if (w === 'storm') tier = 2;
+    else if (w === 'rain') tier = 1;
+    else if (w === 'snow') tier = 2;
+    else tier = 0;
+  }
+  const dis = (state && state.disaster) || null;
+  const disMeta = dis && LGZ.DISASTER_META[dis] ? LGZ.DISASTER_META[dis] : null;
   const springBonus = (s === 0 && state && state.hadWinterSnow) ? 0.08 : 0;
-  if (s === 0) {
-    if (w === 'rain') {
-      return {
-        name: '春雨',
-        grainMul: 1.10 + springBonus,
-        marchMul: 0.95,
-        foreignUpkeepMul: 1.0,
-        desc: springBonus > 0 ? '春雨潤田、兼承瑞雪餘澤，農桑大旺而道途微濡' : '春雨潤田，農桑漸豐而道途微濡'
+  const autumnBonus = (s === 2) ? 0.15 : 0;
+
+  let res;
+  if (tier <= -2) {
+    res = {
+      tier: -2, id: 'drought', name: s === 1 ? '酷旱' : '大旱',
+      grainMul: 0.78 + autumnBonus * 0.4,
+      marchMul: 1.02,
+      mountainMarchMul: 1.0,
+      foreignUpkeepMul: 1.08,
+      popRateMul: 0.90,
+      desc: '久旱無雨、河澤淺枯，諸城農收減損'
+    };
+  } else if (tier === -1) {
+    res = {
+      tier: -1, id: 'dry', name: s === 2 ? '秋爽' : (s === 3 ? '寒晴' : (s === 1 ? '亢陽' : '春晴')),
+      grainMul: (s === 1 ? 0.94 : 1.0) + springBonus + autumnBonus,
+      marchMul: s === 3 ? 0.92 : 1.02,
+      mountainMarchMul: s === 3 ? 0.88 : 1.0,
+      foreignUpkeepMul: s === 3 ? 1.08 : 1.0,
+      popRateMul: 1.0,
+      desc: s === 2 ? '天高氣爽、五穀豐稔，宜行軍與秋收' : (s === 3 ? '嚴冬晴冷，道途尚通而耗糧略增' : '日照偏盛、道途乾爽，宜出師征伐')
+    };
+  } else if (tier === 0) {
+    res = {
+      tier: 0, id: 'clear', name: s === 0 ? '春和' : (s === 1 ? '夏晴' : (s === 2 ? '秋和' : '冬晴')),
+      grainMul: 1.0 + springBonus + autumnBonus,
+      marchMul: s === 3 ? 0.92 : 1.0,
+      mountainMarchMul: s === 3 ? 0.88 : 1.0,
+      foreignUpkeepMul: s === 3 ? 1.08 : 1.0,
+      popRateMul: 1.0,
+      desc: springBonus > 0 ? '春和景明、瑞雪兆豐，開春農收頗豐' : (s === 2 ? '秋氣清和，五穀大稔，國糧豐盈' : '風調雨順，行止如常')
+    };
+  } else if (tier === 1) {
+    if (s === 3) {
+      res = {
+        tier: 1, id: 'snow', name: '瑞雪',
+        grainMul: 1.0,
+        marchMul: 0.85,
+        mountainMarchMul: 0.78,
+        foreignUpkeepMul: 1.15,
+        popRateMul: 0.96,
+        desc: '瑞雪紛飛，行軍稍滯且遠征耗糧漸增，然兆來年春收'
+      };
+    } else {
+      res = {
+        tier: 1, id: 'rain', name: s === 0 ? '春雨' : (s === 2 ? '秋雨' : '霪雨'),
+        grainMul: (s === 0 ? 1.10 : (s === 2 ? 1.05 : 1.0)) + springBonus,
+        marchMul: 0.92,
+        mountainMarchMul: 0.88,
+        foreignUpkeepMul: 1.02,
+        popRateMul: 1.0,
+        desc: s === 0 ? '春雨潤田，農桑漸豐而道途微濡' : '陰雨綿綿，道途微濡、師旅稍緩'
       };
     }
-    return {
-      name: '春晴',
-      grainMul: 1.0 + springBonus,
-      marchMul: 1.0,
-      foreignUpkeepMul: 1.0,
-      desc: springBonus > 0 ? '春和景明、瑞雪兆豐，開春農收頗豐' : '春和景明，風調雨順，行止如常'
-    };
-  }
-  if (s === 1) {
-    if (w === 'rain') {
-      return { name: '驟雨', grainMul: 1.0, marchMul: 0.90, foreignUpkeepMul: 1.0, desc: '夏日驟雨滂沱，道途泥濘、師旅稍緩' };
+  } else {
+    if (s === 3) {
+      res = {
+        tier: 2, id: 'snow', name: '暴雪',
+        grainMul: 0.95,
+        marchMul: 0.76,
+        mountainMarchMul: 0.65,
+        foreignUpkeepMul: 1.24,
+        popRateMul: 0.92,
+        desc: '嚴冬暴雪漫天，遠征耗糧甚鉅、關山行軍遲滯'
+      };
+    } else {
+      res = {
+        tier: 2, id: 'storm', name: '豪雨',
+        grainMul: 0.88 + autumnBonus * 0.3,
+        marchMul: 0.82,
+        mountainMarchMul: 0.76,
+        foreignUpkeepMul: 1.06,
+        popRateMul: 0.84,
+        desc: '豪雨滂沱、河澤暴漲，道途泥濘、師旅受阻'
+      };
     }
-    return { name: '夏晴', grainMul: 1.0, marchMul: 1.0, foreignUpkeepMul: 1.0, desc: '盛夏晴陽，道途暢達，宜出師征伐' };
   }
-  if (s === 2) {
-    if (w === 'rain') {
-      return { name: '秋雨', grainMul: 1.05, marchMul: 0.95, foreignUpkeepMul: 1.0, desc: '秋雨綿綿，收成略豐而行軍微遲' };
-    }
-    return { name: '秋爽', grainMul: 1.15, marchMul: 1.0, foreignUpkeepMul: 1.0, desc: '天高氣爽，五穀大稔，國糧豐盈' };
+
+  // Apply secondary disaster modifiers
+  res.disaster = dis;
+  res.disasterName = disMeta ? disMeta.name : null;
+  res.disasterShort = disMeta ? disMeta.short : null;
+  if (dis === 'locust') {
+    res.grainMul = Math.max(0.50, res.grainMul * 0.78);
+    res.desc = `${disMeta.name}：${disMeta.desc}`;
+  } else if (dis === 'wildfire') {
+    res.desc = `${disMeta.name}：${disMeta.desc}`;
+  } else if (dis === 'plague') {
+    res.popRateMul = Math.min(res.popRateMul, 0.45);
+    res.marchMul = Math.min(res.marchMul, 0.76);
+    res.desc = `${disMeta.name}：${disMeta.desc}`;
+  } else if (dis === 'blizzard') {
+    res.marchMul = Math.min(res.marchMul, 0.68);
+    res.mountainMarchMul = Math.min(res.mountainMarchMul, 0.55);
+    res.foreignUpkeepMul = Math.max(res.foreignUpkeepMul, 1.32);
+    res.desc = `${disMeta.name}：${disMeta.desc}`;
   }
-  if (w === 'snow') {
-    return { name: '瑞雪', grainMul: 1.0, marchMul: 0.82, foreignUpkeepMul: 1.18, desc: '嚴冬大雪封道，遠征耗糧甚鉅、行軍遲滯，然瑞雪兆來年春收' };
-  }
-  return { name: '寒晴', grainMul: 1.0, marchMul: 0.90, foreignUpkeepMul: 1.10, desc: '嚴冬凜冽，行軍稍滯且境外轉運耗糧漸增' };
+  return res;
 };
 
 LGZ.secToDays = function(sec) { return Math.max(1, Math.ceil((sec || 0) / (LGZ.DAY_SEC || (150 / 90)))); };

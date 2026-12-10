@@ -198,7 +198,7 @@ window.LGZ = window.LGZ || {};
       LGZ.Diplomacy.adjustReputation(state, nationId, 1 + templeLvl);
     }
     state.templePrayerBonus = Math.min(3, (state.templePrayerBonus || 0) + templeLvl);
-    if (LGZ.Audio && LGZ.Audio.playSfx) LGZ.Audio.playSfx('temple');
+    if (LGZ.Sound && LGZ.Sound.triggerCue) LGZ.Sound.triggerCue('temple');
 
     if (onEvent && nationId === state.playerNationId) {
       onEvent({
@@ -230,7 +230,9 @@ window.LGZ = window.LGZ || {};
       mul += LGZ.Talents.getCityGovMods(state, c).cityPopRatePct;
       if (nat) mul += LGZ.Talents.getNationAuraMods(state, nat.id).natPopRatePct;
     }
-    return Math.max(0.4, mul);
+    const wEff = LGZ.getWeatherEffect ? LGZ.getWeatherEffect(state) : null;
+    const wPopMul = (wEff && wEff.popRateMul !== undefined) ? wEff.popRateMul : 1.0;
+    return Math.max(0.25, mul * wPopMul);
   }
 
   function getCourtUpkeep(state, nationId, grossGoldMo, grossGrainMo) {
@@ -1173,7 +1175,7 @@ window.LGZ = window.LGZ || {};
     const dynChar = state.royalDynasty ? state.royalDynasty[0] + ' ' : '';
     const yearText = `${dynChar}${absYear}年 ${LGZ.SEASONS[totalMonths % 12]}`;
     const payload = {
-      v: '1.3.0',
+      v: '1.4.0',
       repScaleV2: true,
       savedTs: Date.now(),
       savedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -1183,7 +1185,7 @@ window.LGZ = window.LGZ || {};
       autoPause: !!state.autoPause,
       ritualLaw: state.ritualLaw,
       templePrayerBonus: state.templePrayerBonus || 0,
-      seasonIdx: state.seasonIdx || 0, weather: state.weather || 'clear', hadWinterSnow: !!state.hadWinterSnow,
+      seasonIdx: state.seasonIdx || 0, weather: state.weather || 'clear', weatherTier: state.weatherTier || 0, weatherStreak: state.weatherStreak || 0, disaster: state.disaster || null, hadWinterSnow: !!state.hadWinterSnow,
       nextMinorNationDay: state.nextMinorNationDay, minorNationsFormed: state.minorNationsFormed || 0,
       nextBarbarianDay: state.nextBarbarianDay,
       nations: state.nations,

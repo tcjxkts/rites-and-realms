@@ -20,6 +20,7 @@ LGZ.Sound = {
   weather: 'clear',   // 'clear' | 'rain' | 'storm' | 'snow' | 'drought'
   inBattle: false,
   celebrationTimer: 0,
+  hujiaBurstTimer: 0,
   themeIdx: 0,        // 0: 山河行, 1: 牧野思, 2: 滄浪歌, 3: 秦風無衣, 4: 塞上胡笳
   step: 0,
   phraseCount: 0,
@@ -70,6 +71,13 @@ LGZ.Sound = {
     qin:   [0, -1, 3, -1, 4, -1, 5, -1, 4, -1, 3, -1, 2, -1, 0, -1],
     flute: [3, -1, -1, -1, 5, -1, -1, -1, 4, -1, -1, -1, 2, -1, -1, -1],
     bells: [0, -1, -1, -1, 3, -1, -1, -1, 4, -1, -1, -1, 0, -1, -1, -1]
+  },
+
+  NIGHT_MOTIF: {
+    name: '長夜嘆',
+    qin:   [0, -1, -1, 1, -1, -1, 0, -1, 3, -1, -1, 2, -1, -1, 0, -1],
+    flute: [-1, -1, 4, -1, -1, -1, 2, -1, -1, -1, 3, -1, -1, 1, -1, -1],
+    bells: [0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0, -1, -1, -1]
   },
 
   ensure() {
@@ -178,20 +186,31 @@ LGZ.Sound = {
     const active = !this.muted && this.musicOn && this.ambientOn;
     let targetGain = 0.0001;
     let targetFreq = 600;
+    let targetType = 'lowpass';
+    let targetQ = 0.8;
     if (active) {
       const w = typeof this.weather === 'string' ? this.weather : (this.weather && this.weather.id) || 'clear';
-      if (w === 'rain' || w === 'storm') {
-        targetGain = w === 'storm' ? 0.032 : 0.022;
-        targetFreq = w === 'storm' ? 1350 : 1050;
-      } else if (w === 'snow' || this.seasonIdx === 3) {
-        targetGain = 0.014;
-        targetFreq = 420;
+      if (w === 'storm') {
+        targetGain = 0.038; targetFreq = 1480; targetType = 'lowpass'; targetQ = 0.7;
+      } else if (w === 'rain') {
+        targetGain = 0.024; targetFreq = 1080; targetType = 'lowpass'; targetQ = 0.7;
+      } else if (w === 'snow') {
+        targetGain = 0.020; targetFreq = 380; targetType = 'bandpass'; targetQ = 1.4;
+      } else if (w === 'drought') {
+        targetGain = 0.016; targetFreq = 820; targetType = 'bandpass'; targetQ = 2.0;
+      } else if (w === 'dry') {
+        targetGain = 0.009; targetFreq = 700; targetType = 'bandpass'; targetQ = 1.2;
+      } else if (this.seasonIdx === 3) {
+        targetGain = 0.013; targetFreq = 420; targetType = 'lowpass'; targetQ = 0.9;
       } else if (this.seasonIdx === 2) {
-        targetGain = 0.009;
-        targetFreq = 560;
+        targetGain = 0.009; targetFreq = 560; targetType = 'lowpass'; targetQ = 0.8;
+      } else {
+        targetGain = 0.005; targetFreq = 620; targetType = 'lowpass'; targetQ = 0.7;
       }
     }
     try {
+      this.ambientFilter.type = targetType;
+      this.ambientFilter.Q.setTargetAtTime(targetQ, t, 0.35);
       this.ambientGain.gain.setTargetAtTime(targetGain, t, 0.45);
       this.ambientFilter.frequency.setTargetAtTime(targetFreq, t, 0.45);
     } catch (e) {}
@@ -416,6 +435,7 @@ LGZ.Sound = {
       this.playDrum(82, 0.070, false, 0.32);
       this.playDrum(68, 0.095, false, 0.56);
     } else if (kind === 'barbarian') {
+      this.hujiaBurstTimer = 32; // Short 2-phrase (~18s) steppe burst, then subsides
       this.playHujia(293.66, 0.065, 1.15, 0);
       this.playHujia(277.18, 0.055, 0.95, 0.55);
       [0, 0.18, 0.34, 0.56, 0.72].forEach((d, i) => {
@@ -425,6 +445,12 @@ LGZ.Sound = {
       this.playBell(130.81, 0.065, 3.2, 0);
       this.playFlute(329.63, 0.036, 1.1, 0.15);
       this.playFlute(261.63, 0.032, 1.5, 0.95);
+    } else if (kind === 'temple') {
+      // Solemn ceremonial Bianzhong bronze bell triad for 宗廟大祭
+      this.playBell(196.00, 0.062, 3.2, 0);
+      this.playBell(261.63, 0.054, 2.9, 0.34);
+      this.playBell(392.00, 0.048, 3.4, 0.72);
+      this.playBell(293.66, 0.030, 2.6, 1.15);
     }
   },
 
@@ -449,14 +475,17 @@ LGZ.Sound = {
 
   getRitualEraTag() {
     if (this.mood === 'summit') return '王庭雅頌';
+    if (this.hujiaBurstTimer > 0 && this.ritualLaw >= 20) return '胡塵急拍';
     if (this.ritualLaw >= 80) return '禮樂悠然';
     if (this.ritualLaw >= 60) return '清雅平穩';
     if (this.ritualLaw >= 40) return '禮崩走音';
-    return '胡塵急拍';
+    if (this.ritualLaw >= 20) return '亂世蕭瑟';
+    return '文明永夜';
   },
 
   getCurrentThemeName() {
     if (this.mood === 'summit') return this.SUMMIT_MOTIF.name;
+    if (this.ritualLaw < 20) return this.NIGHT_MOTIF.name;
     const secLbl = ['呈示', '變奏', '答句', '留白'][this.section] || '';
     return `${this.THEMES[this.themeIdx].name}·${secLbl}`;
   },
@@ -464,7 +493,7 @@ LGZ.Sound = {
   getStatusText() {
     const sNames = ['春', '夏', '秋', '冬'];
     const w = typeof this.weather === 'string' ? this.weather : (this.weather && this.weather.id) || 'clear';
-    const wMap = { clear: '晴', rain: '雨', storm: '驟雨', snow: '雪', drought: '旱' };
+    const wMap = { clear: '和暢', dry: '亢陽', rain: '霪雨', storm: '豪雨', snow: '暴雪', drought: '大旱' };
     return `${this.getRitualEraTag()} · ${sNames[this.seasonIdx % 4]}${wMap[w] || '晴'}${this.inBattle ? ' · 戰時' : ''}`;
   },
 
@@ -485,27 +514,30 @@ LGZ.Sound = {
 
   getStepMs() {
     if (this.mood === 'summit') return 820;
+    if (this.ritualLaw < 20) return this.inBattle ? 860 : 980; // 《長夜嘆》 slow mournful pulse
+    if (this.hujiaBurstTimer > 0) return this.inBattle ? 535 : 575; // Short situational Hu gallop burst
     let ms = 760;
     if (this.ritualLaw >= 80) ms = 860;
     else if (this.ritualLaw >= 60) ms = 760;
-    else if (this.ritualLaw >= 40) ms = 665;
-    else ms = 555;
-    if (this.inBattle) ms -= 70;
+    else if (this.ritualLaw >= 40) ms = 685;
+    else ms = 720; // 20-39 steady-state: desolate slow-medium pulse (no endless gallop)
+    if (this.inBattle) ms -= 65;
     const w = typeof this.weather === 'string' ? this.weather : (this.weather && this.weather.id) || 'clear';
     if (w === 'snow' || this.seasonIdx === 3) ms += 55;
-    return Math.max(460, Math.min(940, ms));
+    return Math.max(500, Math.min(1020, ms));
   },
 
   buildPhraseVariation() {
-    const base = this.mood === 'summit' ? this.SUMMIT_MOTIF : this.THEMES[this.themeIdx];
+    const isNight = this.mood !== 'summit' && this.ritualLaw < 20;
+    const base = this.mood === 'summit' ? this.SUMMIT_MOTIF : (isNight ? this.NIGHT_MOTIF : this.THEMES[this.themeIdx]);
     const qin = [...base.qin];
     const flute = [...base.flute];
     const bells = [...base.bells];
 
-    if (this.mood !== 'summit') {
-      if (this.ritualLaw < 40) {
-        // Low Ritual Chaos: occasional abrupt semitone/tritone modulation between phrases!
-        this.transposeMul = [1.0, 1.0595, 0.9439, 1.122][Math.floor(Math.random() * 4)];
+    if (this.mood !== 'summit' && !isNight) {
+      if (this.hujiaBurstTimer > 0) {
+        // Situational Hu burst: dramatic nomadic modal shift
+        this.transposeMul = [1.0, 1.0595, 0.9439][Math.floor(Math.random() * 3)];
       } else if (this.section === 1) {
         this.transposeMul = 1.0;
         for (let i = 0; i < 16; i++) {
@@ -541,16 +573,18 @@ LGZ.Sound = {
       peace:  [220.00, 246.94, 293.66, 329.63, 392.00, 440.00], // Balanced Pentatonic
       tense:  [196.00, 220.00, 261.63, 277.18, 329.63, 392.00], // With Bian-Zhi dissonance (#4)
       chaos:  [174.61, 185.00, 220.00, 261.63, 277.18, 329.63], // Steppe/Exotic b2 + aug2 scale
+      night:  [146.83, 164.81, 174.61, 220.00, 233.08, 293.66], // 《長夜嘆》 D Aeolian / Phrygian low elegy
       summit: [261.63, 329.63, 392.00, 440.00, 523.25, 659.25]
     };
     let key = 'peace';
     if (this.mood === 'summit' || this.celebrationTimer > 0) key = 'summit';
+    else if (this.ritualLaw < 20) key = 'night';
     else if (this.ritualLaw < 40) key = 'chaos';
     else if (this.ritualLaw < 60 || this.inBattle) key = 'tense';
     else if (this.ritualLaw >= 80) key = 'high';
 
     const sc = bases[key] || bases.peace;
-    const sMul = key === 'summit' ? 1.0 : [1.02, 1.05, 0.94, 0.89][this.seasonIdx % 4];
+    const sMul = (key === 'summit' || key === 'night') ? 1.0 : [1.02, 1.05, 0.94, 0.89][this.seasonIdx % 4];
     return sc.map(f => f * sMul * this.transposeMul);
   },
 
@@ -564,12 +598,15 @@ LGZ.Sound = {
     if (!c || c.state !== 'running') return;
 
     if (this.celebrationTimer > 0) this.celebrationTimer--;
+    if (this.hujiaBurstTimer > 0) this.hujiaBurstTimer--;
     if (!this.activeMotif) this.buildPhraseVariation();
 
     const motif = this.activeMotif;
     const sc = this.getScale();
     const s = this.step % 16;
-    const isChaos = this.mood !== 'summit' && this.ritualLaw < 40;
+    const isNight = this.mood !== 'summit' && this.ritualLaw < 20;
+    const isHuBurst = this.mood !== 'summit' && !isNight && this.hujiaBurstTimer > 0;
+    const isChaos = this.mood !== 'summit' && this.ritualLaw >= 20 && this.ritualLaw < 40;
     const isTense = this.mood !== 'summit' && this.ritualLaw >= 40 && this.ritualLaw < 60;
     const isHigh = this.mood !== 'summit' && this.ritualLaw >= 80;
 
@@ -579,38 +616,41 @@ LGZ.Sound = {
     // 1) Guqin Layer
     if (this.layers.qin && motif.qin[s] >= 0) {
       const deg = motif.qin[s];
-      const oct = this.section === 2 ? 0.5 : 1.0;
-      const vol = this.section === 3 ? 0.024 : 0.028;
-      this.playQin(sc[deg] * oct, vol, this.section === 3 ? 2.1 : 1.4, 0, detune);
+      const oct = (isNight || isChaos || this.section === 2) ? 0.75 : 1.0;
+      const vol = isNight ? 0.024 : (this.section === 3 ? 0.024 : 0.028);
+      this.playQin(sc[deg] * (isNight ? 1.0 : oct), vol, isNight ? 2.6 : (this.section === 3 ? 2.1 : 1.5), 0, detune);
       if (isHigh && s % 4 === 0 && Math.random() < 0.5) {
         // High-ritual delicate Guqin harmonic overtone
         this.playQin(sc[(deg + 3) % 6] * 2.0, vol * 0.36, 1.5, 0.16, 0);
-      } else if (this.section === 1 && s % 4 === 0 && Math.random() < 0.45) {
+      } else if (!isNight && this.section === 1 && s % 4 === 0 && Math.random() < 0.45) {
         this.playQin(sc[(deg + 2) % 6] * 1.0, vol * 0.55, 1.1, 0.14, detune);
       }
     }
 
-    // 2) Flute / Xiao OR Steppe Hujia Layer
+    // 2) Flute / Xiao OR Situational Steppe Hujia Layer
     if (this.layers.flute && motif.flute[s] >= 0) {
-      const fluteOn = isChaos || this.mood === 'summit' || this.section >= 1;
+      const fluteOn = isNight || isHuBurst || this.mood === 'summit' || this.section >= 1;
       if (fluteOn) {
         const deg = motif.flute[s];
-        const regMul = this.seasonIdx === 0 ? 1.45 : (this.seasonIdx === 3 ? 0.75 : 1.0);
-        if (isChaos) {
-          this.playHujia(sc[deg] * 1.0, 0.026, 1.5, 0);
+        const regMul = (isNight || isChaos) ? 1.0 : (this.seasonIdx === 0 ? 1.45 : (this.seasonIdx === 3 ? 0.75 : 1.0));
+        if (isHuBurst) {
+          this.playHujia(sc[deg] * 1.0, 0.026, 1.45, 0);
+        } else if (isChaos && (s === 0 || s === 8) && this.section === 1) {
+          // Occasional lone distant Hujia sigh in 20-39 desolate era (non-repetitive)
+          this.playHujia(sc[deg] * 1.0, 0.018, 2.0, 0);
         } else {
-          this.playFlute(sc[deg] * regMul, this.section === 2 ? 0.021 : 0.016, 2.0, 0, detune);
+          this.playFlute(sc[deg] * regMul, isNight ? 0.022 : (this.section === 2 ? 0.021 : 0.016), isNight ? 2.8 : 2.1, 0, detune);
         }
       }
     }
 
-    // 3) Bronze Bells Layer (retires when Ritual Law < 40, shines at >= 80 or Summit)
-    if (this.layers.bells && !isChaos && motif.bells[s] >= 0) {
-      const bellOn = this.mood === 'summit' || this.celebrationTimer > 0 || isHigh || this.ritualLaw >= 60 || (this.section === 3 && s === 0);
+    // 3) Bronze Bells Layer (lone funeral toll in Eternal Night, retires in 20-39 Chaos, shines at >= 80 or Summit)
+    if (this.layers.bells && !isChaos && !isHuBurst && motif.bells[s] >= 0) {
+      const bellOn = isNight || this.mood === 'summit' || this.celebrationTimer > 0 || isHigh || this.ritualLaw >= 60 || (this.section === 3 && s === 0);
       if (bellOn) {
         const deg = motif.bells[s];
         const oct = (this.mood === 'summit' || this.celebrationTimer > 0 || isHigh) ? 1.0 : 0.5;
-        this.playBell(sc[deg] * oct, (this.mood === 'summit' || this.celebrationTimer > 0) ? 0.028 : 0.019, 2.5, 0);
+        this.playBell(sc[deg] * oct, isNight ? 0.024 : ((this.mood === 'summit' || this.celebrationTimer > 0) ? 0.028 : 0.019), isNight ? 3.8 : 2.5, 0);
         if (isHigh && s === 0) {
           // Pure 5th ceremonial bell resonance
           this.playBell(sc[deg] * 1.498, 0.012, 2.2, 0.12);
@@ -618,13 +658,13 @@ LGZ.Sound = {
       }
     }
 
-    // 4) Dynamic Drums / Woodblock / Steppe Hoofbeat Layer
+    // 4) Dynamic Drums / Woodblock / Situational Steppe Hoofbeat Layer
     if (this.layers.drums && this.mood !== 'summit' && !isHigh && this.section !== 3) {
-      if (isChaos) {
-        // Galloping barbarian syncopated rhythm
-        if (s % 4 === 0) this.playDrum(72, 0.044, false, 0);
-        else if (s % 4 === 2) this.playDrum(116, 0.026, false, 0);
-        else if (s % 4 === 3 && Math.random() < 0.65) this.playDrum(96, 0.022, false, 0);
+      if (isHuBurst) {
+        // Short galloping barbarian burst (only during barbarian invasion/clash, never endless loop)
+        if (s % 4 === 0) this.playDrum(72, 0.042, false, 0);
+        else if (s % 4 === 2) this.playDrum(116, 0.024, false, 0);
+        else if (s % 4 === 3 && Math.random() < 0.65) this.playDrum(96, 0.020, false, 0);
       } else if (this.inBattle) {
         if (s % 4 === 0) this.playDrum(78, 0.040, false, 0);
         else if (s % 4 === 2) this.playDrum(112, 0.022, false, 0);
