@@ -1173,7 +1173,13 @@ window.LGZ = window.LGZ || {};
   function setSpeed(spd) {
     if (spd > 0) state.prevSpeed = spd;
     state.speed = spd;
-    document.querySelectorAll('.spd-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.spd) === spd));
+    document.querySelectorAll('.spd-btn[data-spd]').forEach(b => b.classList.toggle('active', Number(b.dataset.spd) === spd));
+    const cycBtn = document.getElementById('btn-spd-cycle');
+    if (cycBtn) {
+      const shownSpd = spd > 0 ? spd : (state.prevSpeed || 1);
+      cycBtn.textContent = `${shownSpd}×`;
+      cycBtn.classList.toggle('active', spd > 0);
+    }
     const isPaused = (spd === 0 && state.running);
     document.getElementById('pause-frame').classList.toggle('hidden', !isPaused);
     document.getElementById('pause-pill').classList.toggle('hidden', !isPaused);
@@ -1794,6 +1800,11 @@ window.LGZ = window.LGZ || {};
     if (seal) {
       seal.textContent = nat.char;
       seal.style.background = nat.color.fill;
+    }
+    const mobSeal = document.getElementById('mobile-player-seal');
+    if (mobSeal) {
+      mobSeal.textContent = nat.char;
+      mobSeal.style.background = nat.color.fill;
     }
 
     const envUsed = state.envoys.filter(e => e.nationId === pid).length;
@@ -5955,7 +5966,7 @@ window.LGZ = window.LGZ || {};
       </div>
       <div class="ctx-stats-row">
         <div class="ctx-stat-box"><div class="k">百官俸祿</div><div class="v">-${payrollMo} 金/月</div><div class="rank-hint-tag">在朝 ${courtAll.length} 人</div></div>
-        <div class="ctx-stat-box"><div class="k">公室常費（${curTierMeta.short}爵）</div><div class="v">-${courtCur.goldPerMonth}金 · -${courtCur.grainPerMonth}糧</div><div class="rank-hint-tag">固定用度 · 無抽成</div></div>
+        <div class="ctx-stat-box"><div class="k">公室常費</div><div class="v">-${courtCur.goldPerMonth}金 · -${courtCur.grainPerMonth}糧</div><div class="rank-hint-tag">${curTierMeta.name}</div></div>
         <div class="ctx-stat-box"><div class="k">每月淨稅</div><div class="v">${goldMo >= 0 ? '+' : ''}${goldMo} 金</div></div>
       </div>
       <div style="font-size:11px;color:var(--ink-muted);padding:4px 6px;background:rgba(120,106,86,0.08);border-radius:8px;">${nextHint}</div>
@@ -6086,7 +6097,7 @@ window.LGZ = window.LGZ || {};
           const card = document.createElement('button');
           card.className = `tribute-card${sm.playerTributeTier === opt.id ? ' selected' : ''}`;
           card.disabled = !opt.canAfford;
-          const relTxt = `王室${opt.relDelta >= 0 ? '+' : ''}${opt.relDelta} · 聲譽${opt.repDelta >= 0 ? '+' : ''}${opt.repDelta}`;
+          const relTxt = `與王庭關係 ${opt.relDelta >= 0 ? '+' : ''}${opt.relDelta} · 聲譽 ${opt.repDelta >= 0 ? '+' : ''}${opt.repDelta}`;
           card.innerHTML = `
             <div class="tc-hd"><span>${opt.name}</span><span class="ctx-badge"${opt.isDebt ? ' style="background:rgba(168,56,46,0.16);color:var(--cinnabar);"' : ''}>${opt.isDebt ? '舉債上貢' : opt.badge}</span></div>
             <div class="tc-cost">${opt.gold}金 · ${opt.grain}糧</div>
@@ -6334,6 +6345,7 @@ window.LGZ = window.LGZ || {};
       } else {
         /* ---------- ACT 3: 御宴閒譚 ---------- */
         title.textContent = '王庭朝饗 · 第三幕・御宴閒譚';
+        const pNat = state.nations[pid];
         const pVerdict = (sm.verdicts || []).find(v => v.nationId === pid);
         if (pVerdict) {
           const vStrip = document.createElement('div');
@@ -6365,16 +6377,18 @@ window.LGZ = window.LGZ || {};
             </div>
           `;
           if (!sm.act3Outcome) {
+            const curGold = pNat ? (pNat.gold || 0) : 0;
+            const curGrain = pNat ? (pNat.grain || 0) : 0;
             const getAct3GoldNeed = (evId, cid) => {
               if (evId === 'rival_toast' && cid === 'a') return 50;
               if (evId === 'secret_pact' && cid === 'a') return 100;
               if (evId === 'scholar_meet' && cid === 'a') return 100;
-              if (evId === 'merchant_tip' && cid === 'b' && (pNat.grain || 0) < 120) return 60;
+              if (evId === 'merchant_tip' && cid === 'b' && curGrain < 120) return 60;
               return 0;
             };
             for (const ch of (ev3.choices || [])) {
               const goldNeed = getAct3GoldNeed(ev3.id, ch.id);
-              const cantAfford = goldNeed > 0 && (pNat.gold || 0) < goldNeed;
+              const cantAfford = goldNeed > 0 && curGold < goldNeed;
               const cBtn = document.createElement('button');
               cBtn.className = 'banquet-choice-btn';
               if (cantAfford) {
@@ -8208,9 +8222,22 @@ window.LGZ = window.LGZ || {};
     document.getElementById('btn-setup-load').addEventListener('click', () => { Sound.click(); openSysModal(true); });
 
     // Top Bar Controls
-    document.querySelectorAll('.spd-btn').forEach(b => {
+    document.querySelectorAll('.spd-btn[data-spd]').forEach(b => {
       b.addEventListener('click', () => { Sound.click(); setSpeed(Number(b.dataset.spd)); });
     });
+    const cycSpdBtn = document.getElementById('btn-spd-cycle');
+    if (cycSpdBtn) {
+      cycSpdBtn.addEventListener('click', () => {
+        Sound.click();
+        if (state.speed === 0) {
+          setSpeed(state.prevSpeed || 1);
+        } else {
+          const order = [1, 2, 4];
+          const next = order[(order.indexOf(state.speed) + 1) % order.length] || 1;
+          setSpeed(next);
+        }
+      });
+    }
     document.getElementById('btn-center').addEventListener('click', () => {
       Sound.click();
       state.cam.zoom = 1.0;
@@ -8562,6 +8589,7 @@ window.LGZ = window.LGZ || {};
     const lensToggleBtn = document.getElementById('btn-lens-toggle');
     const lensPopover = document.getElementById('lens-popover');
     const lensLbl = document.getElementById('lens-current-lbl');
+    const lensShortLbl = document.getElementById('lens-short-lbl');
     if (lensToggleBtn && lensPopover) {
       lensToggleBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -8584,7 +8612,9 @@ window.LGZ = window.LGZ || {};
         Sound.click();
         state.mapLens = btn.dataset.lens;
         document.querySelectorAll('#lens-popover .lens-btn').forEach(b => b.classList.toggle('active', b === btn));
-        if (lensLbl) lensLbl.textContent = btn.textContent.trim();
+        const fullTxt = btn.textContent.trim();
+        if (lensLbl) lensLbl.textContent = fullTxt;
+        if (lensShortLbl) lensShortLbl.textContent = fullTxt.slice(0, 1);
         if (lensPopover) lensPopover.classList.add('hidden');
         if (lensToggleBtn) lensToggleBtn.classList.remove('open');
         updateLensLegend(btn.dataset.lens);

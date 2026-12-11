@@ -249,8 +249,6 @@ window.LGZ = window.LGZ || {};
     }
     const cityCnt = state.nodes ? state.nodes.filter(n => n.ownerId === nationId && n.level > 0).length : 1;
     const tierKey = LGZ.getAutoCourtTier ? LGZ.getAutoCourtTier(cityCnt, nat) : 'nan';
-    nat.courtTier = tierKey;
-    if (nat.monarch && LGZ.getMonarchTitle) nat.monarch.title = LGZ.getMonarchTitle(state, nat);
     const tier = tiers[tierKey] || tiers.nan || { id: 'nan', rankChar: '男', name: '男爵之制', short: '男', goldFlat: 6, goldPct: 0, grainFlat: 8, grainPct: 0, summitBonus: 0, repPerMonth: 0 };
     const goldPerMonth = Math.round(tier.goldFlat || 6);
     const grainPerMonth = Math.round(tier.grainFlat || 8);
@@ -656,12 +654,26 @@ window.LGZ = window.LGZ || {};
               grantedRep = courtTier.promoteRep;
             }
           }
-          if (nat.id === state.playerNationId && onEvent && courtTier) {
-            const repNote = grantedRep > 0 ? `（聲譽 +${grantedRep}）` : '';
-            onEvent({
-              title: `我邦領邑拓廣，公室晉升為「${courtTier.name}」${repNote}！`,
-              severity: 'important', nodeId: nat.capitalId, nationId: nat.id
-            });
+          if (courtTier) {
+            const monTal = (LGZ.Talents && LGZ.Talents.getMonarchTalent) ? LGZ.Talents.getMonarchTalent(state, nat.id) : null;
+            if (monTal && LGZ.Talents.addTalentLog) {
+              LGZ.Talents.addTalentLog(state, monTal, `領邑拓廣，晉升為「${courtTier.name}」`);
+            }
+            if (nat.id === state.playerNationId) {
+              const repNote = grantedRep > 0 ? `（聲譽 +${grantedRep}）` : '';
+              if (LGZ.Sound && LGZ.Sound.triggerCue) LGZ.Sound.triggerCue('victory');
+              if (onEvent) {
+                onEvent({
+                  title: `我邦領邑拓廣，國君晉升為「${courtTier.name}」${repNote}！`,
+                  severity: 'important', nodeId: nat.capitalId, nationId: nat.id
+                });
+              }
+            } else if (onEvent) {
+              onEvent({
+                title: `天下風雲：「${nat.name}」領邑拓廣，國君晉升為「${courtTier.name}」！`,
+                severity: 'world', nodeId: nat.capitalId, nationId: nat.id
+              });
+            }
           }
         }
       }
@@ -1358,7 +1370,7 @@ window.LGZ = window.LGZ || {};
     const yearText = `${dynChar}${absYear}年 ${LGZ.SEASONS[totalMonths % 12]}`;
     const cleanName = typeof customName === 'string' ? customName.trim().slice(0, 24) : '';
     const payload = {
-      v: '1.5.0',
+      v: '1.5.1',
       repScaleV2: true,
       saveName: cleanName,
       savedTs: Date.now(),

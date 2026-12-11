@@ -3,20 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="1.5.0">
+<meta name="app-version" content="1.5.1">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="列國輿圖">
 <meta name="theme-color" content="#e9e4d9">
 <title>列國輿圖</title>
-<link rel="manifest" href="manifest.webmanifest?v=1.5.0">
-<link rel="icon" href="favicon.ico?v=1.5.0" sizes="32x32">
-<link rel="icon" href="assets/favicon.svg?v=1.5.0" type="image/svg+xml">
-<link rel="apple-touch-icon" href="assets/icon-180.png?v=1.5.0">
-<link rel="stylesheet" href="css/tokens.css?v=1.5.0">
-<link rel="stylesheet" href="css/main.css?v=1.5.0">
-<link rel="stylesheet" href="css/mobile.css?v=1.5.0">
+<link rel="manifest" href="manifest.webmanifest?v=1.5.1">
+<link rel="icon" href="favicon.ico?v=1.5.1" sizes="32x32">
+<link rel="icon" href="assets/favicon.svg?v=1.5.1" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png?v=1.5.1">
+<link rel="stylesheet" href="css/tokens.css?v=1.5.1">
+<link rel="stylesheet" href="css/main.css?v=1.5.1">
+<link rel="stylesheet" href="css/mobile.css?v=1.5.1">
 </head>
 <body>
 
@@ -28,7 +28,7 @@
   <div id="launch-hero">
     <div class="hero-seal">列國<br>輿圖</div>
     <h1 class="hero-title">列 國 輿 圖</h1>
-    <div class="hero-en">禮法之治 <span class="hero-ver">v1.5.0</span></div>
+    <div class="hero-en">禮法之治 <span class="hero-ver">v1.5.1</span></div>
     <p class="hero-tagline">禮樂興替，列國爭衡——於水墨輿圖間運籌天下大勢</p>
     <div class="hero-actions">
       <button class="hero-btn primary" id="btn-hero-new">展開新局</button>
@@ -45,7 +45,7 @@
         <div class="seal-mark">列國<br>輿圖</div>
         <div class="brand-title">
           <h1>列 國 輿 圖</h1>
-          <p>禮法之治 · v1.5.0</p>
+          <p>禮法之治 · v1.5.1</p>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -181,7 +181,7 @@
 
     <!-- TOP BAR: 3 FLOATING LIQUID GLASS ISLANDS -->
     <div id="top-bar">
-      <div class="glass-island">
+      <div class="glass-island" id="island-res">
         <div class="res-pill clickable" id="pill-pop">
           <span class="lbl">人</span><span class="val" id="val-pop">0</span><span class="sub" id="sub-pop"></span>
         </div>
@@ -195,7 +195,7 @@
         </div>
       </div>
 
-      <div class="glass-island">
+      <div class="glass-island" id="island-ritual">
         <div class="pillar-dormant" id="btn-pillar-info" style="opacity:0.95;">
           <span>禮法</span>
           <div class="pillar-bar"><div class="pillar-fill" id="ritual-fill" style="width:50%;background:var(--gold);"></div><i class="pillar-tick" style="left:40%"></i><i class="pillar-tick" style="left:60%"></i><i class="pillar-tick" style="left:80%"></i></div>
@@ -209,15 +209,16 @@
         </div>
       </div>
 
-      <div class="glass-island">
+      <div class="glass-island" id="island-ctrl">
         <div class="nation-seal top-seal" id="player-seal">秦</div>
         <button class="auto-pill" id="btn-auto-gov-all" type="button">代政</button>
-        <div class="island-sep"></div>
+        <div class="island-sep ctrl-seal-sep"></div>
         <div class="spd-group">
           <button class="spd-btn" data-spd="0" title="暫停 (Space)" aria-label="暫停"><svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" style="display:block;margin:auto;"><rect x="1.5" y="1" width="2.4" height="8" rx="0.8"/><rect x="6.1" y="1" width="2.4" height="8" rx="0.8"/></svg></button>
           <button class="spd-btn active" data-spd="1">1×</button>
           <button class="spd-btn" data-spd="2">2×</button>
           <button class="spd-btn" data-spd="4">4×</button>
+          <button class="spd-btn mobile-spd-cycle active" id="btn-spd-cycle" type="button" title="切換倍速">1×</button>
         </div>
         <div class="island-sep"></div>
         <button class="icon-btn" id="btn-music-toggle" title="背景雅樂與混音器" aria-label="雅樂" style="display:inline-flex;align-items:center;justify-content:center;"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.2V3.6l7-1.4v8.2"/><circle cx="4.4" cy="12.2" r="1.7" fill="currentColor" stroke="none"/><circle cx="11.4" cy="10.6" r="1.7" fill="currentColor" stroke="none"/></svg></button>
@@ -236,6 +237,7 @@
     <div class="map-overlay-tl">
       <div class="tl-row">
         <div class="gov-nav-bar glass-panel" id="gov-nav-bar">
+          <div class="nation-seal mobile-gov-seal" id="mobile-player-seal" title="國號">秦</div>
           <button class="gov-nav-btn" data-gov-tab="monarch" id="gnav-monarch" type="button">君</button>
           <div class="gov-sep"></div>
           <button class="gov-nav-btn" data-gov-tab="cities" id="gnav-cities" type="button">城</button>
@@ -341,7 +343,7 @@
           <button class="lens-btn" data-lens="mil">軍防</button>
         </div>
         <button id="btn-lens-toggle" type="button" title="切換輿圖視角">
-          <span>◈</span><span id="lens-current-lbl">山川</span><span class="lens-caret">▴</span>
+          <span>◈</span><span id="lens-current-lbl">山川</span><span id="lens-short-lbl">山</span><span class="lens-caret">▴</span>
         </button>
       </div>
       <div class="map-zoom-ctrls">
@@ -693,18 +695,18 @@
   </div>
 </div>
 
-<script src="js/tokens.js?v=1.5.0"></script>
-<script src="js/names.js?v=1.5.0"></script>
-<script src="js/portraits.js?v=1.5.0"></script>
-<script src="js/talents.js?v=1.5.0"></script>
-<script src="js/summit_texts.js?v=1.5.0"></script>
-<script src="js/audio.js?v=1.5.0"></script>
-<script src="js/terrain.js?v=1.5.0"></script>
-<script src="js/economy.js?v=1.5.0"></script>
-<script src="js/diplomacy.js?v=1.5.0"></script>
-<script src="js/military.js?v=1.5.0"></script>
-<script src="js/renderer.js?v=1.5.0"></script>
-<script src="js/main.js?v=1.5.0"></script>
+<script src="js/tokens.js?v=1.5.1"></script>
+<script src="js/names.js?v=1.5.1"></script>
+<script src="js/portraits.js?v=1.5.1"></script>
+<script src="js/talents.js?v=1.5.1"></script>
+<script src="js/summit_texts.js?v=1.5.1"></script>
+<script src="js/audio.js?v=1.5.1"></script>
+<script src="js/terrain.js?v=1.5.1"></script>
+<script src="js/economy.js?v=1.5.1"></script>
+<script src="js/diplomacy.js?v=1.5.1"></script>
+<script src="js/military.js?v=1.5.1"></script>
+<script src="js/renderer.js?v=1.5.1"></script>
+<script src="js/main.js?v=1.5.1"></script>
 <script>
 (function () {
   if (!/^https?:/.test(location.protocol)) return;
