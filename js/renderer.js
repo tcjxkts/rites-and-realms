@@ -16,39 +16,6 @@ window.LGZ = window.LGZ || {};
   }
   const T = LGZ.TOKENS;
 
-  function drawFactionIsoPrism(ctx, cx, cy, rw, rh, h, pal) {
-    ctx.fillStyle = 'rgba(30, 26, 20, 0.16)';
-    ctx.beginPath();
-    ctx.moveTo(cx, cy + rh);
-    ctx.lineTo(cx + rw + h * 0.45, cy + h * 0.28);
-    ctx.lineTo(cx + h * 0.45, cy - rh + h * 0.28);
-    ctx.lineTo(cx - rw, cy);
-    ctx.closePath(); ctx.fill();
-
-    ctx.fillStyle = pal.wallL;
-    ctx.beginPath();
-    ctx.moveTo(cx - rw, cy); ctx.lineTo(cx, cy + rh);
-    ctx.lineTo(cx, cy + rh - h); ctx.lineTo(cx - rw, cy - h);
-    ctx.closePath(); ctx.fill();
-
-    ctx.fillStyle = pal.wallR;
-    ctx.beginPath();
-    ctx.moveTo(cx + rw, cy); ctx.lineTo(cx, cy + rh);
-    ctx.lineTo(cx, cy + rh - h); ctx.lineTo(cx + rw, cy - h);
-    ctx.closePath(); ctx.fill();
-
-    ctx.fillStyle = pal.roof;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - rh - h); ctx.lineTo(cx + rw, cy - h);
-    ctx.lineTo(cx, cy + rh - h); ctx.lineTo(cx - rw, cy - h);
-    ctx.closePath(); ctx.fill();
-
-    ctx.strokeStyle = 'rgba(255, 252, 244, 0.62)';
-    ctx.lineWidth = 0.75;
-    ctx.beginPath();
-    ctx.moveTo(cx - rw, cy - h); ctx.lineTo(cx, cy - rh - h); ctx.lineTo(cx + rw, cy - h);
-    ctx.stroke();
-  }
 
   function drawArchitecturalCity(ctx, state, n, alpha, tSec) {
     const isMajor = n.ownerId >= 0;
@@ -76,48 +43,108 @@ window.LGZ = window.LGZ || {};
       return true;
     };
 
+    const findLandSpot = (baseAng, dist) => {
+      for (const off of [0, 0.55, -0.55, 1.15, -1.15, Math.PI, Math.PI * 0.5, -Math.PI * 0.5]) {
+        const tx = n.x + Math.cos(baseAng + off) * dist;
+        const ty = n.y + Math.sin(baseAng + off) * dist * 0.72;
+        if (isFarmLand(tx, ty)) return { x: tx, y: ty, ang: baseAng + off };
+      }
+      return null;
+    };
+
+    // 1. Suburban Well-Field Farmland (井田組塊 — seasonal 2x2 neat subdivisions)
     if (hasFarm && n.farmPlots) {
       const seasonIdx = (state.seasonIdx !== undefined ? state.seasonIdx : 0);
       ctx.save();
       ctx.fillStyle = T.seasonalFarmColors[seasonIdx];
-      ctx.strokeStyle = 'rgba(92, 82, 58, 0.20)';
-      ctx.lineWidth = 0.65;
+      ctx.strokeStyle = 'rgba(96, 84, 58, 0.17)';
+      ctx.lineWidth = 0.55;
       const farmLvl = (n.buildings.find(b => b.type === 'farm') || { level: 1 }).level;
       const plotCount = Math.min(n.farmPlots.length, 1 + farmLvl);
       for (let i = 0; i < plotCount; i++) {
         const fp = n.farmPlots[i];
-        let ang = fp.ang;
-        let fx = n.x + Math.cos(ang) * fp.dist;
-        let fy = n.y + Math.sin(ang) * fp.dist;
-        if (!isFarmLand(fx, fy)) {
-          // Try mirrored/shifted angles on land before skipping
-          let found = false;
-          for (const off of [Math.PI, Math.PI * 0.5, -Math.PI * 0.5, Math.PI * 0.75, -Math.PI * 0.75]) {
-            const tx = n.x + Math.cos(ang + off) * fp.dist;
-            const ty = n.y + Math.sin(ang + off) * fp.dist;
-            if (isFarmLand(tx, ty)) { fx = tx; fy = ty; ang = ang + off; found = true; break; }
-          }
-          if (!found) continue;
-        }
+        const spot = findLandSpot(fp.ang, fp.dist);
+        if (!spot) continue;
         ctx.save();
-        ctx.translate(fx, fy); ctx.rotate(fp.rot);
-        ctx.fillRect(-fp.w * 0.5, -fp.h * 0.5, fp.w, fp.h);
-        ctx.strokeRect(-fp.w * 0.5, -fp.h * 0.5, fp.w, fp.h);
+        ctx.translate(spot.x, spot.y);
+        ctx.rotate(fp.rot * 0.35);
+        const cw = Math.max(3.6, fp.w * 0.46), ch = Math.max(2.6, fp.h * 0.45), gap = 1.0;
+        for (let r = 0; r < 2; r++) {
+          for (let c = 0; c < 2; c++) {
+            const rx = (c === 0 ? -cw - gap * 0.5 : gap * 0.5);
+            const ry = (r === 0 ? -ch - gap * 0.5 : gap * 0.5);
+            ctx.fillRect(rx, ry, cw, ch);
+            ctx.strokeRect(rx, ry, cw, ch);
+          }
+        }
         ctx.restore();
       }
       ctx.restore();
     }
 
+    // 2. Suburban Satellite Blocks for Civic Market & Academy/Temple (郭外市井與書院台)
+    if (!n.isPass && n.buildings && n.buildings.length) {
+      const mktB = n.buildings.find(b => b.type === 'market' || b.type === 'mint' || b.type === 'warehouse');
+      const eduB = n.buildings.find(b => b.type === 'academy' || b.type === 'temple');
+      const satDist = (n.level >= 3 ? 27 : (n.level === 2 ? 23 : 19.5));
+      if (mktB) {
+        const mAng = ((n.id * 1.37) % 1.2) - 0.35;
+        const spot = findLandSpot(mAng, satDist);
+        if (spot) {
+          const cnt = Math.min(3, 1 + (mktB.level || 1));
+          const offs = [[-3.2, -1.2], [2.4, -2.0], [0.2, 2.2]];
+          ctx.save();
+          ctx.translate(spot.x, spot.y);
+          for (let k = 0; k < cnt; k++) {
+            const [ox, oy] = offs[k];
+            ctx.fillStyle = 'rgba(64, 52, 38, 0.14)';
+            ctx.fillRect(ox - 2.0, oy - 0.6, 4.6, 3.2);
+            ctx.fillStyle = k % 2 === 0 ? '#bd6d4c' : '#c98e46';
+            ctx.strokeStyle = 'rgba(56, 46, 36, 0.48)';
+            ctx.lineWidth = 0.55;
+            ctx.fillRect(ox - 2.2, oy - 1.6, 4.4, 3.0);
+            ctx.strokeRect(ox - 2.2, oy - 1.6, 4.4, 3.0);
+          }
+          ctx.restore();
+        }
+      }
+      if (eduB) {
+        const eAng = Math.PI + ((n.id * 0.91) % 0.9) - 0.45;
+        const spot = findLandSpot(eAng, satDist + 1);
+        if (spot) {
+          ctx.save();
+          ctx.translate(spot.x, spot.y);
+          ctx.fillStyle = '#e7dfd0';
+          ctx.strokeStyle = 'rgba(56, 46, 36, 0.46)';
+          ctx.lineWidth = 0.55;
+          ctx.fillRect(-4.0, -2.2, 8.0, 4.8);
+          ctx.strokeRect(-4.0, -2.2, 8.0, 4.8);
+          ctx.fillStyle = '#5c7e88';
+          ctx.fillRect(-2.6, -3.4, 5.2, 3.0);
+          ctx.strokeRect(-2.6, -3.4, 5.2, 3.0);
+          ctx.restore();
+        }
+      }
+    }
+
     ctx.translate(n.x, n.y);
 
-    // Frameless Soft Ground Shadow
+    // Warm Earthen Settlement Ground Wash (生活圈夯土底色過渡)
     const plinthR = n.level >= 3 ? 28 : (n.level === 2 || n.isPass ? 23 : 19);
-    const baseG = ctx.createRadialGradient(0, 4, 2, 0, 4, plinthR);
-    baseG.addColorStop(0, 'rgba(38, 32, 24, 0.16)');
-    baseG.addColorStop(0.65, 'rgba(38, 32, 24, 0.06)');
-    baseG.addColorStop(1, 'rgba(38, 32, 24, 0)');
+    const padR = plinthR * 1.26;
+    const padG = ctx.createRadialGradient(0, 3.5, 3, 0, 3.5, padR);
+    padG.addColorStop(0, 'rgba(232, 218, 188, 0.54)');
+    padG.addColorStop(0.58, 'rgba(222, 206, 174, 0.24)');
+    padG.addColorStop(1, 'rgba(222, 206, 174, 0)');
+    ctx.fillStyle = padG;
+    ctx.beginPath(); ctx.ellipse(0, 3.5, padR, padR * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+
+    const baseG = ctx.createRadialGradient(0, 5.5, 2, 0, 5.5, plinthR * 0.88);
+    baseG.addColorStop(0, 'rgba(56, 44, 30, 0.18)');
+    baseG.addColorStop(0.7, 'rgba(56, 44, 30, 0.06)');
+    baseG.addColorStop(1, 'rgba(56, 44, 30, 0)');
     ctx.fillStyle = baseG;
-    ctx.beginPath(); ctx.ellipse(0, 4, plinthR, plinthR * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 5.5, plinthR * 0.88, plinthR * 0.48, 0, 0, Math.PI * 2); ctx.fill();
 
     const ownerNat = isMajor ? state.nations[n.ownerId] : null;
     const royalSeat = (ownerNat && ownerNat.isSuzerain && (n.royalSeat === 'jing' || n.royalSeat === 'ji')) ? n.royalSeat : null;
@@ -180,174 +207,525 @@ window.LGZ = window.LGZ || {};
     }
 
     const hasDefWall = (n.buildings || []).some(b => b.type === 'defense');
-    const drawCrenellatedWall = (rx, ry, cy, stoneMode, openFront) => {
+    const isBarbCity = !!(ownerNat && ownerNat.isBarbarian);
+    const stoneWall = hasDefWall || n.level >= 3 || n.isPass;
+    const wallFill  = stoneWall ? '#929ba3' : '#d8c8ab';
+    const wallShade = stoneWall ? '#77818a' : '#bea988';
+    const wallBack  = stoneWall ? '#6d7780' : '#b29d7c';
+    const wallTop   = stoneWall ? '#b0b8bf' : '#e8dcc6';
+    const wallInk   = 'rgba(56, 46, 36, 0.58)';
+    const roofMain  = pal.stroke || '#4a3d31';
+    const roofSub   = pal.fill || '#7c5d3b';
+
+    // Rear & Side Enclosing City Walls + Courtyard Floor (繪於主殿之後，營造四面圍城包圍感)
+    const drawCityEnclosureBack = (halfW, baseY, wallH, opts) => {
+      const o = opts || {};
+      const backHalfW = halfW * 0.84;
+      const depthY = o.depthY || 5.4;
+      const backY = baseY - wallH - depthY;
+      const sideWallH = Math.max(2.6, wallH * 0.56);
       ctx.save();
-      const startA = openFront ? Math.PI * 0.72 : 0;
-      const endA = openFront ? Math.PI * 2.28 : Math.PI * 2;
-      ctx.strokeStyle = stoneMode ? '#4a5560' : 'rgba(138, 114, 82, 0.85)';
-      ctx.lineWidth = stoneMode ? 3.2 : 2.1;
+      if (o.outerRing) {
+        const ow = halfW + 4.8, obw = backHalfW + 4.4;
+        ctx.fillStyle = 'rgba(226, 212, 184, 0.34)';
+        ctx.strokeStyle = 'rgba(92, 80, 64, 0.34)';
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(-ow, baseY + 1.8);
+        ctx.lineTo(-obw, backY - 1.2);
+        ctx.lineTo(obw, backY - 1.2);
+        ctx.lineTo(ow, baseY + 1.8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#ebe1ce';
       ctx.beginPath();
-      ctx.ellipse(0, cy, rx, ry, 0, startA, endA);
-      ctx.stroke();
-      ctx.strokeStyle = stoneMode ? '#cfd6dc' : 'rgba(222, 206, 178, 0.72)';
-      ctx.lineWidth = 0.85;
+      ctx.moveTo(-halfW, baseY - wallH + 0.5);
+      ctx.lineTo(-backHalfW, backY + 1.0);
+      ctx.lineTo(backHalfW, backY + 1.0);
+      ctx.lineTo(halfW, baseY - wallH + 0.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = wallBack;
+      ctx.strokeStyle = wallInk;
+      ctx.lineWidth = 0.7;
+      ctx.fillRect(-backHalfW, backY - sideWallH * 0.75, backHalfW * 2, sideWallH * 0.75 + 1.2);
+      ctx.strokeRect(-backHalfW, backY - sideWallH * 0.75, backHalfW * 2, sideWallH * 0.75 + 1.2);
+      ctx.fillStyle = wallFill;
       ctx.beginPath();
-      ctx.ellipse(0, cy - 1.1, rx - 0.6, ry - 0.4, 0, startA, endA);
-      ctx.stroke();
-      if (stoneMode) {
-        const steps = 12;
-        ctx.fillStyle = '#5c6975';
-        for (let i = 0; i < steps; i++) {
-          const a = (i / steps) * Math.PI * 2;
-          if (openFront && a > Math.PI * 0.28 && a < Math.PI * 0.72) continue;
-          const mx = Math.cos(a) * rx;
-          const my = cy + Math.sin(a) * ry - 1.6;
-          ctx.fillRect(mx - 1.3, my - 1.3, 2.6, 2.3);
-        }
+      ctx.moveTo(-halfW, baseY - wallH + 0.5);
+      ctx.lineTo(-backHalfW, backY + 1.2);
+      ctx.lineTo(-backHalfW, backY - sideWallH * 0.75);
+      ctx.lineTo(-halfW, baseY - wallH - sideWallH * 0.35);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = wallShade;
+      ctx.beginPath();
+      ctx.moveTo(halfW, baseY - wallH + 0.5);
+      ctx.lineTo(backHalfW, backY + 1.2);
+      ctx.lineTo(backHalfW, backY - sideWallH * 0.75);
+      ctx.lineTo(halfW, baseY - wallH - sideWallH * 0.35);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      if (o.rearBastions) {
+        const bw = o.bastionW || 2.8, bh = sideWallH + 2.0;
+        [-backHalfW + 0.6, backHalfW - 0.6].forEach((bx, idx) => {
+          ctx.fillStyle = idx === 1 ? wallBack : wallShade;
+          ctx.fillRect(bx - bw * 0.5, backY - bh + 1.0, bw, bh);
+          ctx.strokeStyle = wallInk; ctx.lineWidth = 0.65;
+          ctx.strokeRect(bx - bw * 0.5, backY - bh + 1.0, bw, bh);
+        });
       }
       ctx.restore();
     };
-    const drawPitchedRoof = (cx, topY, halfW, h, ridgeGold) => {
+
+    // Monument-Valley-inspired Cartographic Stacking Helpers (clean flat geometric blocks, tiered richness by level)
+    const drawSimpleRoof = (cx, eaveY, halfW, h, ridgeGold, fillCol) => {
+      const ridgeW = halfW * 0.48;
       ctx.save();
-      ctx.fillStyle = pal.stroke;
+      ctx.fillStyle = fillCol || roofMain;
+      ctx.strokeStyle = wallInk;
+      ctx.lineWidth = 0.75;
       ctx.beginPath();
-      ctx.moveTo(cx - halfW - 1.8, topY + 0.5);
-      ctx.quadraticCurveTo(cx - halfW * 0.35, topY - h * 0.45, cx, topY - h);
-      ctx.quadraticCurveTo(cx + halfW * 0.35, topY - h * 0.45, cx + halfW + 1.8, topY + 0.5);
+      ctx.moveTo(cx - halfW - 1.2, eaveY + 0.4);
+      ctx.quadraticCurveTo(cx - halfW * 0.56, eaveY - h * 0.36, cx - ridgeW, eaveY - h);
+      ctx.lineTo(cx + ridgeW, eaveY - h);
+      ctx.quadraticCurveTo(cx + halfW * 0.56, eaveY - h * 0.36, cx + halfW + 1.2, eaveY + 0.4);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = ridgeGold ? '#e8bd4a' : 'rgba(255, 248, 232, 0.62)';
-      ctx.lineWidth = ridgeGold ? 1.4 : 0.85;
-      ctx.beginPath();
-      ctx.moveTo(cx - halfW * 0.42, topY - h + 0.8);
-      ctx.lineTo(cx + halfW * 0.42, topY - h + 0.8);
       ctx.stroke();
+      if (ridgeGold) {
+        ctx.strokeStyle = '#e8bd4a';
+        ctx.lineWidth = 1.45;
+        ctx.beginPath();
+        ctx.moveTo(cx - ridgeW - 0.5, eaveY - h);
+        ctx.lineTo(cx + ridgeW + 0.5, eaveY - h);
+        ctx.stroke();
+      }
       ctx.restore();
     };
+
+    const drawSimpleWall = (halfW, baseY, wallH, opts) => {
+      const o = opts || {};
+      ctx.save();
+      ctx.fillStyle = wallFill;
+      ctx.strokeStyle = wallInk;
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(-halfW - 1.0, baseY);
+      ctx.lineTo(-halfW, baseY - wallH);
+      ctx.lineTo(halfW, baseY - wallH);
+      ctx.lineTo(halfW + 1.0, baseY);
+      ctx.closePath();
+      ctx.fill();
+      // Subtle right-side geometric plane shade (Monument Valley block feel)
+      ctx.fillStyle = wallShade;
+      ctx.beginPath();
+      ctx.moveTo(halfW * 0.38, baseY - wallH);
+      ctx.lineTo(halfW, baseY - wallH);
+      ctx.lineTo(halfW + 1.0, baseY);
+      ctx.lineTo(halfW * 0.44, baseY);
+      ctx.closePath();
+      ctx.fill();
+      // Crisp outer stroke
+      ctx.beginPath();
+      ctx.moveTo(-halfW - 1.0, baseY);
+      ctx.lineTo(-halfW, baseY - wallH);
+      ctx.lineTo(halfW, baseY - wallH);
+      ctx.lineTo(halfW + 1.0, baseY);
+      ctx.closePath();
+      ctx.stroke();
+      // Clean crest highlight
+      ctx.strokeStyle = wallTop;
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(-halfW + 0.6, baseY - wallH + 0.7);
+      ctx.lineTo(halfW - 0.6, baseY - wallH + 0.7);
+      ctx.stroke();
+      // Optional clean flanking gate bastions (flat blocks, no crenellations)
+      if (o.bastions) {
+        const bw = o.bastionW || 3.4, bh = wallH + (o.bastionExtra || 2.4);
+        [-halfW + bw * 0.4, halfW - bw * 0.4].forEach((bx, idx) => {
+          ctx.fillStyle = idx === 1 ? wallShade : wallFill;
+          ctx.fillRect(bx - bw * 0.5, baseY - bh, bw, bh);
+          ctx.strokeStyle = wallInk; ctx.lineWidth = 0.7;
+          ctx.strokeRect(bx - bw * 0.5, baseY - bh, bw, bh);
+        });
+      }
+      ctx.restore();
+    };
+
+    const drawSimpleHall = (cx, halfW, baseY, wallH, roofH, opts) => {
+      const o = opts || {};
+      ctx.save();
+      let y0 = baseY;
+      if (o.plinth) {
+        const ph = o.plinth;
+        ctx.fillStyle = wallTop;
+        ctx.strokeStyle = wallInk;
+        ctx.lineWidth = 0.65;
+        ctx.fillRect(cx - halfW - 1.4, y0 - ph, (halfW + 1.4) * 2, ph);
+        ctx.strokeRect(cx - halfW - 1.4, y0 - ph, (halfW + 1.4) * 2, ph);
+        y0 -= ph;
+      }
+      ctx.fillStyle = o.recessed ? '#e6dbc6' : '#f4ecdd';
+      ctx.fillRect(cx - halfW, y0 - wallH, halfW * 2, wallH);
+      // Clean Monument-Valley two-tone side plane
+      ctx.fillStyle = o.recessed ? 'rgba(120, 102, 78, 0.16)' : 'rgba(130, 110, 84, 0.14)';
+      ctx.fillRect(cx + halfW * 0.28, y0 - wallH, halfW * 0.72, wallH);
+      if (!o.recessed) {
+        ctx.fillStyle = pal.fill || '#8a5a18';
+        ctx.fillRect(cx - halfW + 0.5, y0 - wallH + 0.5, halfW * 2 - 1.0, 1.5);
+      }
+      ctx.strokeStyle = wallInk;
+      ctx.lineWidth = 0.7;
+      ctx.strokeRect(cx - halfW, y0 - wallH, halfW * 2, wallH);
+      ctx.restore();
+      const rCol = o.subRoof ? roofSub : roofMain;
+      if (o.doubleEave) {
+        drawSimpleRoof(cx, y0 - wallH, halfW + 1.6, roofH * 0.62, false, rCol);
+        const uw = halfW * 0.62;
+        const uh = Math.max(2.6, wallH * 0.44);
+        const uy = y0 - wallH - roofH * 0.48;
+        ctx.save();
+        ctx.fillStyle = '#f6efe2';
+        ctx.fillRect(cx - uw, uy - uh, uw * 2, uh);
+        ctx.fillStyle = 'rgba(130, 110, 84, 0.14)';
+        ctx.fillRect(cx + uw * 0.28, uy - uh, uw * 0.72, uh);
+        ctx.strokeStyle = wallInk; ctx.lineWidth = 0.65;
+        ctx.strokeRect(cx - uw, uy - uh, uw * 2, uh);
+        ctx.restore();
+        drawSimpleRoof(cx, uy - uh, uw + 1.5, roofH * 0.80, !!o.ridgeGold, rCol);
+      } else {
+        drawSimpleRoof(cx, y0 - wallH, halfW + 1.3, roofH, !!o.ridgeGold, rCol);
+      }
+    };
+
+    const drawSimpleYurt = (cx, baseY, r, h, isKhan) => {
+      ctx.save();
+      ctx.fillStyle = isKhan ? '#f5eedf' : '#e8dec8';
+      ctx.strokeStyle = wallInk;
+      ctx.lineWidth = 0.78;
+      ctx.beginPath();
+      ctx.moveTo(cx - r, baseY);
+      ctx.lineTo(cx - r, baseY - h * 0.46);
+      ctx.quadraticCurveTo(cx - r * 0.72, baseY - h * 1.05, cx, baseY - h * 1.14);
+      ctx.quadraticCurveTo(cx + r * 0.72, baseY - h * 1.05, cx + r, baseY - h * 0.46);
+      ctx.lineTo(cx + r, baseY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = pal.fill || '#8c4a28';
+      ctx.fillRect(cx - r + 0.5, baseY - h * 0.48, r * 2 - 1.0, isKhan ? 1.8 : 1.2);
+      if (isKhan) {
+        ctx.fillStyle = '#d49d2a';
+        ctx.beginPath();
+        ctx.arc(cx, baseY - h * 1.18, 1.35, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+
+    // Terrain-Interactive Settlement Backdrop (繪於城郭與關隘之後，讓建築自然融入山谷、平原、盆地、密林、戈壁與水系)
+    const wvTer = state.weatherVisual || {};
+    const snowAmt = wvTer.snowCover || 0;
+    const autAmt = wvTer.autumnMix || 0;
+    const bKey = n.biomeKey || 'grassland';
+    const isHilly = bKey === 'mountain' || bKey === 'highland' || !!n.isMountainGap;
+    const drawMiniTree = (tx, ty, tr, isPine) => {
+      const fCol = snowAmt > 0.35
+        ? 'rgba(136, 148, 152, 0.72)'
+        : (autAmt > 0.35 ? 'rgba(154, 108, 62, 0.68)' : 'rgba(72, 102, 78, 0.68)');
+      ctx.fillStyle = fCol;
+      ctx.strokeStyle = 'rgba(52, 46, 38, 0.42)';
+      ctx.lineWidth = 0.6;
+      if (isPine) {
+        ctx.beginPath();
+        ctx.moveTo(tx - tr, ty);
+        ctx.lineTo(tx, ty - tr * 2.1);
+        ctx.lineTo(tx + tr, ty);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(tx, ty - tr * 0.7, tr, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      }
+      if (snowAmt > 0.35) {
+        ctx.fillStyle = `rgba(246, 248, 250, ${Math.min(0.75, snowAmt * 0.85)})`;
+        ctx.beginPath();
+        ctx.arc(tx, ty - tr * (isPine ? 1.55 : 1.05), tr * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+
+    ctx.save();
+    if (n.isPass) {
+      if (isHilly) {
+        // 兩山夾一關（山谷 / 丘陵 / 隘口專屬）
+        const mFillL = snowAmt > 0.3 ? 'rgba(116, 120, 124, 0.56)' : 'rgba(84, 78, 68, 0.48)';
+        const mFillR = snowAmt > 0.3 ? 'rgba(98, 104, 110, 0.52)' : 'rgba(68, 62, 54, 0.44)';
+        [[-23.5, -16.2, -9.2, -9.4], [23.5, 16.2, 9.2, -10.0]].forEach(([x0, px, x1, py]) => {
+          ctx.fillStyle = mFillL;
+          ctx.strokeStyle = wallInk;
+          ctx.lineWidth = 0.82;
+          ctx.beginPath(); ctx.moveTo(x0, 6.5); ctx.lineTo(px, py); ctx.lineTo(x1, 6.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = mFillR;
+          ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x1, 6.5); ctx.lineTo((x0 + x1) * 0.52, 6.5); ctx.closePath(); ctx.fill();
+          if (snowAmt > 0.2) {
+            ctx.fillStyle = `rgba(246, 248, 250, ${Math.min(0.8, snowAmt * 0.85)})`;
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(px - 2.3, py + 4.4);
+            ctx.lineTo(px + 2.3, py + 4.4);
+            ctx.closePath();
+            ctx.fill();
+          }
+        });
+      } else if (bKey === 'desert') {
+        // 邊塞雄關：兩側風蝕黃土雅丹土墩與孤立烽燧
+        ctx.fillStyle = 'rgba(176, 138, 92, 0.56)';
+        ctx.strokeStyle = 'rgba(104, 76, 46, 0.52)';
+        ctx.lineWidth = 0.78;
+        [[-22.5, -18.5, -12.5, -10.5, -2.5], [10.5, 13.0, 19.0, 22.5, -3.2]].forEach(([a, b, c, d, topY]) => {
+          ctx.beginPath();
+          ctx.moveTo(a, 6.5); ctx.lineTo(b, topY); ctx.lineTo(c, topY + 0.6); ctx.lineTo(d, 6.5);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        });
+        ctx.fillStyle = '#c8aa7e';
+        ctx.fillRect(15.2, -7.8, 3.0, 5.0);
+        ctx.strokeRect(15.2, -7.8, 3.0, 5.0);
+      } else if (bKey === 'jungle') {
+        // 林間險塞：兩翼蒼松密林與木樁鹿砦
+        drawMiniTree(-18.5, 6.2, 4.0, true);
+        drawMiniTree(-14.0, 6.6, 3.2, false);
+        drawMiniTree(18.5, 6.2, 4.1, true);
+        drawMiniTree(14.2, 6.6, 3.1, false);
+        ctx.strokeStyle = 'rgba(92, 68, 44, 0.62)';
+        ctx.lineWidth = 1.0;
+        [-16.5, -14.2, 14.2, 16.5].forEach(sx => {
+          ctx.beginPath(); ctx.moveTo(sx - 1.4, 7.2); ctx.lineTo(sx + 1.4, 3.8); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(sx + 1.4, 7.2); ctx.lineTo(sx - 1.4, 3.8); ctx.stroke();
+        });
+      } else if (bKey === 'basin') {
+        // 澤畔關津：夯土堤岸與青藍水門溝渠
+        ctx.fillStyle = 'rgba(110, 152, 162, 0.36)';
+        ctx.beginPath(); ctx.ellipse(0, 7.2, 22, 4.2, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(176, 156, 122, 0.54)';
+        ctx.strokeStyle = wallInk;
+        ctx.lineWidth = 0.72;
+        [[-22.5, -12.0], [12.0, 22.5]].forEach(([x0, x1]) => {
+          ctx.beginPath();
+          ctx.moveTo(x0, 6.8); ctx.lineTo(x0 + 2.0, 2.2); ctx.lineTo(x1 - 2.0, 2.2); ctx.lineTo(x1, 6.8);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        });
+      } else {
+        // 平原營壘關：兩翼低矮夯土翼牆與拒馬木柵
+        ctx.fillStyle = 'rgba(186, 166, 134, 0.56)';
+        ctx.strokeStyle = wallInk;
+        ctx.lineWidth = 0.72;
+        [[-21.5, -12.8], [12.8, 21.5]].forEach(([x0, x1]) => {
+          ctx.beginPath();
+          ctx.moveTo(x0, 6.5); ctx.lineTo(x0 + 1.6, 2.6); ctx.lineTo(x1 - 1.6, 2.6); ctx.lineTo(x1, 6.5);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        });
+        ctx.strokeStyle = 'rgba(96, 72, 46, 0.58)';
+        ctx.lineWidth = 0.9;
+        [-19.5, -16.8, -14.5, 14.5, 16.8, 19.5].forEach(px => {
+          ctx.beginPath(); ctx.moveTo(px, 6.4); ctx.lineTo(px, 1.5); ctx.stroke();
+        });
+      }
+    } else {
+      // 城池地形背襯（依山 / 井田 / 護城水渠 / 蒼林 / 大漠沙丘）
+      const rw = plinthR * 0.92;
+      if (isHilly) {
+        const mCol = snowAmt > 0.3 ? 'rgba(116, 122, 128, 0.44)' : 'rgba(88, 84, 74, 0.36)';
+        ctx.fillStyle = mCol;
+        ctx.strokeStyle = 'rgba(58, 52, 44, 0.42)';
+        ctx.lineWidth = 0.75;
+        ctx.beginPath();
+        ctx.moveTo(-rw * 0.95, 2.5); ctx.lineTo(-rw * 0.32, -16.5 - (n.level >= 3 ? 2.5 : 0)); ctx.lineTo(rw * 0.32, 2.5);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-rw * 0.05, 2.5); ctx.lineTo(rw * 0.48, -13.2 - (n.level >= 3 ? 2.0 : 0)); ctx.lineTo(rw * 1.02, 2.5);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        if (snowAmt > 0.2) {
+          ctx.fillStyle = `rgba(246, 248, 250, ${Math.min(0.75, snowAmt * 0.8)})`;
+          ctx.beginPath();
+          ctx.moveTo(-rw * 0.32, -16.5 - (n.level >= 3 ? 2.5 : 0));
+          ctx.lineTo(-rw * 0.32 - 3.0, -11.5 - (n.level >= 3 ? 2.0 : 0));
+          ctx.lineTo(-rw * 0.32 + 3.0, -11.5 - (n.level >= 3 ? 2.0 : 0));
+          ctx.closePath(); ctx.fill();
+        }
+      } else if (bKey === 'basin') {
+        // 沃野盆地：淡青藍護城水渠與青綠農畦
+        ctx.strokeStyle = 'rgba(98, 146, 158, 0.44)';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 3.2, plinthR * 0.92, plinthR * 0.54, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        const padCol = autAmt > 0.35 ? 'rgba(184, 152, 82, 0.28)' : 'rgba(116, 152, 98, 0.28)';
+        ctx.fillStyle = padCol;
+        ctx.fillRect(-rw - 2.5, 1.5, 6.5, 4.0);
+        ctx.fillRect(rw - 4.0, 0.5, 6.5, 4.0);
+      } else if (bKey === 'jungle') {
+        // 密林叢林：城後與兩側蒼翠林冠
+        drawMiniTree(-rw * 0.88, 2.2, 3.8, false);
+        drawMiniTree(-rw * 0.62, -2.8, 3.4, true);
+        drawMiniTree(rw * 0.86, 2.4, 3.9, false);
+        drawMiniTree(rw * 0.58, -3.0, 3.3, true);
+      } else if (bKey === 'desert') {
+        // 荒漠戈壁：沙丘弧線與微型綠洲
+        ctx.fillStyle = 'rgba(198, 162, 108, 0.34)';
+        ctx.beginPath();
+        ctx.moveTo(-rw * 1.08, 4.0);
+        ctx.quadraticCurveTo(-rw * 0.45, -8.5, rw * 0.15, 2.0);
+        ctx.quadraticCurveTo(rw * 0.62, -6.5, rw * 1.10, 4.2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(94, 148, 148, 0.46)';
+        ctx.beginPath(); ctx.ellipse(rw * 0.82, 5.2, 4.4, 2.1, -0.15, 0, Math.PI * 2); ctx.fill();
+        drawMiniTree(rw * 0.96, 4.5, 2.4, false);
+      } else {
+        // 平原草原：淡色井田方格點綴
+        const fCol = snowAmt > 0.35
+          ? 'rgba(226, 230, 232, 0.34)'
+          : (autAmt > 0.35 ? 'rgba(192, 154, 86, 0.26)' : 'rgba(148, 164, 104, 0.24)');
+        ctx.fillStyle = fCol;
+        ctx.strokeStyle = 'rgba(116, 102, 78, 0.22)';
+        ctx.lineWidth = 0.55;
+        [[-rw - 2.0, 1.2, 7.2, 4.4], [rw - 5.2, 1.8, 7.2, 4.2]].forEach(([fx, fy, fw, fh]) => {
+          ctx.fillRect(fx, fy, fw, fh);
+          ctx.strokeRect(fx, fy, fw, fh);
+          ctx.beginPath();
+          ctx.moveTo(fx + fw * 0.5, fy); ctx.lineTo(fx + fw * 0.5, fy + fh);
+          ctx.stroke();
+        });
+      }
+    }
+    ctx.restore();
 
     if (n.isPass) {
-      // Flanking ink mountain rocks
-      ctx.save();
-      ctx.fillStyle = 'rgba(72, 68, 62, 0.52)';
-      ctx.strokeStyle = 'rgba(48, 44, 38, 0.68)';
-      ctx.lineWidth = 1.0;
-      ctx.beginPath(); ctx.moveTo(-24, 9); ctx.lineTo(-17, -7); ctx.lineTo(-10, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(24, 9); ctx.lineTo(17, -8); ctx.lineTo(10, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.restore();
-      // Thick enclosing blue-stone wall ring with crenellations
-      drawCrenellatedWall(plinthR - 1.2, (plinthR - 1.2) * 0.58, 3.2, true, false);
-      // Twin watchtowers + central gatehouse
-      drawFactionIsoPrism(ctx, -9.8, 2.2, 6.4, 3.9, 18.5, pal);
-      drawFactionIsoPrism(ctx, 9.8, 2.2, 6.4, 3.9, 18.5, pal);
-      drawFactionIsoPrism(ctx, 0, 2.5, 7.6, 3.8, 11.2, pal);
-      drawPitchedRoof(-9.8, -16.3, 6.2, 4.4, false);
-      drawPitchedRoof(9.8, -16.3, 6.2, 4.4, false);
-      drawPitchedRoof(0, -8.7, 7.6, 4.6, isCapital);
-      // Dark arched gate tunnel
-      ctx.save();
-      ctx.fillStyle = '#1b1815';
-      ctx.beginPath();
-      ctx.arc(0, 2.4, 3.1, Math.PI, 0);
-      ctx.lineTo(3.1, 6.4);
-      ctx.lineTo(-3.1, 6.4);
-      ctx.closePath();
-      ctx.fill();
-      // Subtle beacon embers (brighter during battle)
+      if (isBarbCity) {
+        ctx.save();
+        ctx.fillStyle = '#7a5a3a';
+        ctx.strokeStyle = wallInk;
+        ctx.lineWidth = 0.8;
+        ctx.fillRect(-12.5, -0.5, 25, 7.0);
+        ctx.strokeRect(-12.5, -0.5, 25, 7.0);
+        ctx.fillStyle = '#62462b';
+        ctx.fillRect(-11.5, -5.0, 3.2, 4.5); ctx.strokeRect(-11.5, -5.0, 3.2, 4.5);
+        ctx.fillRect(8.3, -5.0, 3.2, 4.5); ctx.strokeRect(8.3, -5.0, 3.2, 4.5);
+        ctx.restore();
+        drawSimpleYurt(0, -0.5, 5.0, 6.2, true);
+      } else {
+        drawSimpleHall(-8.8, 3.2, -0.5, 5.4, 3.0, { recessed: true, subRoof: true });
+        drawSimpleHall(8.8, 3.2, -0.5, 5.4, 3.0, { recessed: true, subRoof: true });
+        drawSimpleHall(0, 5.2, -0.6, 4.6, 4.4, { ridgeGold: isCapital });
+        drawSimpleWall(13.2, 6.5, 7.2);
+      }
       const inBat = !!state.battles[n.id];
-      const emberAlpha = inBat ? (0.72 + Math.sin(tSec * 9) * 0.25) : (0.36 + Math.sin(tSec * 3.2 + n.id) * 0.14);
-      const emberR = inBat ? 3.2 : 1.9;
-      [-9.8, 9.8].forEach(bx => {
-        const bg = ctx.createRadialGradient(bx, -21.2, 0.3, bx, -21.2, emberR * 2.2);
+      const emberAlpha = inBat ? (0.76 + Math.sin(tSec * 9) * 0.22) : (0.34 + Math.sin(tSec * 3.0 + n.id) * 0.12);
+      const emberR = inBat ? 3.2 : 1.8;
+      ctx.save();
+      [-8.8, 8.8].forEach(bx => {
+        const bg = ctx.createRadialGradient(bx, -10.0, 0.3, bx, -10.0, emberR * 2.0);
         bg.addColorStop(0, `rgba(255, 198, 72, ${emberAlpha})`);
-        bg.addColorStop(0.55, `rgba(224, 92, 36, ${emberAlpha * 0.7})`);
+        bg.addColorStop(0.55, `rgba(224, 92, 36, ${emberAlpha * 0.65})`);
         bg.addColorStop(1, 'rgba(224, 92, 36, 0)');
         ctx.fillStyle = bg;
-        ctx.beginPath(); ctx.arc(bx, -21.2, emberR * 2.2, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(bx, -10.0, emberR * 2.0, 0, Math.PI * 2); ctx.fill();
       });
       ctx.restore();
+    } else if (isBarbCity) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(112, 82, 50, 0.65)';
+      ctx.lineWidth = 1.35;
+      ctx.setLineDash([4.5, 2.5]);
+      ctx.beginPath();
+      ctx.ellipse(0, 4.4, plinthR - 3.2, (plinthR - 3.2) * 0.46, 0, Math.PI * 0.70, Math.PI * 2.30);
+      ctx.stroke();
+      ctx.restore();
+      if (n.level === 1) {
+        drawSimpleYurt(-5.8, 5.2, 3.6, 4.4, false);
+        drawSimpleYurt(1.8, 4.6, 6.2, 7.8, true);
+      } else if (n.level === 2) {
+        drawSimpleYurt(-8.2, 4.8, 4.0, 5.0, false);
+        drawSimpleYurt(8.2, 4.8, 4.0, 5.0, false);
+        drawSimpleYurt(0, 4.2, 7.2, 9.2, true);
+      } else {
+        drawSimpleYurt(-10.2, 3.6, 3.8, 4.8, false);
+        drawSimpleYurt(10.2, 3.6, 3.8, 4.8, false);
+        drawSimpleYurt(-6.4, 6.4, 4.2, 5.2, false);
+        drawSimpleYurt(6.4, 6.4, 4.2, 5.2, false);
+        drawSimpleYurt(0, 3.8, 8.4, 10.6, true);
+      }
     } else if (n.level === 1) {
-      // Lv.1 Town: open-front earthen rampart (upgrades to stone wall with defense building)
-      drawCrenellatedWall(plinthR - 2.2, (plinthR - 2.2) * 0.56, 4.2, hasDefWall, !hasDefWall);
-      drawFactionIsoPrism(ctx, -5.2, 2.2, 6.2, 3.7, 7.5, pal);
-      drawFactionIsoPrism(ctx, 5.2, 4.5, 5.8, 3.5, 11.2, pal);
-      drawPitchedRoof(5.2, -6.7, 5.6, 3.8, isCapital);
+      // Lv.1 小邑：四面夯土小方城 + 主殿與矮偏閣
+      drawCityEnclosureBack(12.2, 6.5, 4.4, { depthY: 4.6, rearBastions: hasDefWall, bastionW: 2.4 });
+      drawSimpleHall(-4.6, 3.5, 1.6, 3.8, 2.9, { recessed: true, subRoof: true });
+      drawSimpleHall(2.2, 5.4, 1.6, 5.0, 4.0, { ridgeGold: isCapital });
+      drawSimpleWall(12.2, 6.5, 4.4, { bastions: hasDefWall, bastionW: 2.6, bastionExtra: 1.5 });
     } else if (n.level === 2) {
-      // Lv.2 City: closed wall + pitched main hall roof
-      drawCrenellatedWall(plinthR - 1.8, (plinthR - 1.8) * 0.57, 4.0, hasDefWall, false);
-      drawFactionIsoPrism(ctx, 0, -2.5, 7.0, 4.2, 9.5, pal);
-      drawFactionIsoPrism(ctx, -9.2, 3.5, 6.2, 3.7, 12.0, pal);
-      drawFactionIsoPrism(ctx, 9.2, 3.5, 6.2, 3.7, 10.8, pal);
-      drawFactionIsoPrism(ctx, 0, 8, 7.2, 4.3, 15.5, pal);
-      drawPitchedRoof(0, -7.5, 7.2, 4.6, isCapital);
+      // Lv.2 大城：四面完整城郭與四角墩臺 + 山字形三段建築群
+      drawCityEnclosureBack(14.8, 7.0, 5.6, { depthY: 5.8, rearBastions: true, bastionW: 2.8 });
+      drawSimpleHall(-7.6, 3.8, 1.2, 5.0, 3.3, { recessed: true, subRoof: true });
+      drawSimpleHall(7.6, 3.8, 1.2, 5.0, 3.3, { recessed: true, subRoof: true });
+      drawSimpleHall(0, 6.6, 1.2, 6.2, 4.6, { plinth: 2.0, ridgeGold: isCapital });
+      drawSimpleWall(14.8, 7.0, 5.6, { bastions: true, bastionW: 3.0, bastionExtra: 1.9 });
     } else {
-      // Lv.3 Metropolis: thick crenellated stone wall + double-eave swept palace roof
-      drawCrenellatedWall(plinthR - 1.4, (plinthR - 1.4) * 0.58, 3.8, true, false);
-      drawFactionIsoPrism(ctx, -10.5, 0, 6.4, 3.8, 12.0, pal);
-      drawFactionIsoPrism(ctx, 10.5, 0, 6.4, 3.8, 12.0, pal);
-      drawFactionIsoPrism(ctx, 0, 2, 9.6, 5.6, 20.5, pal);
-      drawFactionIsoPrism(ctx, -5.8, 8.2, 6.0, 3.6, 9.5, pal);
-      drawFactionIsoPrism(ctx, 5.8, 8.2, 6.0, 3.6, 10.5, pal);
-      // Double-eave swept palace roof
-      drawPitchedRoof(0, -14.5, 10.2, 4.4, false);
-      drawPitchedRoof(0, -18.5, 7.8, 5.2, isCapital || !!royalSeat);
+      // Lv.3 名都／王都：雙重城郭（外郭＋厚石內城）+ 雙闕重檐大殿
+      drawCityEnclosureBack(17.2, 7.4, 6.6, { depthY: 6.8, outerRing: true, rearBastions: true, bastionW: 3.4 });
+      drawSimpleHall(-9.8, 4.0, 0.8, 6.2, 3.5, { recessed: true, subRoof: true });
+      drawSimpleHall(9.8, 4.0, 0.8, 6.2, 3.5, { recessed: true, subRoof: true });
+      drawSimpleHall(0, 7.8, 0.8, 6.8, 4.9, { plinth: 2.6, doubleEave: true, ridgeGold: isCapital || !!royalSeat });
+      drawSimpleWall(17.2, 7.4, 6.6, { bastions: true, bastionW: 3.6, bastionExtra: 2.6 });
+      drawSimpleRoof(-15.4, -1.8, 2.9, 2.1, false, roofSub);
+      drawSimpleRoof(15.4, -1.8, 2.9, 2.1, false, roofSub);
     }
 
-    // Subtle Route Architecture Silhouette Hints (4-Route Ink Accents)
-    if (!n.isPass && n.buildings && n.buildings.length) {
-      const routeScore = { agri: 0, civic: 0, mil: 0, edu: 0 };
-      for (const b of n.buildings) {
-        const bDef = LGZ.BUILDINGS && LGZ.BUILDINGS[b.type];
-        if (bDef && bDef.route && routeScore[bDef.route] !== undefined) {
-          routeScore[bDef.route] += (b.level || 1) + (bDef.isCapstone ? 1.5 : 0);
-        }
+    // Subtle Riverside / Coastal Water-Edge Accent (臨河津渡 / 臨海棧橋前景點綴)
+    if (n.isRiverside || n.isCoastal) {
+      ctx.save();
+      const wy = 9.0;
+      ctx.strokeStyle = n.isCoastal ? 'rgba(72, 126, 152, 0.56)' : 'rgba(88, 138, 148, 0.52)';
+      ctx.lineWidth = 1.25;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-11.5, wy);
+      ctx.quadraticCurveTo(-3.5, wy - 1.8, 3.5, wy + 0.6);
+      ctx.quadraticCurveTo(8.5, wy + 1.8, 12.5, wy - 0.5);
+      ctx.stroke();
+      if (n.isCoastal) {
+        ctx.lineWidth = 0.85;
+        ctx.beginPath();
+        ctx.moveTo(-7.5, wy + 2.4);
+        ctx.quadraticCurveTo(0, wy + 1.0, 8.5, wy + 2.6);
+        ctx.stroke();
+        // Miniature wooden jetty dock
+        ctx.fillStyle = '#8b6844';
+        ctx.fillRect(4.5, wy - 2.6, 5.2, 2.2);
+      } else {
+        // Miniature wooden ferry pier / arched stone bridge
+        ctx.strokeStyle = '#7b5d3e';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-3.8, wy - 0.2);
+        ctx.quadraticCurveTo(0, wy - 3.6, 3.8, wy - 0.2);
+        ctx.stroke();
       }
-      let domRoute = null, domVal = 0;
-      for (const rk of ['agri', 'civic', 'mil', 'edu']) {
-        if (routeScore[rk] > domVal) { domVal = routeScore[rk]; domRoute = rk; }
-      }
-      if (domRoute && domVal >= 2) {
-        ctx.save();
-        ctx.globalAlpha = alpha * 0.62;
-        if (domRoute === 'agri') {
-          // Faint granary dome & canal shimmer on left flank
-          ctx.fillStyle = 'rgba(138, 118, 72, 0.55)';
-          ctx.beginPath(); ctx.arc(-plinthR * 0.58, 3.5, 4.2, Math.PI, 0); ctx.lineTo(-plinthR * 0.58 + 4.2, 6.2); ctx.lineTo(-plinthR * 0.58 - 4.2, 6.2); ctx.closePath(); ctx.fill();
-          ctx.strokeStyle = 'rgba(68, 128, 134, 0.55)'; ctx.lineWidth = 1.1;
-          ctx.beginPath(); ctx.moveTo(-plinthR * 0.9, 7.2); ctx.quadraticCurveTo(-plinthR * 0.55, 5.6, -plinthR * 0.2, 7.4); ctx.stroke();
-        } else if (domRoute === 'civic') {
-          // Faint market stall awning & warm lantern glow on right flank
-          ctx.fillStyle = 'rgba(196, 142, 42, 0.55)';
-          ctx.beginPath(); ctx.moveTo(plinthR * 0.38, 2.5); ctx.lineTo(plinthR * 0.82, 2.5); ctx.lineTo(plinthR * 0.74, 5.2); ctx.lineTo(plinthR * 0.44, 5.2); ctx.closePath(); ctx.fill();
-          ctx.fillStyle = 'rgba(232, 178, 62, 0.68)';
-          ctx.beginPath(); ctx.arc(plinthR * 0.6, 6.4, 1.4, 0, Math.PI * 2); ctx.fill();
-        } else if (domRoute === 'mil') {
-          // Faint watchtower silhouette & spear-pennant accent
-          const tx = -plinthR * 0.66;
-          ctx.fillStyle = 'rgba(76, 84, 92, 0.58)';
-          ctx.fillRect(tx - 2.2, -5.5, 4.4, 9.5);
-          ctx.strokeStyle = 'rgba(168, 56, 46, 0.65)'; ctx.lineWidth = 1.0;
-          ctx.beginPath(); ctx.moveTo(tx, -5.5); ctx.lineTo(tx, -11); ctx.stroke();
-          ctx.fillStyle = 'rgba(168, 56, 46, 0.62)';
-          ctx.beginPath(); ctx.moveTo(tx, -11); ctx.lineTo(tx + 4.5, -9.2); ctx.lineTo(tx, -7.8); ctx.closePath(); ctx.fill();
-        } else if (domRoute === 'edu') {
-          // Faint scholar pavilion double-eave silhouette on right flank
-          const px = plinthR * 0.64;
-          ctx.fillStyle = 'rgba(72, 108, 128, 0.55)';
-          ctx.beginPath(); ctx.moveTo(px - 4.8, 1.2); ctx.lineTo(px, -3.5); ctx.lineTo(px + 4.8, 1.2); ctx.closePath(); ctx.fill();
-          ctx.fillRect(px - 2.8, 1.2, 5.6, 4.2);
-        }
-        ctx.restore();
-      }
+      ctx.restore();
     }
 
     // Roof Golden Finial + Fluttering Standard (Jing double-pennant > Ji Xuan-Huang > Capital)
     if (hasSeatMarker && !n.isPass) {
-      const peakY = n.level >= 3 ? -24 : (n.level === 2 ? -17 : -13);
+      const peakY = n.level >= 3 ? -20.0 : (n.level === 2 ? -14.0 : -9.0);
       const wave = Math.sin(tSec * 3.6 + n.id) * 1.8;
-      const mastH = royalSeat === 'jing' ? 18 : (royalSeat === 'ji' ? 14 : 15);
+      const mastH = royalSeat === 'jing' ? 17 : (royalSeat === 'ji' ? 13.5 : 14);
       ctx.save();
       ctx.fillStyle = royalSeat ? '#e6b83e' : '#d4a438';
-      ctx.beginPath(); ctx.arc(0, peakY + 2, royalSeat === 'jing' ? 3.2 : 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, peakY + 2, royalSeat === 'jing' ? 3.0 : 2.4, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#5a3a08'; ctx.lineWidth = 0.75; ctx.stroke();
       ctx.strokeStyle = '#5a3d10'; ctx.lineWidth = royalSeat === 'jing' ? 1.6 : 1.4;
       ctx.beginPath(); ctx.moveTo(0, peakY); ctx.lineTo(0, peakY - mastH); ctx.stroke();
@@ -584,7 +962,7 @@ window.LGZ = window.LGZ || {};
 
   // 1) City Garrison Emblem (Anchored cleanly at city shoulder — never covers buildings!)
   // Supports single legion shield OR multi-legion composite layered formation badge
-  function drawCityGarrisonEmblem(ctx, state, n, legions, tSec) {
+  function drawCityGarrisonEmblem(ctx, state, n, legions, tSec, isBattleDefender) {
     const first = legions[0];
     const col = getFactionColor(state, first.nationId);
     const ch = getFactionChar(state, first.nationId);
@@ -599,7 +977,12 @@ window.LGZ = window.LGZ || {};
     ctx.save();
     ctx.translate(x, y);
 
-    if (anyScout) {
+    if (isBattleDefender) {
+      const dp = 0.55 + Math.sin(tSec * 4.8) * 0.25;
+      ctx.strokeStyle = `rgba(184, 134, 42, ${dp.toFixed(2)})`;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.arc(-1, 0, 14.2, 0, Math.PI * 2); ctx.stroke();
+    } else if (anyScout) {
       ctx.save();
       ctx.strokeStyle = 'rgba(47, 125, 91, 0.55)';
       ctx.lineWidth = 1.25;
@@ -633,8 +1016,8 @@ window.LGZ = window.LGZ || {};
     ctx.beginPath();
     ctx.moveTo(-9, -9); ctx.lineTo(7, -9); ctx.lineTo(8, 2); ctx.lineTo(-1, 10); ctx.lineTo(-10, 2);
     ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = anySel ? '#fff5dc' : col.stroke;
-    ctx.lineWidth = anySel ? 1.5 : 1.0; ctx.stroke();
+    ctx.strokeStyle = anySel ? '#fff5dc' : (isBattleDefender ? '#f3d285' : col.stroke);
+    ctx.lineWidth = (anySel || isBattleDefender) ? 1.5 : 1.0; ctx.stroke();
 
     // Inner Spear-Chevron Crest
     ctx.strokeStyle = 'rgba(255, 250, 242, 0.78)';
@@ -647,14 +1030,24 @@ window.LGZ = window.LGZ || {};
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(ch, -1, 3);
 
-    // Multi-legion count badge (×2, ×3)
-    if (count > 1) {
-      ctx.fillStyle = '#1f1c18';
-      ctx.beginPath(); ctx.roundRect(5, -14, 16, 11, 5); ctx.fill();
+    // Active defender badge (守)
+    if (isBattleDefender) {
+      ctx.fillStyle = '#8a6116';
+      ctx.beginPath(); ctx.roundRect(-17, -14, 13, 11, 4); ctx.fill();
       ctx.strokeStyle = '#fffaf2'; ctx.lineWidth = 0.8; ctx.stroke();
       ctx.fillStyle = '#fffaf2';
-      ctx.font = '700 8.5px monospace';
-      ctx.fillText(`×${count}`, 13, -8.5);
+      ctx.font = '700 8px "Noto Serif TC", serif';
+      ctx.fillText('守', -10.5, -8.5);
+    }
+
+    // Multi-legion count badge (2軍, 3軍)
+    if (count > 1) {
+      ctx.fillStyle = '#1f1c18';
+      ctx.beginPath(); ctx.roundRect(5, -14, 19, 11, 5); ctx.fill();
+      ctx.strokeStyle = '#fffaf2'; ctx.lineWidth = 0.8; ctx.stroke();
+      ctx.fillStyle = '#fffaf2';
+      ctx.font = '700 8px "Noto Serif TC", serif';
+      ctx.fillText(`${count}軍`, 14.5, -8.5);
     }
 
     // Compact strength pill below shield
@@ -663,7 +1056,7 @@ window.LGZ = window.LGZ || {};
     const tw = Math.max(22, ctx.measureText(txt).width + 6);
     ctx.fillStyle = 'rgba(252, 250, 245, 0.92)';
     ctx.beginPath(); ctx.roundRect(-tw * 0.5 - 1, 11, tw, 11, 3); ctx.fill();
-    ctx.strokeStyle = 'rgba(68, 56, 42, 0.32)'; ctx.lineWidth = 0.7; ctx.stroke();
+    ctx.strokeStyle = isBattleDefender ? 'rgba(181, 128, 36, 0.72)' : 'rgba(68, 56, 42, 0.32)'; ctx.lineWidth = isBattleDefender ? 1.0 : 0.7; ctx.stroke();
     ctx.fillStyle = '#1f1c18';
     ctx.fillText(txt, -1, 16.6);
 
@@ -671,8 +1064,8 @@ window.LGZ = window.LGZ || {};
     state.hitTargets.garrisonBadges.push({ nodeId: n.id, legionIds: legions.map(l => l.id), x, y, r: 20 });
   }
 
-  // 2) Wilderness Encampment (Command Tent + Palisade + Pennant)
-  function drawWildernessCamp(ctx, state, n, legions, tSec) {
+  // 2) Wilderness Encampment / Siege Assault Camp (攻城圍營 vs 友軍紮營)
+  function drawWildernessCamp(ctx, state, n, legions, tSec, campIdx, isSiegeAttacker, isBattleDefender) {
     const first = legions[0];
     const col = getFactionColor(state, first.nationId);
     const count = legions.length;
@@ -681,12 +1074,51 @@ window.LGZ = window.LGZ || {};
     const anySel = legions.some(l => selIds.includes(l.id));
     const anyScout = legions.some(l => (l.stationDays || 0) >= 30 && !l.exiled && l.mobilizeRem <= 0);
     const isReclaiming = n.task && n.task.kind === 'reclaim' && n.task.byNationId === first.nationId;
-    const x = n.x + 27, y = n.y + 8;
+    const offsets = [[29, 8], [23, -17], [-23, -17], [0, 27], [-29, 8]];
+    const off = offsets[(campIdx || 0) % offsets.length];
+    const x = n.x + off[0], y = n.y + off[1];
+
+    // Siege Assault Vector: crimson siege-pressure arc + animated assault chevrons aimed at the city
+    if (isSiegeAttacker) {
+      const dx = n.x - x, dy = n.y - y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const angToCity = Math.atan2(dy, dx);
+      const angFromCity = angToCity + Math.PI;
+      const pulse = 0.62 + Math.sin(tSec * 5.6) * 0.28;
+      ctx.save();
+      // Crimson siege arc hugging the assaulted side of the city
+      ctx.strokeStyle = `rgba(176, 48, 38, ${(0.72 * pulse).toFixed(2)})`;
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([4, 2.5]);
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, n.level > 0 ? 22 : 16, angFromCity - 0.68, angFromCity + 0.68);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Animated crimson assault chevrons marching from camp into city
+      const ux = dx / dist, uy = dy / dist;
+      for (let k = 0; k < 2; k++) {
+        const phase = (tSec * 1.35 + k * 0.5) % 1;
+        const tDist = 9 + phase * Math.max(8, dist - 18);
+        const cx = x + ux * tDist, cy = y + uy * tDist;
+        const cAlpha = Math.sin(phase * Math.PI) * 0.92;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angToCity);
+        ctx.strokeStyle = `rgba(176, 42, 32, ${cAlpha.toFixed(2)})`;
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-3.5, -3.5); ctx.lineTo(1.5, 0); ctx.lineTo(-3.5, 3.5);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
 
     ctx.save();
     ctx.translate(x, y);
 
-    if (anyScout) {
+    if (anyScout && !isSiegeAttacker) {
       ctx.save();
       ctx.strokeStyle = 'rgba(47, 125, 91, 0.55)';
       ctx.lineWidth = 1.25;
@@ -712,17 +1144,18 @@ window.LGZ = window.LGZ || {};
       ctx.stroke();
     }
 
-    // Palisade ground ellipse
-    ctx.fillStyle = 'rgba(116, 92, 62, 0.24)';
-    ctx.beginPath(); ctx.ellipse(0, 5, 13, 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = 'rgba(92, 72, 48, 0.55)'; ctx.lineWidth = 1.0;
-    ctx.setLineDash([2.5, 2]); ctx.stroke(); ctx.setLineDash([]);
+    // Palisade ground ellipse (cinnabar assault ring when besieging, bronze-gold when defending, warm earth when peacefully encamped)
+    ctx.fillStyle = isSiegeAttacker ? 'rgba(176, 48, 38, 0.24)' : (isBattleDefender ? 'rgba(176, 132, 46, 0.24)' : 'rgba(116, 92, 62, 0.24)');
+    ctx.beginPath(); ctx.ellipse(0, 5, 13.5, 6.2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = isSiegeAttacker ? 'rgba(168, 44, 34, 0.82)' : (isBattleDefender ? 'rgba(166, 122, 40, 0.82)' : 'rgba(92, 72, 48, 0.55)');
+    ctx.lineWidth = (isSiegeAttacker || isBattleDefender) ? 1.35 : 1.0;
+    ctx.setLineDash(isSiegeAttacker ? [3, 1.8] : (isBattleDefender ? [] : [2.5, 2])); ctx.stroke(); ctx.setLineDash([]);
 
     // Command Tent (大帳)
-    ctx.fillStyle = '#f5efe2';
+    ctx.fillStyle = isSiegeAttacker ? '#fdf4ee' : '#f5efe2';
     ctx.beginPath();
     ctx.moveTo(0, -10); ctx.lineTo(10, 4); ctx.lineTo(-10, 4); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = col.stroke; ctx.lineWidth = 1.0; ctx.stroke();
+    ctx.strokeStyle = isSiegeAttacker ? '#8c231a' : (isBattleDefender ? '#8e6820' : col.stroke); ctx.lineWidth = (isSiegeAttacker || isBattleDefender) ? 1.2 : 1.0; ctx.stroke();
 
     // Tent colored roof accent & entrance
     ctx.fillStyle = col.fill;
@@ -730,28 +1163,41 @@ window.LGZ = window.LGZ || {};
     ctx.fillStyle = '#3b3024';
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(2.5, 4); ctx.lineTo(-2.5, 4); ctx.closePath(); ctx.fill();
 
-    // Pennant on tent peak
+    // Pennant on tent peak (waves briskly during siege)
+    const wave = isSiegeAttacker ? Math.sin(tSec * 9.5 + campIdx) * 1.4 : 0;
     ctx.strokeStyle = '#362c22'; ctx.lineWidth = 1.1;
     ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(0, -18); ctx.stroke();
     ctx.fillStyle = col.fill;
-    ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(9, -15.5); ctx.lineTo(0, -13); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(9.5, -15.5 + wave); ctx.lineTo(0, -13); ctx.closePath(); ctx.fill();
+
+    // Siege attacker crimson seal badge (攻) or wilderness/ally defender seal badge (守)
+    if (isSiegeAttacker || isBattleDefender) {
+      ctx.fillStyle = isSiegeAttacker ? '#a83226' : '#8c6926';
+      ctx.beginPath(); ctx.roundRect(-16, -16, 13, 11, 4); ctx.fill();
+      ctx.strokeStyle = '#fffaf2'; ctx.lineWidth = 0.8; ctx.stroke();
+      ctx.fillStyle = '#fffaf2'; ctx.font = '700 8px "Noto Serif TC", serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(isSiegeAttacker ? '攻' : '守', -9.5, -10.5);
+    }
 
     if (count > 1) {
       ctx.fillStyle = '#1f1c18';
-      ctx.beginPath(); ctx.roundRect(6, -16, 16, 11, 5); ctx.fill();
-      ctx.fillStyle = '#fffaf2'; ctx.font = '700 8.5px monospace';
+      ctx.beginPath(); ctx.roundRect(6, -16, 19, 11, 5); ctx.fill();
+      ctx.strokeStyle = '#fffaf2'; ctx.lineWidth = 0.7; ctx.stroke();
+      ctx.fillStyle = '#fffaf2'; ctx.font = '700 8px "Noto Serif TC", serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(`×${count}`, 14, -10.5);
+      ctx.fillText(`${count}軍`, 15.5, -10.5);
     }
 
     const txt = totalT >= 1000 ? (totalT / 1000).toFixed(1) + 'k' : `${totalT}`;
     ctx.font = '700 8.5px monospace';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const tw = Math.max(22, ctx.measureText(txt).width + 6);
-    ctx.fillStyle = 'rgba(252, 250, 245, 0.92)';
+    ctx.fillStyle = isSiegeAttacker ? 'rgba(255, 246, 244, 0.95)' : 'rgba(252, 250, 245, 0.92)';
     ctx.beginPath(); ctx.roundRect(-tw * 0.5, 8, tw, 11, 3); ctx.fill();
-    ctx.strokeStyle = 'rgba(68, 56, 42, 0.32)'; ctx.lineWidth = 0.7; ctx.stroke();
-    ctx.fillStyle = '#1f1c18';
+    ctx.strokeStyle = isSiegeAttacker ? 'rgba(168, 56, 46, 0.78)' : 'rgba(68, 56, 42, 0.32)';
+    ctx.lineWidth = isSiegeAttacker ? 1.0 : 0.7; ctx.stroke();
+    ctx.fillStyle = isSiegeAttacker ? '#8c231a' : '#1f1c18';
     ctx.fillText(txt, 0, 13.6);
 
     ctx.restore();
@@ -759,13 +1205,20 @@ window.LGZ = window.LGZ || {};
   }
 
   const portraitImgCache = new Map();
-  function getGeneralPortraitImg(gen, colorHex) {
+  function getGeneralPortraitImg(gen, colorHex, roleOverride) {
     if (!gen || !LGZ.Portraits || typeof Image === 'undefined') return null;
+    const role = roleOverride || (gen.role === 'monarch' ? 'monarch' : (gen.role === 'governor' ? 'governor' : 'general'));
     const hKey = (gen.hobby && gen.hobby.id) ? gen.hobby.id : 'none';
-    const key = `${gen.id}_${gen.seed}_${hKey}_${colorHex}`;
+    const gKey = gen.gender || 'M';
+    const eKey = gen.easterEgg || '';
+    const rKey = gen.rankIdx || 0;
+    const oldKey = (gen.age || 0) >= 55 ? '1' : '0';
+    const key = `${gen.id}_${gen.seed}_${role}_${hKey}_${gKey}_${eKey}_${rKey}_${oldKey}_${colorHex}`;
     let entry = portraitImgCache.get(key);
     if (!entry) {
-      const svg = LGZ.Portraits.renderSvg(gen.seed, 'general', colorHex, 44, gen.culture, gen.hobby);
+      const svg = LGZ.Portraits.renderTalentSvg
+        ? LGZ.Portraits.renderTalentSvg(gen, colorHex, 44, role)
+        : LGZ.Portraits.renderSvg(gen.seed, role, colorHex, 44, gen.culture, gen.hobby, gen.rankIdx, (gen.age || 0) >= 55, { gender: gen.gender, easterEgg: gen.easterEgg });
       const img = new Image();
       entry = { img, loaded: false };
       img.onload = () => { entry.loaded = true; };
@@ -907,10 +1360,10 @@ window.LGZ = window.LGZ || {};
       }
     }
 
-    const atkSum = state.legions.filter(l => !l.disbanded && l.nationId === b.atkId && l.nodeId === n.id && l.targetNodeId === null)
-      .reduce((s, l) => s + LGZ.Military.totalTroops(l.troops), 0);
-    const defSum = state.legions.filter(l => !l.disbanded && l.nationId === b.defId && l.nodeId === n.id && l.targetNodeId === null)
-      .reduce((s, l) => s + LGZ.Military.totalTroops(l.troops), 0) + Math.round(b.garrisonHp);
+    const atkLegs = state.legions.filter(l => !l.disbanded && l.nationId === b.atkId && l.nodeId === n.id && l.targetNodeId === null);
+    const defLegs = state.legions.filter(l => !l.disbanded && l.nationId === b.defId && l.nodeId === n.id && l.targetNodeId === null);
+    const atkSum = atkLegs.reduce((s, l) => s + LGZ.Military.totalTroops(l.troops), 0);
+    const defSum = defLegs.reduce((s, l) => s + LGZ.Military.totalTroops(l.troops), 0) + Math.max(0, Math.round(b.garrisonHp || 0));
     const tot = Math.max(1, atkSum + defSum);
     const atkPct = atkSum / tot;
 
@@ -930,8 +1383,80 @@ window.LGZ = window.LGZ || {};
     ctx.fillStyle = '#8f261d'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(lbl, 0, by - 8);
 
+    // Flanking Commander / Governor Medallions (Left = Attacker, Right = Defender)
+    if (state.cam && state.cam.zoom >= 0.55) {
+      const pickLeadGen = (legs) => {
+        if (!LGZ.Talents) return null;
+        let best = null, bestT = -1;
+        for (const l of legs) {
+          const g = LGZ.Talents.getLegionGeneral(state, l);
+          if (g) {
+            const tr = LGZ.Military.totalTroops(l.troops);
+            if (tr > bestT) { bestT = tr; best = g; }
+          }
+        }
+        return best;
+      };
+      const atkGen = pickLeadGen(atkLegs);
+      const defGen = pickLeadGen(defLegs);
+      const defGov = (!defGen && LGZ.Talents && n.level > 0 && n.ownerId === b.defId) ? LGZ.Talents.getCityGovernor(state, n.id) : null;
+      const medR = 12;
+      const medY = by - 5;
+      const drawMedallion = (mx, colHex, talent, role, extraCount, isGovOnly, isCityWallOnly, fallbackChar) => {
+        ctx.save();
+        ctx.translate(mx, medY);
+        ctx.fillStyle = '#f6f1e6';
+        ctx.beginPath(); ctx.arc(0, 0, medR, 0, Math.PI * 2); ctx.fill();
+        const img = talent ? getGeneralPortraitImg(talent, colHex, role) : null;
+        if (img) {
+          ctx.save();
+          ctx.beginPath(); ctx.arc(0, 0, medR - 1, 0, Math.PI * 2); ctx.clip();
+          ctx.drawImage(img, -(medR - 1), -(medR - 1), (medR - 1) * 2, (medR - 1) * 2);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = isCityWallOnly ? '#736757' : colHex;
+          ctx.beginPath(); ctx.arc(0, 0, medR - 1, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#fffaf0';
+          ctx.font = '700 10px "Noto Serif TC", serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(isCityWallOnly ? '城' : (fallbackChar || '軍'), 0, 0.5);
+        }
+        ctx.strokeStyle = isGovOnly ? '#b58024' : colHex;
+        ctx.lineWidth = isGovOnly ? 2.0 : 1.7;
+        ctx.beginPath(); ctx.arc(0, 0, medR, 0, Math.PI * 2); ctx.stroke();
+        if (extraCount > 0) {
+          const bx = medR - 1, by2 = medR - 2;
+          ctx.fillStyle = '#2d261e';
+          ctx.beginPath(); ctx.roundRect(bx - 8, by2 - 5, 14, 10, 4); ctx.fill();
+          ctx.strokeStyle = '#fff8e6'; ctx.lineWidth = 0.8; ctx.stroke();
+          ctx.fillStyle = '#fff8e6';
+          ctx.font = '700 7.5px monospace';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(`+${extraCount}`, bx - 1, by2 + 0.5);
+        } else if (isGovOnly) {
+          const bx = medR - 1, by2 = medR - 2;
+          ctx.fillStyle = '#b58024';
+          ctx.beginPath(); ctx.arc(bx - 1, by2, 5.2, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = '#fff8e6'; ctx.lineWidth = 0.8; ctx.stroke();
+          ctx.fillStyle = '#fff8e6';
+          ctx.font = '700 7px "Noto Serif TC", serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('守', bx - 1, by2 + 0.4);
+        }
+        ctx.restore();
+      };
+
+      const leftX = -bw * 0.5 - 15;
+      const rightX = bw * 0.5 + 15;
+      drawMedallion(leftX, atkCol, atkGen, atkGen && atkGen.role === 'monarch' ? 'monarch' : 'general', Math.max(0, atkLegs.length - 1), false, false, getFactionChar(state, b.atkId));
+      const defLead = defGen || defGov;
+      const isGovOnly = !defGen && !!defGov;
+      const isCityWallOnly = !defGen && !defGov && defLegs.length === 0 && n.level > 0;
+      drawMedallion(rightX, defCol, defLead, isGovOnly ? 'governor' : (defLead && defLead.role === 'monarch' ? 'monarch' : 'general'), Math.max(0, defLegs.length - 1), isGovOnly, isCityWallOnly, getFactionChar(state, b.defId));
+    }
+
     ctx.restore();
-    state.hitTargets.battleBadges.push({ nodeId: n.id, x: n.x, y: n.y + by - 4, r: Math.max(28, bw * 0.5) });
+    state.hitTargets.battleBadges.push({ nodeId: n.id, x: n.x, y: n.y + by - 4, r: Math.max(32, bw * 0.5 + 18) });
   }
 
   function drawPolylinePath(ctx, state, nodeSeq, strokeStyle, lineWidth, dash) {
@@ -1142,9 +1667,10 @@ window.LGZ = window.LGZ || {};
       ctx.restore();
     }
 
-    // 0b) Dynamic River & Lake Terrain Visuals (Drought Sandbanks / Flood Swell / Winter Ice Sheen)
+    // 0b) Dynamic River & Lake Terrain Visuals (Drought Sandbanks / Floodplain Overflow / Winter Ice Sheen)
     const freezeMix = Math.max(0, Math.min(1, (wv.snowCover - 0.35) * 1.45 + wv.blizzardAlpha * 0.55));
-    if ((wv.droughtMix > 0.08 || wv.floodMix > 0.08 || freezeMix > 0.08) && (state.rivers || state.lakeBasins)) {
+    const floodSurge = Math.min(1.25, wv.floodMix + wv.plagueAlpha * 0.35);
+    if ((wv.droughtMix > 0.08 || floodSurge > 0.08 || freezeMix > 0.08) && (state.rivers || state.lakeBasins)) {
       ctx.save();
       if (state.rivers && state.rivers.length) {
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -1155,17 +1681,35 @@ window.LGZ = window.LGZ || {};
           ctx.moveTo(pts[0].x, pts[0].y);
           for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
           if (wv.droughtMix > 0.08 && freezeMix < 0.25) {
-            ctx.strokeStyle = `rgba(202, 180, 134, ${(0.34 * wv.droughtMix).toFixed(3)})`;
-            ctx.lineWidth = 6.2;
+            ctx.strokeStyle = `rgba(206, 178, 122, ${(0.52 * wv.droughtMix).toFixed(3)})`;
+            ctx.lineWidth = 9.5;
             ctx.stroke();
-          } else if (wv.floodMix > 0.08 && freezeMix < 0.25) {
-            ctx.strokeStyle = `rgba(56, 106, 132, ${(0.32 * wv.floodMix).toFixed(3)})`;
-            ctx.lineWidth = 8.4;
+          } else if (floodSurge > 0.08 && freezeMix < 0.25) {
+            const f = Math.min(1.15, floodSurge);
+            // Wide muddy-cyan floodplain overflow halo
+            ctx.strokeStyle = wv.plagueAlpha > 0.2
+              ? `rgba(54, 102, 108, ${(0.28 * f).toFixed(3)})`
+              : `rgba(68, 114, 134, ${(0.26 * f).toFixed(3)})`;
+            ctx.lineWidth = 22 + f * 12;
             ctx.stroke();
+            // Swollen inner river surge
+            ctx.strokeStyle = `rgba(40, 88, 120, ${(0.46 * f).toFixed(3)})`;
+            ctx.lineWidth = 11.5 + f * 5.5;
+            ctx.stroke();
+            // Animated surging current whitecaps when storming/flooding
+            if (f > 0.55) {
+              ctx.save();
+              ctx.setLineDash([7, 16]);
+              ctx.lineDashOffset = -(tSec * 28);
+              ctx.strokeStyle = `rgba(218, 236, 246, ${(0.34 * (f - 0.35)).toFixed(3)})`;
+              ctx.lineWidth = 2.0;
+              ctx.stroke();
+              ctx.restore();
+            }
           }
           if (freezeMix > 0.08) {
-            ctx.strokeStyle = `rgba(226, 240, 250, ${(0.56 * freezeMix).toFixed(3)})`;
-            ctx.lineWidth = 5.4;
+            ctx.strokeStyle = `rgba(226, 240, 250, ${(0.62 * freezeMix).toFixed(3)})`;
+            ctx.lineWidth = 6.2;
             ctx.stroke();
           }
         }
@@ -1177,16 +1721,28 @@ window.LGZ = window.LGZ || {};
           ctx.save();
           ctx.translate(lx, ly); ctx.rotate(lb.rot || 0);
           if (wv.droughtMix > 0.08 && freezeMix < 0.25) {
-            ctx.strokeStyle = `rgba(204, 182, 138, ${(0.38 * wv.droughtMix).toFixed(3)})`;
-            ctx.lineWidth = 7.5;
+            ctx.strokeStyle = `rgba(206, 178, 126, ${(0.52 * wv.droughtMix).toFixed(3)})`;
+            ctx.lineWidth = 10.5;
             ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
-          } else if (wv.floodMix > 0.08 && freezeMix < 0.25) {
-            ctx.fillStyle = `rgba(54, 102, 128, ${(0.20 * wv.floodMix).toFixed(3)})`;
-            ctx.beginPath(); ctx.ellipse(0, 0, rx * 1.12, ry * 1.12, 0, 0, Math.PI * 2); ctx.fill();
+          } else if (floodSurge > 0.08 && freezeMix < 0.25) {
+            const f = Math.min(1.15, floodSurge);
+            // Outer flooded marshland halo
+            ctx.fillStyle = wv.plagueAlpha > 0.2
+              ? `rgba(54, 102, 106, ${(0.24 * f).toFixed(3)})`
+              : `rgba(60, 108, 134, ${(0.23 * f).toFixed(3)})`;
+            ctx.beginPath(); ctx.ellipse(0, 0, rx * 1.38, ry * 1.38, 0, 0, Math.PI * 2); ctx.fill();
+            // Swollen inner lake body
+            ctx.fillStyle = `rgba(42, 92, 122, ${(0.36 * f).toFixed(3)})`;
+            ctx.beginPath(); ctx.ellipse(0, 0, rx * 1.18, ry * 1.18, 0, 0, Math.PI * 2); ctx.fill();
+            // Expanding flood wave ring
+            const ringP = (tSec * 0.42 + (lb.nx || 0) * 5) % 1;
+            ctx.strokeStyle = `rgba(210, 234, 246, ${((1 - ringP) * 0.34 * f).toFixed(3)})`;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath(); ctx.ellipse(0, 0, rx * (0.85 + ringP * 0.52), ry * (0.85 + ringP * 0.52), 0, 0, Math.PI * 2); ctx.stroke();
           }
           if (freezeMix > 0.08) {
-            ctx.fillStyle = `rgba(228, 242, 252, ${(0.42 * freezeMix).toFixed(3)})`;
-            ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.96, ry * 0.96, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = `rgba(228, 242, 252, ${(0.48 * freezeMix).toFixed(3)})`;
+            ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.98, ry * 0.98, 0, 0, Math.PI * 2); ctx.fill();
           }
           ctx.restore();
         }
@@ -1275,7 +1831,7 @@ window.LGZ = window.LGZ || {};
         const nat = state.nations[n.ownerId];
         const rad = n.level >= 3 ? 156 : (n.level === 2 ? 130 : 108);
         const grad = ctx.createRadialGradient(n.x, n.y, 12, n.x, n.y, rad);
-        if (lens === 'agri' && n.level > 0) {
+        if (lens === 'agri' && n.level > 0 && visMap[n.id] === 'clear') {
           const fLvl = (n.buildings.find(b => b.type === 'farm') || { level: 0 }).level;
           const aAlpha = (0.12 + fLvl * 0.08 + (n.isFamous && n.famousType === 'agri' ? 0.14 : 0)).toFixed(2);
           grad.addColorStop(0, fLvl >= 2 || n.famousType === 'agri' ? `rgba(212, 168, 56, ${aAlpha})` : `rgba(88, 152, 84, ${aAlpha})`);
@@ -1324,7 +1880,7 @@ window.LGZ = window.LGZ || {};
         const col = isSel ? 'rgba(186, 134, 52,' : 'rgba(66, 112, 132,';
         grad.addColorStop(0, col + '0)'); grad.addColorStop(0.15, col + (isSel ? '0.82)' : '0.48)'));
         grad.addColorStop(0.85, col + (isSel ? '0.82)' : '0.48)')); grad.addColorStop(1, col + '0)');
-      } else if (lens === 'trade' && a.level > 0 && b.level > 0 && (a.buildings.some(x => x.type === 'market') || b.buildings.some(x => x.type === 'market'))) {
+      } else if (lens === 'trade' && a.level > 0 && b.level > 0 && ((visMap[a.id] === 'clear' && a.buildings.some(x => x.type === 'market')) || (visMap[b.id] === 'clear' && b.buildings.some(x => x.type === 'market')))) {
         grad.addColorStop(0, 'rgba(196, 142, 42, 0)'); grad.addColorStop(0.15, 'rgba(196, 142, 42, 0.78)');
         grad.addColorStop(0.85, 'rgba(196, 142, 42, 0.78)'); grad.addColorStop(1, 'rgba(196, 142, 42, 0)');
       } else if (isSel) {
@@ -1359,7 +1915,7 @@ window.LGZ = window.LGZ || {};
     }
 
     const selLegions = (state.selectedLegionIds || [])
-      .map(id => state.legions.find(l => l.id === id && !l.disbanded && l.nationId === state.playerNationId && l.mobilizeRem <= 0))
+      .map(id => state.legions.find(l => l.id === id && !l.disbanded && !l.exiled && l.nationId === state.playerNationId && l.mobilizeRem <= 0))
       .filter(Boolean);
     if (selLegions.length && state.hoveredNodeId !== null && visMap[state.hoveredNodeId] !== 'shroud') {
       const hn = state.nodes[state.hoveredNodeId];
@@ -1391,6 +1947,7 @@ window.LGZ = window.LGZ || {};
     // 5) Domestic Merchants (Directional Two-Cart Wagon)
     for (const m of state.merchants) {
       const e = state.edges[m.edgeIdx];
+      if (!e) continue;
       const a = state.nodes[e.a], b = state.nodes[e.b];
       if (state.battles[a.id] || state.battles[b.id]) continue;
       if (visMap[a.id] !== 'clear' && visMap[b.id] !== 'clear') continue;
@@ -1602,6 +2159,7 @@ window.LGZ = window.LGZ || {};
       if (l.disbanded) continue;
       if (l.targetNodeId !== null && l.edgeIdx >= 0) {
         const e = state.edges[l.edgeIdx];
+        if (!e) continue;
         if (l.nationId !== state.playerNationId && visMap[e.a] !== 'clear' && visMap[e.b] !== 'clear') continue;
         const p = LGZ.Terrain.samplePolyline(e.pts, l.marchT);
         const pAhead = LGZ.Terrain.samplePolyline(e.pts, Math.max(0, Math.min(1, l.marchT + l.marchDir * 0.03)));
@@ -1622,11 +2180,13 @@ window.LGZ = window.LGZ || {};
         if (!byFaction.has(l.nationId)) byFaction.set(l.nationId, []);
         byFaction.get(l.nationId).push(l);
       }
+      const bat = state.battles && state.battles[n.id];
+      let campIdx = 0;
       for (const [fid, flist] of byFaction.entries()) {
         if (n.level > 0 && fid === n.ownerId) {
-          drawCityGarrisonEmblem(ctx, state, n, flist, tSec);
+          drawCityGarrisonEmblem(ctx, state, n, flist, tSec, !!(bat && bat.defId === fid));
         } else {
-          drawWildernessCamp(ctx, state, n, flist, tSec);
+          drawWildernessCamp(ctx, state, n, flist, tSec, campIdx++, !!(bat && bat.atkId === fid), !!(bat && bat.defId === fid));
         }
       }
     }
@@ -1652,25 +2212,36 @@ window.LGZ = window.LGZ || {};
       ctx.restore();
     }
 
+    const drawSoftCloudPuff = (px, py, rx, ry, rC, gC, bC, alpha) => {
+      if (rx <= 1 || ry <= 1 || alpha <= 0.004) return;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.scale(1, ry / rx);
+      const grad = ctx.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
+      grad.addColorStop(0, `rgba(${rC}, ${gC}, ${bC}, ${alpha.toFixed(3)})`);
+      grad.addColorStop(0.55, `rgba(${rC}, ${gC}, ${bC}, ${(alpha * 0.42).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(${rC}, ${gC}, ${bC}, 0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
     for (const cl of state.clouds) {
       const cScale = 1 + wv.cloudDark * 0.26;
       const rxC = cl.rx * cScale, ryC = cl.ry * cScale;
       if (wv.cloudDark > 0.08) {
-        const shG = ctx.createRadialGradient(cl.x + 28, cl.y + 34, 10, cl.x + 28, cl.y + 34, rxC * 0.95);
-        shG.addColorStop(0, `rgba(62, 74, 84, ${(cl.alpha * 0.34 * wv.cloudDark).toFixed(3)})`);
-        shG.addColorStop(1, 'rgba(62, 74, 84, 0)');
-        ctx.fillStyle = shG;
-        ctx.beginPath(); ctx.ellipse(cl.x + 28, cl.y + 34, rxC * 0.95, ryC * 0.9, 0, 0, Math.PI * 2); ctx.fill();
+        const shA = cl.alpha * 0.28 * wv.cloudDark;
+        drawSoftCloudPuff(cl.x + 24, cl.y + 30, rxC * 0.85, ryC * 0.78, 62, 74, 84, shA);
+        drawSoftCloudPuff(cl.x + 24 - rxC * 0.34, cl.y + 32, rxC * 0.55, ryC * 0.52, 62, 74, 84, shA * 0.75);
       }
       const cR = Math.round(255 - wv.cloudDark * 48);
       const cG = Math.round(253 - wv.cloudDark * 38);
       const cB = Math.round(248 - wv.cloudDark * 26);
-      const cA = Math.min(0.62, cl.alpha * (1 + wv.cloudDark * 0.45));
-      const cg = ctx.createRadialGradient(cl.x, cl.y, 12, cl.x, cl.y, rxC);
-      cg.addColorStop(0, `rgba(${cR}, ${cG}, ${cB}, ${cA.toFixed(3)})`);
-      cg.addColorStop(1, `rgba(${cR}, ${cG}, ${cB}, 0)`);
-      ctx.fillStyle = cg;
-      ctx.beginPath(); ctx.ellipse(cl.x, cl.y, rxC, ryC, 0, 0, Math.PI * 2); ctx.fill();
+      const cA = Math.min(0.52, cl.alpha * (1 + wv.cloudDark * 0.42));
+      drawSoftCloudPuff(cl.x, cl.y, rxC * 0.84, ryC * 0.82, cR, cG, cB, cA);
+      drawSoftCloudPuff(cl.x - rxC * 0.36, cl.y + ryC * 0.12, rxC * 0.56, ryC * 0.60, cR, cG, cB, cA * 0.78);
+      drawSoftCloudPuff(cl.x + rxC * 0.34, cl.y - ryC * 0.10, rxC * 0.52, ryC * 0.54, cR, cG, cB, cA * 0.72);
     }
 
     // 10) Fog of War (Offscreen punch-out mask so shroud never buries adjacent clear/mist nodes)
@@ -1729,12 +2300,49 @@ window.LGZ = window.LGZ || {};
       }
     }
 
+    // 10.5) World-Space Floating Trade / Chronicle Seal Slips (e.g. 互市 ＋N 金)
+    const _nowPerf = performance.now();
+    const _dtFloat = state._lastFloatPerf ? Math.min(0.1, Math.max(0.001, (_nowPerf - state._lastFloatPerf) / 1000)) : 0.016;
+    state._lastFloatPerf = _nowPerf;
+    if (state.floatTexts && state.floatTexts.length) {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '600 11px "Noto Serif TC", serif';
+      for (let i = state.floatTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatTexts[i];
+        ft.age = (ft.age || 0) + _dtFloat;
+        const dur = ft.dur || 2.5;
+        if (ft.age >= dur) { state.floatTexts.splice(i, 1); continue; }
+        const prog = ft.age / dur;
+        const fadeIn = Math.min(1, prog / 0.12);
+        const fadeOut = prog < 0.72 ? 1 : Math.max(0, 1 - (prog - 0.72) / 0.28);
+        const alpha = fadeIn * fadeOut;
+        const fy = ft.y - ft.age * 11;
+        const tw = ctx.measureText(ft.text).width;
+        const bw = tw + 14;
+        const bh = 20;
+        const bx = ft.x - bw * 0.5;
+        const by = fy - bh * 0.5;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = 'rgba(248, 243, 232, 0.92)';
+        ctx.strokeStyle = 'rgba(166, 124, 46, 0.52)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, bw, bh, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = ft.color || '#7d5616';
+        ctx.fillText(ft.text, ft.x, fy + 0.5);
+      }
+      ctx.restore();
+    }
 
     ctx.restore();
 
     // 11) Screen-space Layered Weather, Seasonal Atmosphere, Disasters & Ritual-Law Lighting
     if (wv.droughtMix > 0.03) {
-      ctx.fillStyle = `rgba(214, 174, 108, ${(0.075 * wv.droughtMix).toFixed(3)})`;
+      ctx.fillStyle = `rgba(214, 168, 96, ${(0.115 * wv.droughtMix).toFixed(3)})`;
       ctx.fillRect(0, 0, vw, vh);
     }
     if (wv.autumnMix > 0.02) {
@@ -1747,124 +2355,164 @@ window.LGZ = window.LGZ || {};
     }
     if (wv.rainAlpha > 0.02) {
       const rA = Math.min(1.4, wv.rainAlpha);
-      ctx.fillStyle = `rgba(98, 122, 142, ${(0.068 * rA).toFixed(3)})`;
+      ctx.fillStyle = `rgba(74, 98, 120, ${((0.08 + wv.stormAlpha * 0.06) * rA).toFixed(3)})`;
       ctx.fillRect(0, 0, vw, vh);
       ctx.save();
-      const farCnt = wv.stormAlpha > 0.25 ? 68 : 45;
-      const nearCnt = wv.stormAlpha > 0.25 ? 74 : 48;
-      const windX = wv.stormAlpha > 0.25 ? 11 : 5;
+      // Oppressive storm-cloud vignette during 豪雨
+      if (wv.stormAlpha > 0.15) {
+        const sg = ctx.createRadialGradient(vw * 0.5, vh * 0.52, Math.min(vw, vh) * 0.22, vw * 0.5, vh * 0.52, Math.max(vw, vh) * 0.74);
+        sg.addColorStop(0, 'rgba(26, 38, 52, 0)');
+        sg.addColorStop(1, `rgba(24, 36, 50, ${(0.28 * wv.stormAlpha).toFixed(3)})`);
+        ctx.fillStyle = sg;
+        ctx.fillRect(0, 0, vw, vh);
+        // Periodic soft distant lightning flash (~every 8.5s)
+        const lCycle = (tSec * 0.118) % 1;
+        if (lCycle > 0.965) {
+          const lPulse = Math.sin(((lCycle - 0.965) / 0.035) * Math.PI);
+          ctx.fillStyle = `rgba(232, 244, 255, ${(0.22 * lPulse * wv.stormAlpha).toFixed(3)})`;
+          ctx.fillRect(0, 0, vw, vh);
+        }
+      }
+      const farCnt = wv.stormAlpha > 0.25 ? 92 : 48;
+      const nearCnt = wv.stormAlpha > 0.25 ? 98 : 52;
+      const windX = wv.stormAlpha > 0.25 ? 15 : 5;
       // Far light rain layer
-      ctx.strokeStyle = `rgba(148, 178, 198, ${(0.20 * Math.min(1.2, rA)).toFixed(3)})`;
-      ctx.lineWidth = 0.85;
+      ctx.strokeStyle = `rgba(154, 184, 206, ${(0.24 * Math.min(1.25, rA)).toFixed(3)})`;
+      ctx.lineWidth = 0.95;
       for (let i = 0; i < farCnt; i++) {
-        const rx = ((i * 191 + tSec * (165 + wv.stormAlpha * 95)) % (vw + 60)) - 30;
-        const ry = ((i * 263 + tSec * (310 + wv.stormAlpha * 110)) % (vh + 60)) - 30;
-        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - windX, ry + 14); ctx.stroke();
+        const rx = ((i * 191 + tSec * (175 + wv.stormAlpha * 115)) % (vw + 60)) - 30;
+        const ry = ((i * 263 + tSec * (325 + wv.stormAlpha * 135)) % (vh + 60)) - 30;
+        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - windX, ry + 16); ctx.stroke();
       }
       // Near rain streaks
-      ctx.strokeStyle = `rgba(120, 156, 178, ${(0.32 * Math.min(1.2, rA)).toFixed(3)})`;
-      ctx.lineWidth = 1.2 + wv.stormAlpha * 0.35;
+      ctx.strokeStyle = `rgba(126, 166, 192, ${(0.38 * Math.min(1.25, rA)).toFixed(3)})`;
+      ctx.lineWidth = 1.3 + wv.stormAlpha * 0.45;
       for (let i = 0; i < nearCnt; i++) {
-        const rx = ((i * 173 + tSec * (255 + wv.stormAlpha * 130)) % (vw + 60)) - 30;
-        const ry = ((i * 251 + tSec * (440 + wv.stormAlpha * 150)) % (vh + 60)) - 30;
-        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - (windX + 3), ry + 21); ctx.stroke();
+        const rx = ((i * 173 + tSec * (265 + wv.stormAlpha * 155)) % (vw + 60)) - 30;
+        const ry = ((i * 251 + tSec * (460 + wv.stormAlpha * 180)) % (vh + 60)) - 30;
+        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - (windX + 4), ry + 24); ctx.stroke();
       }
-      // Subtle ground/water rain ripples
-      ctx.strokeStyle = `rgba(225, 240, 248, ${(0.24 * Math.min(1.15, rA)).toFixed(3)})`;
-      ctx.lineWidth = 0.8;
-      for (let i = 0; i < 14; i++) {
-        const phase = (tSec * 1.4 + i * 0.37) % 1;
-        const px = ((i * 317 + Math.floor(tSec * 1.4 + i * 0.37) * 97) % vw);
-        const py = ((i * 223 + Math.floor(tSec * 1.4 + i * 0.37) * 71) % vh);
-        ctx.globalAlpha = (1 - phase) * Math.min(1.1, rA) * 0.45;
-        ctx.beginPath(); ctx.ellipse(px, py, 2 + phase * 9, 1 + phase * 4.5, 0, 0, Math.PI * 2); ctx.stroke();
+      // Ground/water rain ripples (more prominent in storm)
+      const ripCnt = wv.stormAlpha > 0.25 ? 24 : 14;
+      ctx.strokeStyle = `rgba(225, 242, 250, ${(0.32 * Math.min(1.2, rA)).toFixed(3)})`;
+      ctx.lineWidth = wv.stormAlpha > 0.25 ? 1.05 : 0.8;
+      for (let i = 0; i < ripCnt; i++) {
+        const phase = (tSec * 1.55 + i * 0.37) % 1;
+        const px = ((i * 317 + Math.floor(tSec * 1.55 + i * 0.37) * 97) % vw);
+        const py = ((i * 223 + Math.floor(tSec * 1.55 + i * 0.37) * 71) % vh);
+        ctx.globalAlpha = (1 - phase) * Math.min(1.15, rA) * (wv.stormAlpha > 0.25 ? 0.60 : 0.45);
+        ctx.beginPath(); ctx.ellipse(px, py, 2.5 + phase * (10 + wv.stormAlpha * 5), 1.2 + phase * (5 + wv.stormAlpha * 2.5), 0, 0, Math.PI * 2); ctx.stroke();
       }
       ctx.restore();
     }
     if (wv.snowAlpha > 0.02) {
       const sA = Math.min(1.3, wv.snowAlpha);
-      const gust = 1 + wv.blizzardAlpha * 2.6;
-      const flakeCnt = wv.blizzardAlpha > 0.2 ? 104 : 72;
+      const gust = 1 + wv.blizzardAlpha * 3.0;
+      const flakeCnt = wv.blizzardAlpha > 0.2 ? 136 : 74;
       ctx.save();
       for (let i = 0; i < flakeCnt; i++) {
         const near = i % 3 === 0;
-        const spdY = (near ? (42 + (i % 4) * 7) : (22 + (i % 4) * 5)) * (1 + wv.blizzardAlpha * 0.65);
-        const sx = ((i * 197 + Math.sin(tSec * (near ? 0.9 : 0.55) + i) * (near ? 34 : 20) + tSec * (near ? 24 : 14) * gust) % (vw + 24)) - 12;
+        const spdY = (near ? (44 + (i % 4) * 8) : (24 + (i % 4) * 5)) * (1 + wv.blizzardAlpha * 0.78);
+        const sx = ((i * 197 + Math.sin(tSec * (near ? 0.9 : 0.55) + i) * (near ? 34 : 20) + tSec * (near ? 26 : 15) * gust) % (vw + 24)) - 12;
         const sy = ((i * 239 + tSec * spdY) % (vh + 24)) - 12;
-        ctx.fillStyle = `rgba(255, 255, 255, ${((near ? 0.78 : 0.46) * Math.min(1.15, sA)).toFixed(3)})`;
+        ctx.fillStyle = `rgba(255, 255, 255, ${((near ? 0.84 : 0.52) * Math.min(1.15, sA)).toFixed(3)})`;
         ctx.beginPath();
-        ctx.arc(sx, sy, near ? (1.8 + (i % 3) * 0.65) : (1.1 + (i % 2) * 0.5), 0, Math.PI * 2);
+        ctx.arc(sx, sy, near ? (1.9 + (i % 3) * 0.72) : (1.2 + (i % 2) * 0.55), 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
 
-    // 11b) 4 Seasonal Secondary Disasters VFX
+    // 11b) 4 Seasonal Secondary Disasters VFX (Dramatic Calamity Layer)
     if (wv.locustAlpha > 0.03) {
       ctx.save();
-      ctx.fillStyle = `rgba(128, 102, 54, ${(0.08 * wv.locustAlpha).toFixed(3)})`;
+      ctx.fillStyle = `rgba(122, 92, 38, ${(0.18 * wv.locustAlpha).toFixed(3)})`;
       ctx.fillRect(0, 0, vw, vh);
-      for (let i = 0; i < 64; i++) {
-        const lx = ((i * 181 + tSec * (145 + (i % 5) * 28)) % (vw + 40)) - 20;
-        const ly = ((i * 227 + Math.sin(tSec * 4.5 + i) * 18 + tSec * (28 + (i % 3) * 12)) % (vh + 40)) - 20;
-        ctx.fillStyle = `rgba(62, 46, 26, ${((0.36 + (i % 3) * 0.14) * wv.locustAlpha).toFixed(3)})`;
+      const lg = ctx.createLinearGradient(0, 0, 0, vh * 0.45);
+      lg.addColorStop(0, `rgba(74, 54, 22, ${(0.22 * wv.locustAlpha).toFixed(3)})`);
+      lg.addColorStop(1, 'rgba(74, 54, 22, 0)');
+      ctx.fillStyle = lg;
+      ctx.fillRect(0, 0, vw, vh * 0.45);
+      for (let i = 0; i < 130; i++) {
+        const near = i % 3 === 0;
+        const lx = ((i * 181 + tSec * ((near ? 210 : 140) + (i % 5) * 32)) % (vw + 48)) - 24;
+        const ly = ((i * 227 + Math.sin(tSec * 5.2 + i) * 22 + tSec * (32 + (i % 3) * 14)) % (vh + 48)) - 24;
+        ctx.fillStyle = `rgba(52, 38, 18, ${((near ? 0.62 : 0.38) * wv.locustAlpha).toFixed(3)})`;
         ctx.beginPath();
-        ctx.ellipse(lx, ly, 3.2 + (i % 2), 1.2, 0.25 + Math.sin(tSec * 14 + i) * 0.2, 0, Math.PI * 2);
+        ctx.ellipse(lx, ly, (near ? 4.4 : 2.8) + (i % 2), near ? 1.6 : 1.1, 0.25 + Math.sin(tSec * 16 + i) * 0.22, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
     if (wv.wildfireAlpha > 0.03) {
-      // Visual-only ember glow & drifting sparks (never damages buildings)
       ctx.save();
-      const fg = ctx.createLinearGradient(0, vh * 0.55, 0, vh);
-      fg.addColorStop(0, 'rgba(196, 84, 34, 0)');
-      fg.addColorStop(1, `rgba(196, 84, 34, ${(0.14 * wv.wildfireAlpha).toFixed(3)})`);
+      const pulse = 0.86 + Math.sin(tSec * 3.2) * 0.14;
+      // Smoky scorched amber haze
+      ctx.fillStyle = `rgba(116, 48, 20, ${(0.13 * wv.wildfireAlpha).toFixed(3)})`;
+      ctx.fillRect(0, 0, vw, vh);
+      // Flickering crimson-orange perimeter vignette
+      const wvg = ctx.createRadialGradient(vw * 0.5, vh * 0.48, Math.min(vw, vh) * 0.24, vw * 0.5, vh * 0.48, Math.max(vw, vh) * 0.74);
+      wvg.addColorStop(0, 'rgba(180, 62, 22, 0)');
+      wvg.addColorStop(1, `rgba(168, 52, 18, ${(0.26 * pulse * wv.wildfireAlpha).toFixed(3)})`);
+      ctx.fillStyle = wvg;
+      ctx.fillRect(0, 0, vw, vh);
+      // Leaping bottom wildfire glow
+      const fg = ctx.createLinearGradient(0, vh * 0.48, 0, vh);
+      fg.addColorStop(0, 'rgba(208, 78, 28, 0)');
+      fg.addColorStop(1, `rgba(218, 76, 26, ${(0.26 * pulse * wv.wildfireAlpha).toFixed(3)})`);
       ctx.fillStyle = fg;
-      ctx.fillRect(0, vh * 0.55, vw, vh * 0.45);
-      for (let i = 0; i < 42; i++) {
-        const ex = ((i * 229 + Math.sin(tSec * 1.4 + i) * 32 + tSec * 22) % (vw + 24)) - 12;
-        const ey = vh - (((i * 197 + tSec * (38 + (i % 4) * 14)) % (vh + 24)) - 12);
-        const flicker = 0.55 + Math.sin(tSec * 8 + i * 2.1) * 0.45;
+      ctx.fillRect(0, vh * 0.48, vw, vh * 0.52);
+      // Drifting dark ash flakes
+      for (let i = 0; i < 32; i++) {
+        const ax = ((i * 251 + Math.sin(tSec * 1.1 + i) * 38 + tSec * 34) % (vw + 30)) - 15;
+        const ay = ((i * 183 + tSec * (26 + (i % 4) * 9)) % (vh + 30)) - 15;
+        ctx.fillStyle = `rgba(42, 32, 28, ${(0.44 * wv.wildfireAlpha).toFixed(3)})`;
+        ctx.beginPath(); ctx.ellipse(ax, ay, 2.4 + (i % 2), 1.2, tSec * 1.4 + i, 0, Math.PI * 2); ctx.fill();
+      }
+      // Bright rising embers & sparks
+      for (let i = 0; i < 78; i++) {
+        const ex = ((i * 229 + Math.sin(tSec * 1.6 + i) * 38 + tSec * 28) % (vw + 24)) - 12;
+        const ey = vh - (((i * 197 + tSec * (46 + (i % 5) * 16)) % (vh + 24)) - 12);
+        const flicker = 0.55 + Math.sin(tSec * 9.5 + i * 2.1) * 0.45;
         ctx.fillStyle = i % 3 === 0
-          ? `rgba(255, 206, 92, ${(0.72 * flicker * wv.wildfireAlpha).toFixed(3)})`
-          : `rgba(232, 102, 42, ${(0.64 * flicker * wv.wildfireAlpha).toFixed(3)})`;
-        ctx.beginPath(); ctx.arc(ex, ey, 1.3 + (i % 3) * 0.55, 0, Math.PI * 2); ctx.fill();
+          ? `rgba(255, 220, 112, ${(0.86 * flicker * wv.wildfireAlpha).toFixed(3)})`
+          : `rgba(242, 106, 38, ${(0.76 * flicker * wv.wildfireAlpha).toFixed(3)})`;
+        ctx.beginPath(); ctx.arc(ex, ey, 1.5 + (i % 3) * 0.7, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
     if (wv.plagueAlpha > 0.03) {
       ctx.save();
-      const pg = ctx.createRadialGradient(vw * 0.5, vh * 0.5, Math.min(vw, vh) * 0.22, vw * 0.5, vh * 0.5, Math.max(vw, vh) * 0.72);
-      pg.addColorStop(0, 'rgba(68, 118, 106, 0)');
-      pg.addColorStop(1, `rgba(68, 118, 106, ${(0.16 * wv.plagueAlpha).toFixed(3)})`);
+      const pg = ctx.createRadialGradient(vw * 0.5, vh * 0.5, Math.min(vw, vh) * 0.18, vw * 0.5, vh * 0.5, Math.max(vw, vh) * 0.72);
+      pg.addColorStop(0, 'rgba(54, 108, 96, 0)');
+      pg.addColorStop(1, `rgba(44, 96, 86, ${(0.28 * wv.plagueAlpha).toFixed(3)})`);
       ctx.fillStyle = pg;
       ctx.fillRect(0, 0, vw, vh);
-      for (let i = 0; i < 12; i++) {
-        const mx = ((i * 263 + tSec * 14) % (vw + 180)) - 90;
-        const my = ((i * 179 + Math.sin(tSec * 0.45 + i) * 26) % vh);
-        const mr = 64 + (i % 4) * 22;
-        const mg = ctx.createRadialGradient(mx, my, 8, mx, my, mr);
-        mg.addColorStop(0, `rgba(94, 148, 132, ${(0.11 * wv.plagueAlpha).toFixed(3)})`);
-        mg.addColorStop(1, 'rgba(94, 148, 132, 0)');
+      for (let i = 0; i < 20; i++) {
+        const mx = ((i * 263 + tSec * (16 + (i % 3) * 6)) % (vw + 220)) - 110;
+        const my = ((i * 179 + Math.sin(tSec * 0.5 + i) * 32) % vh);
+        const mr = 78 + (i % 4) * 28;
+        const mg = ctx.createRadialGradient(mx, my, 10, mx, my, mr);
+        mg.addColorStop(0, `rgba(76, 138, 120, ${(0.19 * wv.plagueAlpha).toFixed(3)})`);
+        mg.addColorStop(1, 'rgba(76, 138, 120, 0)');
         ctx.fillStyle = mg;
-        ctx.beginPath(); ctx.ellipse(mx, my, mr * 1.45, mr * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(mx, my, mr * 1.55, mr * 0.76, 0, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
     if (wv.blizzardAlpha > 0.03) {
       ctx.save();
-      const bg = ctx.createRadialGradient(vw * 0.5, vh * 0.5, Math.min(vw, vh) * 0.28, vw * 0.5, vh * 0.5, Math.max(vw, vh) * 0.76);
+      const bg = ctx.createRadialGradient(vw * 0.5, vh * 0.5, Math.min(vw, vh) * 0.22, vw * 0.5, vh * 0.5, Math.max(vw, vh) * 0.74);
       bg.addColorStop(0, 'rgba(220, 236, 248, 0)');
-      bg.addColorStop(1, `rgba(214, 232, 246, ${(0.34 * wv.blizzardAlpha).toFixed(3)})`);
+      bg.addColorStop(1, `rgba(206, 228, 246, ${(0.46 * wv.blizzardAlpha).toFixed(3)})`);
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, vw, vh);
-      ctx.strokeStyle = `rgba(240, 248, 255, ${(0.22 * wv.blizzardAlpha).toFixed(3)})`;
-      ctx.lineWidth = 1.2;
-      for (let i = 0; i < 24; i++) {
-        const wx = ((i * 241 + tSec * 390) % (vw + 120)) - 60;
-        const wy = ((i * 173 + tSec * 75) % (vh + 40)) - 20;
-        ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + 48, wy + 8); ctx.stroke();
+      ctx.strokeStyle = `rgba(244, 250, 255, ${(0.34 * wv.blizzardAlpha).toFixed(3)})`;
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 42; i++) {
+        const wx = ((i * 241 + tSec * 440) % (vw + 140)) - 70;
+        const wy = ((i * 173 + tSec * 92) % (vh + 40)) - 20;
+        ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx + 62, wy + 12); ctx.stroke();
       }
       ctx.restore();
     }
@@ -2010,32 +2658,38 @@ window.LGZ = window.LGZ || {};
           }
         } else if (n.level > 0) {
           const isCap = n.ownerId >= 0 && state.nations[n.ownerId] && state.nations[n.ownerId].capitalId === n.id;
-          // 1) Warm amber-orange hearth glow (source-over so it retains rich warmth on light ash parchment)
+          // 1) Soft warm candle-gold city lantern haze (燈火微暈 — serene gold instead of fiery orange)
           ctx.globalCompositeOperation = 'source-over';
-          const baseR = Math.max(14, (isCap ? 44 : (n.level >= 3 ? 36 : (n.level === 2 ? 28 : 22))) * z);
-          const flick = 0.88 + Math.sin(tSec * 3.1 + n.id * 1.7) * 0.12;
+          const baseR = Math.max(12, (isCap ? 34 : (n.level >= 3 ? 28 : (n.level === 2 ? 22 : 17))) * z);
+          const breathe = 0.90 + Math.sin(tSec * 1.8 + n.id * 1.7) * 0.10;
           const lg = ctx.createRadialGradient(sx, sy, 2, sx, sy, baseR);
-          lg.addColorStop(0, `rgba(246, 154, 46, ${((isCap ? 0.34 : 0.25) * flick * lanternMix).toFixed(3)})`);
-          lg.addColorStop(0.55, `rgba(218, 96, 32, ${((isCap ? 0.16 : 0.11) * flick * lanternMix).toFixed(3)})`);
-          lg.addColorStop(1, 'rgba(196, 74, 24, 0)');
+          lg.addColorStop(0, `rgba(255, 228, 152, ${((isCap ? 0.28 : 0.21) * breathe * lanternMix).toFixed(3)})`);
+          lg.addColorStop(0.55, `rgba(236, 186, 92, ${((isCap ? 0.12 : 0.08) * breathe * lanternMix).toFixed(3)})`);
+          lg.addColorStop(1, 'rgba(214, 162, 72, 0)');
           ctx.fillStyle = lg;
           ctx.beginPath(); ctx.arc(sx, sy, baseR, 0, Math.PI * 2); ctx.fill();
 
-          // 2) Crisp warm ember/lantern pinpoints (點點餘火)
+          // 2) Architectural Gatehouse Palace Lanterns + Neat Lit Windows (城門宮燈與萬家燈火)
           if (wv.nightMix > 0.08) {
-            const dotCnt = isCap ? 7 : (n.level >= 3 ? 6 : (n.level === 2 ? 4 : 3));
-            const spread = (isCap ? 17 : (n.level >= 3 ? 15 : (n.level === 2 ? 12 : 9))) * z;
-            for (let k = 0; k < dotCnt; k++) {
-              const seedA = ((n.id * 37 + k * 73) % 360) * Math.PI / 180;
-              const radFrac = k === 0 ? 0.12 : (0.38 + ((n.id * 13 + k * 29) % 62) / 100);
-              const lx = sx + Math.cos(seedA) * spread * radFrac;
-              const ly = sy + Math.sin(seedA) * spread * radFrac * 0.62 - 2 * z;
-              const dFlk = 0.68 + Math.sin(tSec * (3.6 + (k % 3) * 1.4) + n.id * 2.1 + k * 1.9) * 0.32;
-              const dr = Math.max(1.2, (k === 0 && isCap ? 2.1 : 1.45) * z);
-              ctx.fillStyle = `rgba(232, 98, 28, ${(0.52 * dFlk * wv.nightMix).toFixed(3)})`;
-              ctx.beginPath(); ctx.arc(lx, ly, dr * 2.2, 0, Math.PI * 2); ctx.fill();
-              ctx.fillStyle = `rgba(255, 224, 134, ${(0.94 * dFlk * wv.nightMix).toFixed(3)})`;
-              ctx.beginPath(); ctx.arc(lx, ly, dr, 0, Math.PI * 2); ctx.fill();
+            const lamps = isCap
+              ? [[-4.8, 3.8, 1.35], [4.8, 3.8, 1.35], [-10.5, -1.2, 1.0], [0, -5.2, 1.2], [10.5, -1.2, 1.0], [-6.2, -5.8, 0.95], [6.2, -5.8, 0.95]]
+              : (n.level >= 3
+                ? [[-4.2, 3.4, 1.2], [4.2, 3.4, 1.2], [-8.8, -1.5, 0.95], [0, -4.4, 1.05], [8.8, -1.5, 0.95]]
+                : (n.level === 2
+                  ? [[-3.6, 3.0, 1.1], [3.6, 3.0, 1.1], [-5.2, -2.6, 0.9], [5.2, -2.6, 0.9]]
+                  : [[-3.0, 2.4, 1.05], [3.0, 2.4, 1.05], [0, -2.8, 0.95]]));
+            for (let k = 0; k < lamps.length; k++) {
+              const [ox, oy, scL] = lamps[k];
+              const lx = sx + ox * z;
+              const ly = sy + oy * z;
+              const dFlk = 0.80 + Math.sin(tSec * (1.7 + (k % 3) * 0.65) + n.id * 2.1 + k * 1.7) * 0.20;
+              const dr = Math.max(1.1, 1.35 * scL * z);
+              // Warm golden lantern halo
+              ctx.fillStyle = `rgba(248, 198, 92, ${(0.36 * dFlk * wv.nightMix).toFixed(3)})`;
+              ctx.beginPath(); ctx.arc(lx, ly, dr * 2.5, 0, Math.PI * 2); ctx.fill();
+              // Crisp cream-gold lantern core (rounded bead)
+              ctx.fillStyle = `rgba(255, 246, 206, ${(0.95 * dFlk * wv.nightMix).toFixed(3)})`;
+              ctx.beginPath(); ctx.roundRect(lx - dr * 0.72, ly - dr * 0.9, dr * 1.44, dr * 1.8, dr * 0.55); ctx.fill();
             }
           }
         }

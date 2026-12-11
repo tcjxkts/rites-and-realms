@@ -501,7 +501,9 @@ window.LGZ = window.LGZ || {};
   ];
 
   function fillPlaceholders(text, state, nationId) {
-    const others = (state.nations || []).filter(n => n.id !== nationId && !n.eliminated && !n.isSuzerain);
+    const allOthers = (state.nations || []).filter(n => n.id !== nationId && !n.eliminated && !n.isSuzerain);
+    const settled = allOthers.filter(n => !n.nomadic);
+    const others = settled.length ? settled : allOthers;
     const neighbor = others.length ? others[Math.floor(Math.random() * others.length)].name : '鄰邦';
     const strongest = [...others].sort((a, b) => {
       const ca = state.nodes.filter(x => x.ownerId === a.id && x.level > 0).length;
@@ -521,18 +523,21 @@ window.LGZ = window.LGZ || {};
   }
 
   function getCultureScore(state, nationId) {
+    const effLvl = (c, type) => (LGZ.Economy && LGZ.Economy.getEffectiveBuildingLevel)
+      ? LGZ.Economy.getEffectiveBuildingLevel(c, type)
+      : (((c && c.buildings && c.buildings.find(b => b.type === type)) || { level: 0 }).level || 0);
     let maxAc = 0;
-    for (const c of state.nodes) {
+    for (const c of (state.nodes || [])) {
       if (c.ownerId === nationId && c.level > 0) {
-        const ac = c.buildings.find(b => b.type === 'academy');
-        if (ac && ac.level > maxAc) maxAc = ac.level;
+        const lv = effLvl(c, 'academy');
+        if (lv > maxAc) maxAc = lv;
       }
     }
-    const nat = state.nations[nationId];
+    const nat = state.nations && state.nations[nationId];
     let embLvl = 0;
-    if (nat && state.nodes[nat.capitalId]) {
-      const em = state.nodes[nat.capitalId].buildings.find(b => b.type === 'embassy');
-      if (em) embLvl = em.level;
+    const cap = (nat && nat.capitalId >= 0) ? state.nodes[nat.capitalId] : null;
+    if (cap && cap.ownerId === nationId && cap.level > 0) {
+      embLvl = effLvl(cap, 'embassy');
     }
     return { maxAc, embLvl, score: maxAc + embLvl };
   }
@@ -637,7 +642,7 @@ window.LGZ = window.LGZ || {};
     }
   ];
 
-  const COURT_TRIBUTE_MUL = { nan: 0.9, zi: 1.0, bo: 1.15, hou: 1.3, gong: 1.5 };
+  const COURT_TRIBUTE_MUL = { nan: 0.9, zi: 1.0, bo: 1.15, hou: 1.3, gong: 1.5, wang: 1.6 };
 
   function getTributeOptions(state, nationId) {
     const nat = state.nations[nationId];
@@ -783,7 +788,7 @@ window.LGZ = window.LGZ || {};
         scene: `鐘磬聲起，${otherNat.name}使節${otherEvName}執青銅爵緩步上前，笑吟吟道：「久聞貴邦近來氣象日新，今日王庭一聚，特敬貴使一爵，不知貴國來年有何宏圖？」`,
         choices: [
           { id: 'a', label: '滿飲回敬 · 備禮示好', hint: `-50 金 · 與${otherNat.name}邦交 +12 · 聲譽 +1 · 使節名望 +3` },
-          { id: 'b', label: '沉聲設問 · 探其虛實', hint: `獲${otherNat.name}暗樁情資 Lv.1 · +60 金 · 邦交 -8 · 聲譽 -2 · 使節名望 +4` }
+          { id: 'b', label: '沉聲設問 · 探其虛實', hint: `獲${otherNat.name} 1 級暗樁情資 · +60 金 · 邦交 -8 · 聲譽 -2 · 使節名望 +4` }
         ]
       });
       pool.push({
@@ -864,9 +869,223 @@ window.LGZ = window.LGZ || {};
     return `典儀草草收場，僅依舊例分賜薄胙一份，囑我使轉告君上「好自為之」。`;
   }
 
+  /* ==================== 聊齋幽饗 (LIAOZHAI EERIE SUMMIT: 10 QUESTIONS × 30 TIERED RESPONSES) ==================== */
+  const EERIE_QUESTIONS = [
+    {
+      id: 'eerie_shadow',
+      title: '燭影無形',
+      decree: '殿中百燭忽暗如青燐，天子垂眸輕笑：「諸卿且低頭看看——席下怎麼只剩朕一個人的影子？」',
+      normalChoices: [
+        { title: '伏地噤聲', text: '「……」', tag: '伏地噤聲' },
+        { title: '強自鎮定', text: '「大、大王……殿中燈火昏暗，臣……臣眼花罷了……」', tag: '汗流浹背' },
+        { title: '失聲戰慄', text: '「鬼、鬼啊！我的影子呢——」', tag: '戰慄不已' }
+      ]
+    },
+    {
+      id: 'eerie_cup',
+      title: '血爵問味',
+      decree: '九鼎青煙倒捲，天子舉起一爵暗紅冷酒：「此釀以百年舊土封存，卿嚐嚐，像不像貴國先祖的味道？」',
+      normalChoices: [
+        { title: '僵立不語', text: '「……」', tag: '伏地噤聲' },
+        { title: '顫手推爵', text: '「臣……臣不勝酒力，這爵中似乎有土腥氣……」', tag: '汗流浹背' },
+        { title: '嘔噦失儀', text: '「這不是酒……這杯裡有手指甲……呃啊！」', tag: '口吐白沫' }
+      ]
+    },
+    {
+      id: 'eerie_bell',
+      title: '無風鳴鐘',
+      decree: '殿外編鐘無風自鳴，聲如裂帛。天子側耳笑道：「聽見沒？有人在鐘腹裡輕輕敲著，叫卿的名字呢。」',
+      normalChoices: [
+        { title: '掩耳伏案', text: '「……」', tag: '伏地噤聲' },
+        { title: '牙關打顫', text: '「那……那定是夜風穿廊，絕非人聲……」', tag: '戰慄不已' },
+        { title: '魂飛魄散', text: '「別叫了！別叫臣的乳名了！」', tag: '口吐白沫' }
+      ]
+    },
+    {
+      id: 'eerie_seat',
+      title: '空席多客',
+      decree: '天子緩緩點過堂下席次，指尖停在兩位使節之間的空位上：「奇怪，今日明明只召了活人，這位沒穿鞋的客卿是誰帶來的？」',
+      normalChoices: [
+        { title: '屏息不敢視', text: '「……」', tag: '伏地噤聲' },
+        { title: '冷汗透衣', text: '「陛、陛下莫要說笑，臣身側……並無他人……」', tag: '汗流浹背' },
+        { title: '翻席欲逃', text: '「誰在摸臣的後頸？！好冷啊！」', tag: '戰慄不已' }
+      ]
+    },
+    {
+      id: 'eerie_mirror',
+      title: '銅鑑倒影',
+      decree: '內侍捧上一面綠鏽古銅鑑，天子幽幽問道：「鑑中人正對卿笑呢，可卿此刻明明哭喪著臉——究竟誰才是真的？」',
+      normalChoices: [
+        { title: '閉目不答', text: '「……」', tag: '伏地噤聲' },
+        { title: '語無倫次', text: '「銅鑑生鏽……照、照錯了人罷了……」', tag: '汗流浹背' },
+        { title: '驚厥倒地', text: '「它在動！鏡子裡那個我在朝我招手！」', tag: '口吐白沫' }
+      ]
+    },
+    {
+      id: 'eerie_name',
+      title: '玉簡除名',
+      decree: '天子展開一卷泛黃竹簡，以朱筆輕點：「太史剛報，卿的名字早在三年前便上了鬼籍。卿今日能走到此處，倒是辛苦了。」',
+      normalChoices: [
+        { title: '面如死灰', text: '「……」', tag: '伏地噤聲' },
+        { title: '急辯尚生', text: '「臣……臣胸口尚溫！太史定是記錯了……」', tag: '汗流浹背' },
+        { title: '抱頭嘶喊', text: '「臣沒死！臣真的還沒死啊！」', tag: '戰慄不已' }
+      ]
+    },
+    {
+      id: 'eerie_footstep',
+      title: '梁上緩步',
+      decree: '大殿藻井之上忽傳來極輕的赤足踱步聲。天子不抬頭，只微笑問道：「先王偶爾喜歡在梁上聽諸侯議政，卿方才說的話，可還敢再說一遍？」',
+      normalChoices: [
+        { title: '叩首無言', text: '「……」', tag: '伏地噤聲' },
+        { title: '聲如蚊蚋', text: '「臣……臣方才所言皆出至誠，絕無欺君……」', tag: '戰慄不已' },
+        { title: '口不能言', text: '「梁、梁上滴下來的是什麼……不是水……」', tag: '口吐白沫' }
+      ]
+    },
+    {
+      id: 'eerie_lantern',
+      title: '青燈問路',
+      decree: '殿門無聲自闔，四壁宮燈盡轉幽碧。天子低聲問：「歸途霧重，若有人提著白燈籠在宮門外等卿上車，卿上還是不上？」',
+      normalChoices: [
+        { title: '僵坐如木', text: '「……」', tag: '伏地噤聲' },
+        { title: '顫聲推辭', text: '「臣……臣自有馬車，不敢勞煩宮外貴人……」', tag: '汗流浹背' },
+        { title: '失神泣告', text: '「門開不了……誰把殿門釘死了？！」', tag: '戰慄不已' }
+      ]
+    },
+    {
+      id: 'eerie_feast',
+      title: '太牢餘溫',
+      decree: '案上炙肉忽冒白霜，天子卻夾起一箸細嚼慢嚥：「這席太牢放了三百年仍不腐，卿怎不動箸？莫非嫌朕的陰宅寒酸？」',
+      normalChoices: [
+        { title: '垂首緘口', text: '「……」', tag: '伏地噤聲' },
+        { title: '強顏敷衍', text: '「臣、臣入宮前已用過膳，實在無福消受……」', tag: '汗流浹背' },
+        { title: '抽搐昏厥', text: '「這肉……這盤子裡的東西還在跳動……」', tag: '口吐白沫' }
+      ]
+    },
+    {
+      id: 'eerie_dawn',
+      title: '長夜無雞',
+      decree: '更漏停在三更不動，天子雙瞳映出兩點幽火：「今夜雞不會叫，天也不會亮。諸卿何必急著回國，不如留下來陪朕下完這盤殘棋？」',
+      normalChoices: [
+        { title: '呆若木雞', text: '「……」', tag: '伏地噤聲' },
+        { title: '苦苦哀求', text: '「陛下……敝國尚有要務待辦，懇請恩准臣告退……」', tag: '戰慄不已' },
+        { title: '神志崩潰', text: '「天怎麼還不亮……救命……救命啊！」', tag: '口吐白沫' }
+      ]
+    }
+  ];
+
+  const EERIE_SPECIAL_REPLIES = {
+    eerie: {
+      title: '幽冥同契 · 從容對答',
+      text: '「陛下所見甚是。陰陽本無隔，幽明共一席——臣早備好冥紙與陳釀，願陪陛下暢談至五更！」',
+      remark: '天子瞳中幽火微斂，撫掌大笑：「難得人間竟有同道中人！此宴唯卿不虛此行，重賞！」'
+    },
+    lizard: {
+      title: '吐信淡定 · 冷血無懼',
+      text: '「嘶——殿中冷氣甚佳，正合臣冬眠養鱗。至於影子與鬼怪？冷血之軀，豈懼陰風？」',
+      remark: '天子凝視其豎瞳良久，失笑道：「好個異類使臣，比孤這滿殿幽魂還要古怪，賞！」'
+    },
+    yellow_dog: {
+      title: '搖尾汪嘯 · 破邪鎮殿',
+      text: '「汪！汪汪！（對著空席與房梁連吠三聲，殿中青燐頓時晃動三分，隨後叼起案上炙肉大嚼起來）」',
+      remark: '天子撫額大笑：「哈哈！黑狗辟邪，黃犬亦能破魅！連孤的幽殿都被你叫亮了，賞你一筐肉骨頭與重金！」'
+    },
+    patrick: {
+      title: '憨直發問 · 渾然不覺',
+      text: '「咦？影子不見了嗎？沒關係啦，這裡有沒有薄切炙薯？我走了一整天好餓喔——對了，旁邊那個透明的大哥你也不吃嗎？」',
+      remark: '天子一時語塞，旋即捧腹大笑：「連陰司鬼卒都被你問懵了！大智若愚，重賞！」'
+    },
+    cat: {
+      title: '夜瞳凝視 · 傲慢理毛',
+      text: '「喵。（優雅地瞥了一眼房梁上的東西，反手一爪把銅鑑拍翻，淡定舔了舔爪子）」',
+      remark: '天子嘆道：「九命靈貓，陰陽通視，連先王殘靈見了你都得退避三舍！厚賞！」'
+    },
+    time_traveler: {
+      title: '唯物吐槽 · 科學解構',
+      text: '「陛下您這殿裡是不是磷火加一氧化碳中毒啊？開個窗通風就好，別搞這種《聊齋》沉浸式密室逃脫了，我還趕著回去寫報表呢。」',
+      remark: '天子怔住半晌，低聲笑道：「奇裝異服，口出狂言，卻絲毫不染陰氣……你究竟從何世而來？且領賞退下罷！」'
+    },
+    orangutan: {
+      title: '沐猴而冠 · 整冠端坐',
+      text: '「唔啊！（煞有介事地把歪掉的楚冠扶正，雙手抱拳向空席作揖，又抓起御案上的果子啃了一口，絲毫沒把陰森氣氛當回事）」',
+      remark: '天子望著他那頂端正的禮冠忍俊不禁：「沐猴而冠，卻比滿朝抖如篩糠的公卿更有定力！重賞！」'
+    }
+  };
+
+  function pickEerieQuestion() {
+    return EERIE_QUESTIONS[Math.floor(Math.random() * EERIE_QUESTIONS.length)];
+  }
+
+  function getEerieSpecialKey(talent) {
+    if (!talent) return null;
+    if (talent.easterEgg && EERIE_SPECIAL_REPLIES[talent.easterEgg]) return talent.easterEgg;
+    if (talent.eerie || talent.isEerie || (LGZ.Portraits && LGZ.Portraits.getEerieType && LGZ.Portraits.getEerieType(talent.seed, { gender: talent.gender, easterEgg: talent.easterEgg }) >= 0)) {
+      return 'eerie';
+    }
+    return null;
+  }
+
+  function drawEerieOptionsForTalent(question, talent) {
+    const opts = (question.normalChoices || []).map((c, idx) => ({
+      id: `eerie_norm_${idx}`,
+      style: 'terror',
+      title: c.title,
+      text: c.text,
+      terrorTag: c.tag,
+      isSpecial: false,
+      fatal: true,
+      baseScore: -20
+    }));
+    const specKey = getEerieSpecialKey(talent);
+    if (specKey && EERIE_SPECIAL_REPLIES[specKey]) {
+      const sp = EERIE_SPECIAL_REPLIES[specKey];
+      opts.unshift({
+        id: `eerie_spec_${specKey}`,
+        style: 'eerie_special',
+        title: sp.title,
+        text: sp.text,
+        remark: sp.remark,
+        specialKey: specKey,
+        isSpecial: true,
+        fatal: false,
+        baseScore: 30
+      });
+    }
+    return opts;
+  }
+
+  function pickEerieAiReaction(question, talent) {
+    const specKey = getEerieSpecialKey(talent);
+    if (specKey && EERIE_SPECIAL_REPLIES[specKey]) {
+      const sp = EERIE_SPECIAL_REPLIES[specKey];
+      return {
+        id: `eerie_spec_${specKey}`,
+        style: 'eerie_special',
+        title: sp.title,
+        text: sp.text,
+        remark: sp.remark,
+        isSpecial: true,
+        fatal: false,
+        baseScore: 30
+      };
+    }
+    const choices = question.normalChoices || [];
+    const pick = choices[Math.floor(Math.random() * choices.length)] || { title: '伏地噤聲', text: '「……」', tag: '伏地噤聲' };
+    return {
+      id: 'eerie_ai_terror',
+      style: 'terror',
+      title: pick.title,
+      text: pick.text,
+      terrorTag: pick.tag,
+      isSpecial: false,
+      fatal: true,
+      baseScore: -20
+    };
+  }
+
   LGZ.SummitTexts = {
     THEMES, getCultureScore, pickRandomTheme, drawOptionsForNation, pickAiSpeech,
     TRIBUTE_TIERS, getTributeOptions, pickAiTribute, getTributeComment,
-    buildAct1EmperorOverview, getAct2Atmosphere, buildAct3Encounter, getSacrificialMeatLine
+    buildAct1EmperorOverview, getAct2Atmosphere, buildAct3Encounter, getSacrificialMeatLine,
+    EERIE_QUESTIONS, EERIE_SPECIAL_REPLIES, pickEerieQuestion, getEerieSpecialKey, drawEerieOptionsForTalent, pickEerieAiReaction
   };
 })();

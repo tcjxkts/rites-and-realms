@@ -106,7 +106,7 @@ LGZ.Sound = {
         this.compressor.connect(this.ctx.destination);
 
         this.ctx.onstatechange = () => {
-          if (this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') && !this.muted && this.musicOn) {
+          if (this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') && !this.muted && (this.musicOn || this.ambientOn)) {
             try { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
           }
         };
@@ -120,8 +120,15 @@ LGZ.Sound = {
       this.wakeBound = true;
       const wake = () => {
         if (this.muted) return;
-        if (this.ctx && this.ctx.state === 'closed') this.ctx = null;
-        if (!this.ctx && this.musicOn) this.ensure();
+        if (this.ctx && this.ctx.state === 'closed') {
+          this.ctx = null;
+          this.masterGain = null;
+          this.compressor = null;
+          this.ambientSrc = null;
+          this.ambientFilter = null;
+          this.ambientGain = null;
+        }
+        if (!this.ctx && (this.musicOn || this.ambientOn)) this.ensure();
         if (this.ctx && this.ctx.state !== 'running') {
           try { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
         }
@@ -176,20 +183,24 @@ LGZ.Sound = {
       this.ambientSrc = src;
       this.ambientFilter = flt;
       this.ambientGain = g;
+      this._lastAmbientKey = null;
       this.updateAmbientBed();
     } catch (e) {}
   },
 
   updateAmbientBed() {
     if (!this.ctx || !this.ambientGain || !this.ambientFilter) return;
+    const active = !this.muted && this.ambientOn;
+    const w = typeof this.weather === 'string' ? this.weather : (this.weather && this.weather.id) || 'clear';
+    const key = `${active ? 1 : 0}|${w}|${this.seasonIdx}`;
+    if (this._lastAmbientKey === key) return;
+    this._lastAmbientKey = key;
     const t = this.ctx.currentTime;
-    const active = !this.muted && this.musicOn && this.ambientOn;
     let targetGain = 0.0001;
     let targetFreq = 600;
     let targetType = 'lowpass';
     let targetQ = 0.8;
     if (active) {
-      const w = typeof this.weather === 'string' ? this.weather : (this.weather && this.weather.id) || 'clear';
       if (w === 'storm') {
         targetGain = 0.038; targetFreq = 1480; targetType = 'lowpass'; targetQ = 0.7;
       } else if (w === 'rain') {
@@ -209,7 +220,7 @@ LGZ.Sound = {
       }
     }
     try {
-      this.ambientFilter.type = targetType;
+      if (this.ambientFilter.type !== targetType) this.ambientFilter.type = targetType;
       this.ambientFilter.Q.setTargetAtTime(targetQ, t, 0.35);
       this.ambientGain.gain.setTargetAtTime(targetGain, t, 0.45);
       this.ambientFilter.frequency.setTargetAtTime(targetFreq, t, 0.45);
@@ -217,7 +228,9 @@ LGZ.Sound = {
   },
 
   setVolume(v) {
-    this.volume = Math.max(0, Math.min(1, Number(v)));
+    const n = Number(v);
+    if (!Number.isFinite(n)) return this.volume;
+    this.volume = Math.max(0, Math.min(1, n));
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.05);
     }
@@ -226,6 +239,7 @@ LGZ.Sound = {
 
   toggleAmbient() {
     this.ambientOn = !this.ambientOn;
+    if (this.ambientOn) this.ensure();
     this.updateAmbientBed();
     return this.ambientOn;
   },
@@ -233,7 +247,7 @@ LGZ.Sound = {
   /* ==================== UI SFX ==================== */
   click() {
     if (this.muted) return;
-    const c = this.ensure(), out = this.getOut(); if (!c || !out) return;
+    const c = this.ensure(), out = this.getOut(); if (!c || !out || c.state !== 'running') return;
     const o = c.createOscillator(), g = c.createGain();
     o.type = 'triangle';
     o.frequency.setValueAtTime(520, c.currentTime);
@@ -247,7 +261,7 @@ LGZ.Sound = {
 
   chime() {
     if (this.muted) return;
-    const c = this.ensure(), out = this.getOut(); if (!c || !out) return;
+    const c = this.ensure(), out = this.getOut(); if (!c || !out || c.state !== 'running') return;
     [523.25, 659.25].forEach((freq, i) => {
       const o = c.createOscillator(), g = c.createGain();
       o.type = 'sine';
@@ -263,7 +277,7 @@ LGZ.Sound = {
 
   gong() {
     if (this.muted) return;
-    const c = this.ensure(), out = this.getOut(); if (!c || !out) return;
+    const c = this.ensure(), out = this.getOut(); if (!c || !out || c.state !== 'running') return;
     const o = c.createOscillator(), g = c.createGain();
     o.type = 'sine';
     o.frequency.setValueAtTime(164.81, c.currentTime);
@@ -284,7 +298,8 @@ LGZ.Sound = {
   },
 
   playQin(freq, vol, dur, delaySec, detuneCents) {
-    const c = this.ensure(), out = this.getOut(); if (!c || !out) return;
+    if (this.muted) return;
+    const c = this.ensure(), out = this.getOut(); if (!c || !out || c.state !== 'running') return;
     const t = c.currentTime + (delaySec || 0);
     const fMul = this.getWeatherFilterMul();
     const o1 = c.createOscillator(), o2 = c.createOscillator();
@@ -309,7 +324,8 @@ LGZ.Sound = {
   },
 
   playFlute(freq, vol, dur, delaySec, detuneCents) {
-    const c = this.ensure(), out = this.getOut(); if (!c || !out) return;
+    if (this.muted) return;
+    const c = this.ensure(), out = this.getOut(); if (!c || !out || c.state !== 'running') return;
     const t = c.currentTime + (delaySec || 0);
     const fMul = this.getWeatherFilterMul();
     const o = c.createOscillator(), vib = c.createOscillator();
@@ -333,7 +349,8 @@ LGZ.Sound = {
 
   // Steppe Hujia / Bone Reed Horn (胡笳：低禮法與蠻族入侵專屬音色)
   playHujia(freq, vol, dur, delaySec) {
-    const c = this.ensure(), out = this.getOut(); if (!c || !out) return;
+    if (this.muted) return;
+    const c = this.ensure(), out = this.getOut(); if (!c || !out || c.state !== 'running') return;
     const t = c.currentTime + (delaySec || 0);
     const o = c.createOscillator(), vib = c.createOscillator();
     const vibG = c.createGain(), flt = c.createBiquadFilter(), g = c.createGain();
@@ -360,7 +377,8 @@ LGZ.Sound = {
 
   // Deep War Horn (號角)
   playHorn(freq, vol, dur, delaySec) {
-    const c = this.ensure(), out = this.getOut(); if (!c || !out) return;
+    if (this.muted) return;
+    const c = this.ensure(), out = this.getOut(); if (!c || !out || c.state !== 'running') return;
     const t = c.currentTime + (delaySec || 0);
     const o = c.createOscillator(), flt = c.createBiquadFilter(), g = c.createGain();
     o.type = 'sawtooth';
@@ -379,7 +397,8 @@ LGZ.Sound = {
   },
 
   playBell(freq, vol, dur, delaySec) {
-    const c = this.ensure(), out = this.getOut(); if (!c || !out) return;
+    if (this.muted) return;
+    const c = this.ensure(), out = this.getOut(); if (!c || !out || c.state !== 'running') return;
     const t = c.currentTime + (delaySec || 0);
     [1.0, 2.76].forEach((ratio, idx) => {
       const o = c.createOscillator(), g = c.createGain();
@@ -397,7 +416,8 @@ LGZ.Sound = {
   },
 
   playDrum(freq, vol, isWood, delaySec) {
-    const c = this.ensure(), out = this.getOut(); if (!c || !out) return;
+    if (this.muted) return;
+    const c = this.ensure(), out = this.getOut(); if (!c || !out || c.state !== 'running') return;
     const t = c.currentTime + (delaySec || 0);
     const o = c.createOscillator(), g = c.createGain();
     o.type = isWood ? 'triangle' : 'sine';
@@ -412,17 +432,24 @@ LGZ.Sound = {
 
   /* ==================== GENERATIVE THEME-AND-VARIATIONS ENGINE ==================== */
   setContext(mood, seasonIdx, inBattle, ritualLaw, weather) {
+    const prevSummit = this.mood === 'summit';
+    const prevNight = !prevSummit && this.ritualLaw < 20;
     this.mood = mood || 'tense';
     this.seasonIdx = seasonIdx || 0;
     this.inBattle = !!inBattle;
     if (ritualLaw !== undefined && ritualLaw !== null) this.ritualLaw = ritualLaw;
     if (weather !== undefined && weather !== null) this.weather = weather;
+    const nowSummit = this.mood === 'summit';
+    const nowNight = !nowSummit && this.ritualLaw < 20;
+    if (this.activeMotif && (prevSummit !== nowSummit || prevNight !== nowNight)) {
+      this.buildPhraseVariation();
+    }
     this.updateAmbientBed();
   },
 
   triggerCue(kind) {
     if (this.muted) return;
-    const c = this.ensure(); if (!c) return;
+    const c = this.ensure(); if (!c || c.state !== 'running') return;
     if (kind === 'victory') {
       this.celebrationTimer = 16;
       [261.63, 329.63, 392.00, 523.25, 659.25].forEach((f, i) => {
@@ -451,6 +478,12 @@ LGZ.Sound = {
       this.playBell(261.63, 0.054, 2.9, 0.34);
       this.playBell(392.00, 0.048, 3.4, 0.72);
       this.playBell(293.66, 0.030, 2.6, 1.15);
+    } else if (kind === 'eerie_summit') {
+      // Detuned ceremonial bronze bell resonance for 聊齋幽饗
+      this.playBell(146.83, 0.058, 4.2, 0);
+      this.playBell(151.20, 0.042, 4.0, 0.06);
+      this.playBell(207.65, 0.038, 3.6, 0.55);
+      this.playFlute(277.18, 0.022, 2.4, 0.85, -18);
     }
   },
 
@@ -458,6 +491,7 @@ LGZ.Sound = {
     this.themeIdx = ((idx % this.THEMES.length) + this.THEMES.length) % this.THEMES.length;
     this.section = 0;
     this.step = 0;
+    this.phraseCount = 0;
     this.buildPhraseVariation();
   },
 
@@ -502,6 +536,9 @@ LGZ.Sound = {
     if (this.musicOn) {
       this.ensure();
       this.startMusic();
+    } else if (this.musicTimer) {
+      clearTimeout(this.musicTimer);
+      this.musicTimer = null;
     }
     this.updateAmbientBed();
     return this.musicOn;
@@ -545,7 +582,10 @@ LGZ.Sound = {
           else if (qin[i] === -1 && Math.random() < 0.14) qin[i] = Math.floor(Math.random() * 5);
         }
       } else if (this.section === 2) {
-        this.transposeMul = Math.random() < 0.5 ? 1.122 : 0.891;
+        // Keep steady original key in High/Peace eras (>=60); reserve whole-tone shift for Chaos (<40) or Hu burst
+        this.transposeMul = (this.ritualLaw < 40 || this.hujiaBurstTimer > 0)
+          ? (Math.random() < 0.5 ? 1.122 : 0.891)
+          : 1.0;
         for (let i = 0; i < 16; i++) {
           if (i % 4 !== 0 && Math.random() < 0.35) qin[i] = -1;
           if (flute[i] === -1 && i % 4 === 2 && Math.random() < 0.55) flute[i] = (base.qin[i] >= 0 ? base.qin[i] : 2);
@@ -616,7 +656,7 @@ LGZ.Sound = {
     // 1) Guqin Layer
     if (this.layers.qin && motif.qin[s] >= 0) {
       const deg = motif.qin[s];
-      const oct = (isNight || isChaos || this.section === 2) ? 0.75 : 1.0;
+      const oct = (isNight || isChaos || (!isHigh && this.section === 2)) ? 0.75 : 1.0;
       const vol = isNight ? 0.024 : (this.section === 3 ? 0.024 : 0.028);
       this.playQin(sc[deg] * (isNight ? 1.0 : oct), vol, isNight ? 2.6 : (this.section === 3 ? 2.1 : 1.5), 0, detune);
       if (isHigh && s % 4 === 0 && Math.random() < 0.5) {
@@ -629,17 +669,26 @@ LGZ.Sound = {
 
     // 2) Flute / Xiao OR Situational Steppe Hujia Layer
     if (this.layers.flute && motif.flute[s] >= 0) {
-      const fluteOn = isNight || isHuBurst || this.mood === 'summit' || this.section >= 1;
+      // In High Ritual era (>=80), Xiao steps back so Guqin + Bells lead, entering softly only on Section 3 (留白) & first half of Section 2
+      const fluteOn = isNight || isHuBurst || this.mood === 'summit'
+        || (isHigh ? (this.section === 3 || (this.section === 2 && s < 8)) : (this.section >= 1));
       if (fluteOn) {
         const deg = motif.flute[s];
-        const regMul = (isNight || isChaos) ? 1.0 : (this.seasonIdx === 0 ? 1.45 : (this.seasonIdx === 3 ? 0.75 : 1.0));
+        // Harmonious pure 5th (1.498) in Spring for High/Summit/Peace; reserve 1.45 micro-tension strictly for Tense era (40-59)
+        let regMul = 1.0;
+        if (isHigh || this.mood === 'summit') {
+          regMul = this.seasonIdx === 0 ? 1.498 : 1.0;
+        } else if (!isNight && !isChaos) {
+          regMul = this.seasonIdx === 0 ? (isTense ? 1.45 : 1.498) : (this.seasonIdx === 3 ? 0.75 : 1.0);
+        }
         if (isHuBurst) {
           this.playHujia(sc[deg] * 1.0, 0.026, 1.45, 0);
         } else if (isChaos && (s === 0 || s === 8) && this.section === 1) {
           // Occasional lone distant Hujia sigh in 20-39 desolate era (non-repetitive)
           this.playHujia(sc[deg] * 1.0, 0.018, 2.0, 0);
         } else {
-          this.playFlute(sc[deg] * regMul, isNight ? 0.022 : (this.section === 2 ? 0.021 : 0.016), isNight ? 2.8 : 2.1, 0, detune);
+          const fluteVol = isNight ? 0.022 : (isHigh ? 0.013 : (this.section === 2 ? 0.020 : 0.016));
+          this.playFlute(sc[deg] * regMul, fluteVol, isNight ? 2.8 : 2.1, 0, detune);
         }
       }
     }
@@ -678,7 +727,7 @@ LGZ.Sound = {
     if (this.step % 16 === 0) {
       this.phraseCount++;
       this.section = (this.section + 1) % 4;
-      if (this.section === 0 && this.mood !== 'summit') {
+      if (this.section === 0 && this.phraseCount % 8 === 0 && this.mood !== 'summit') {
         this.themeIdx = this.pickThemeForMood();
       }
       this.buildPhraseVariation();

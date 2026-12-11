@@ -37,22 +37,38 @@ LGZ.MINOR_UNIQUE_NATIONS = [
   '絞','州','蓼','六','巢','桐','番','夜郎','孤竹','鮮虞','杜'
 ];
 
-// Faction Architectural Material Palettes (Roof Glaze × Wall Stone × Shadow × Halo)
-LGZ.NATION_COLORS = [
+// Royal Suzerain Exclusive Palette (Imperial Gold — reserved solely for the Son of Heaven)
+LGZ.SUZERAIN_PALETTE = { fill: '#8a5a18', roof: '#b58428', wallL: '#f7efd9', wallR: '#d4c39d', stroke: '#4d3006', tint: 'rgba(138, 90, 24, 0.16)', name: '王畿玄黃' };
+
+// 2-Tier Shuffled Huaxia Architectural Material Palettes (22 mineral colors; Gold reserved exclusively for Suzerain)
+LGZ.NATION_COLORS_TIER1 = [
   { fill: '#b83c30', roof: '#c44236', wallL: '#f2e8da', wallR: '#cbbca8', stroke: '#6e1c14', tint: 'rgba(184, 60, 48, 0.14)', name: '朱砂象牙' },
   { fill: '#2c6694', roof: '#3474a8', wallL: '#e4eaf0', wallR: '#b2c2d1', stroke: '#163957', tint: 'rgba(44, 102, 148, 0.14)', name: '靛青海石' },
   { fill: '#2f7d5b', roof: '#3a8f6a', wallL: '#e9f0e8', wallR: '#b4c9b8', stroke: '#164531', tint: 'rgba(47, 125, 91, 0.14)', name: '石綠青瓦' },
-  { fill: '#b58024', roof: '#cc942e', wallL: '#f5ecd8', wallR: '#cfbda0', stroke: '#63430c', tint: 'rgba(181, 128, 36, 0.15)', name: '鎏金暖土' },
   { fill: '#7c4b87', roof: '#8d5899', wallL: '#eee6f0', wallR: '#c2b3c7', stroke: '#42204a', tint: 'rgba(124, 75, 135, 0.14)', name: '黛紫霜壁' },
   { fill: '#2b7c85', roof: '#368f99', wallL: '#e5f0f0', wallR: '#b0c9cc', stroke: '#144247', tint: 'rgba(43, 124, 133, 0.14)', name: '青瓷碧琉' },
   { fill: '#a6512c', roof: '#ba5d34', wallL: '#f2e6dc', wallR: '#ccb5a3', stroke: '#59250f', tint: 'rgba(166, 81, 44, 0.14)', name: '赤陶赭垣' },
-  { fill: '#576b39', roof: '#688044', wallL: '#ecefe4', wallR: '#bec4b0', stroke: '#2c381a', tint: 'rgba(87, 107, 57, 0.14)', name: '松煙古石' },
   { fill: '#3d5075', roof: '#4b618c', wallL: '#e6eaf2', wallR: '#b5bfd1', stroke: '#1d2940', tint: 'rgba(61, 80, 117, 0.14)', name: '紺青玄瓦' },
   { fill: '#993d5a', roof: '#ad4969', wallL: '#f2e6ea', wallR: '#ccb3bc', stroke: '#52192c', tint: 'rgba(153, 61, 90, 0.14)', name: '絳紅梅垣' },
-  { fill: '#7d6532', roof: '#94783c', wallL: '#f2ede0', wallR: '#c9bfa8', stroke: '#423314', tint: 'rgba(125, 101, 50, 0.14)', name: '秋香古銅' },
+  { fill: '#576b39', roof: '#688044', wallL: '#ecefe4', wallR: '#bec4b0', stroke: '#2c381a', tint: 'rgba(87, 107, 57, 0.14)', name: '松煙古石' },
   { fill: '#457069', roof: '#52857c', wallL: '#e6f0ee', wallR: '#b2c9c5', stroke: '#1e3b36', tint: 'rgba(69, 112, 105, 0.14)', name: '蒼苔玉璧' },
-  { fill: '#6b5344', roof: '#7f6351', wallL: '#efe9e4', wallR: '#c4b8b0', stroke: '#38281e', tint: 'rgba(107, 83, 68, 0.14)', name: '沉香褐土' }
+  { fill: '#c45a3b', roof: '#d46646', wallL: '#f4e8e0', wallR: '#cfb8aa', stroke: '#6b2814', tint: 'rgba(196, 90, 59, 0.14)', name: '丹霞赤壁' },
+  { fill: '#356e8c', roof: '#4180a1', wallL: '#e4edf2', wallR: '#b0c5d1', stroke: '#183a4d', tint: 'rgba(53, 110, 140, 0.14)', name: '藍田玉青' }
 ];
+LGZ.NATION_COLORS_TIER2 = [
+  { fill: '#6b5344', roof: '#7f6351', wallL: '#efe9e4', wallR: '#c4b8b0', stroke: '#38281e', tint: 'rgba(107, 83, 68, 0.14)', name: '沉香褐土' },
+  { fill: '#6a5178', roof: '#7c608c', wallL: '#ede8f0', wallR: '#bfb5c7', stroke: '#362540', tint: 'rgba(106, 81, 120, 0.14)', name: '煙紫青石' },
+  { fill: '#326652', roof: '#3e7a63', wallL: '#e6f0eb', wallR: '#b0c7bc', stroke: '#16382b', tint: 'rgba(50, 102, 82, 0.14)', name: '墨翠竹林' },
+  { fill: '#8f4a32', roof: '#a3563b', wallL: '#f2e7e0', wallR: '#c9b4a8', stroke: '#4d2213', tint: 'rgba(143, 74, 50, 0.14)', name: '赭石古垣' },
+  { fill: '#4f6270', roof: '#5f7585', wallL: '#e8edf0', wallR: '#b8c3ca', stroke: '#26333d', tint: 'rgba(79, 98, 112, 0.14)', name: '蒼灰雲壁' },
+  { fill: '#8a3b4f', roof: '#9e475d', wallL: '#f2e7ea', wallR: '#c9b4ba', stroke: '#4a1925', tint: 'rgba(138, 59, 79, 0.14)', name: '梅染紅泥' },
+  { fill: '#64703c', roof: '#758247', wallL: '#edf0e4', wallR: '#c0c7ae', stroke: '#333b1b', tint: 'rgba(100, 112, 60, 0.14)', name: '橄欖青銅' },
+  { fill: '#3a7a78', roof: '#468f8c', wallL: '#e6f0f0', wallR: '#b0c9c8', stroke: '#19403e', tint: 'rgba(58, 122, 120, 0.14)', name: '湖綠釉瓦' },
+  { fill: '#733945', roof: '#874553', wallL: '#f0e6e8', wallR: '#c4b1b5', stroke: '#3d1920', tint: 'rgba(115, 57, 69, 0.14)', name: '紫檀朱漆' },
+  { fill: '#41597a', roof: '#4f6b91', wallL: '#e6ebf2', wallR: '#b4c0d1', stroke: '#1e2d42', tint: 'rgba(65, 89, 122, 0.14)', name: '黛藍遠山' }
+];
+LGZ.NATION_COLORS = LGZ.NATION_COLORS_TIER1.concat(LGZ.NATION_COLORS_TIER2);
+LGZ.PLAYER_COLOR_SWATCHES = LGZ.NATION_COLORS_TIER1.slice(0, 7);
 LGZ.MINOR_PALETTE = { fill: '#7d7466', roof: '#8d8475', wallL: '#e3ddd2', wallR: '#b8b0a2', stroke: '#4a4339' };
 
 // 180 Pure 2-Character Archaic Geographic Root Names
@@ -101,13 +117,48 @@ LGZ.PERSON_GIVEN_CIVIL = [
 LGZ.PERSON_GIVEN_MIL = [
   '桓','固','毅','貞','昭','威','剛','定','勝','亢','果','烈','靖','武','銳','盾','猛','勇','雄','肅'
 ];
+LGZ.FEMALE_GIVEN_CIVIL = [
+  '姜','姬','媯','嬴','姒','靜','婉','淑','華','清','蘭','蕙','昭','文','瑜','瑤','寧','柔','貞','嫻','雅','敏','慧','素','嘉'
+];
+LGZ.FEMALE_GIVEN_MIL = [
+  '英','昭','貞','武','烈','敏','剛','毅','霓','嵐','霜','纓','策','鋒','蘭','戎'
+];
+LGZ.FEMALE_MONARCH_GIVEN = [
+  '昭','宣','文','惠','貞','靜','婉','華','寧','嘉','淑','穆','康','明','清','雅'
+];
 LGZ.PERSON_RANK_PREFIX = ['伯','仲','叔','季','子','孟'];
+LGZ.FEMALE_RANK_PREFIX = ['孟','仲','叔','季'];
 LGZ.PERSON_BLACKLIST = new Set([
   '白起','商鞅','衛鞅','張儀','蘇秦','廉頗','李牧','王翦','蒙恬','孫臏','吳起',
   '子產','季札','管仲','晏嬰','欒書','郤克','范蠡','伍員','呂不韋','藺相如','公孫衍'
 ]);
 
-LGZ.generatePersonName = function(state, role, rng) {
+// 6 Ultra-Rare Easter-Egg Archetype Name Pools
+LGZ.EASTER_EGG_POOLS = {
+  lizard:        ['公孫鱗','虺仲','虯明','玄鱗','墨蜥','鱗伯'],
+  yellow_dog:    ['張角','張寶','張梁','黃苟'],
+  patrick:       ['派特','派樂','派安','派寬'],
+  cat:           ['銜蟬','踏雪','尺玉','狸奴','烏雲','玄玉'],
+  time_traveler: ['曾子簡'],
+  orangutan:     ['猿公','楚沐','申伯','狖仲','沐子','猩明']
+};
+
+LGZ.pickEasterEggName = function(state, kind, rng) {
+  if (typeof state === 'string' && (!kind || typeof kind === 'object')) {
+    const tmp = state; state = kind; kind = tmp;
+  }
+  const r = (typeof rng === 'function') ? rng : Math.random;
+  const pool = LGZ.EASTER_EGG_POOLS[kind];
+  if (!pool || !pool.length) return '無名氏';
+  if (kind === 'time_traveler') return '曾子簡';
+  const used = new Set();
+  if (state && state.talents) for (const t of state.talents) if (t.name) used.add(t.name);
+  const fresh = pool.filter(nm => !used.has(nm));
+  const src = fresh.length ? fresh : pool;
+  return src[Math.floor(r() * src.length)];
+};
+
+LGZ.generatePersonName = function(state, role, rng, gender) {
   const r = rng || Math.random;
   const used = new Set();
   if (state && state.envoys) {
@@ -116,15 +167,19 @@ LGZ.generatePersonName = function(state, role, rng) {
   if (state && state.talents) {
     for (const t of state.talents) if (t.name) used.add(t.name);
   }
-  const poolGiven = role === 'general' ? LGZ.PERSON_GIVEN_MIL : LGZ.PERSON_GIVEN_CIVIL;
+  const isF = gender === 'F';
+  const poolGiven = isF
+    ? (role === 'general' ? LGZ.FEMALE_GIVEN_MIL : LGZ.FEMALE_GIVEN_CIVIL)
+    : (role === 'general' ? LGZ.PERSON_GIVEN_MIL : LGZ.PERSON_GIVEN_CIVIL);
+  const rankPrefPool = isF ? LGZ.FEMALE_RANK_PREFIX : LGZ.PERSON_RANK_PREFIX;
   for (let tries = 0; tries < 90; tries++) {
-    const useComp = r() < 0.22;
+    const useComp = r() < (isF ? 0.14 : 0.22);
     const sur = useComp
       ? LGZ.PERSON_SURNAMES_COMPOUND[Math.floor(r() * LGZ.PERSON_SURNAMES_COMPOUND.length)]
       : LGZ.PERSON_SURNAMES_SINGLE[Math.floor(r() * LGZ.PERSON_SURNAMES_SINGLE.length)];
     let given;
-    if (!useComp && r() < 0.45) {
-      const pref = LGZ.PERSON_RANK_PREFIX[Math.floor(r() * LGZ.PERSON_RANK_PREFIX.length)];
+    if (!useComp && r() < (isF ? 0.36 : 0.45)) {
+      const pref = rankPrefPool[Math.floor(r() * rankPrefPool.length)];
       const ch = poolGiven[Math.floor(r() * poolGiven.length)];
       given = pref + ch;
     } else {
@@ -134,7 +189,7 @@ LGZ.generatePersonName = function(state, role, rng) {
     if (sur.includes(given[0]) || LGZ.PERSON_BLACKLIST.has(full) || used.has(full)) continue;
     return full;
   }
-  return '祁仲衡';
+  return isF ? '祁孟婉' : '祁仲衡';
 };
 
 LGZ.getDisplayName = function(n) {
@@ -180,11 +235,14 @@ LGZ.MONARCH_GIVEN = ['昭','桓','文','宣','景','平','惠','定','康','襄'
 
 LGZ.generateMonarch = function(nation, rng, startYear) {
   const r = rng || Math.random;
+  const isF = r() < 0.05; // 5% rare female monarch / suzerain
   const ch = nation.isSuzerain ? (nation.dynasty || nation.char || '王') : (nation.char || '秦');
-  const clan = LGZ.STATE_CLAN_MAP[ch] || LGZ.ROYAL_CLAN_FALLBACK[Math.floor(r() * LGZ.ROYAL_CLAN_FALLBACK.length)];
-  const g1 = LGZ.MONARCH_GIVEN[Math.floor(r() * LGZ.MONARCH_GIVEN.length)];
+  const clan = LGZ.STATE_CLAN_MAP[nation.name] || LGZ.STATE_CLAN_MAP[ch] || LGZ.ROYAL_CLAN_FALLBACK[Math.floor(r() * LGZ.ROYAL_CLAN_FALLBACK.length)];
+  const gPool = isF ? LGZ.FEMALE_MONARCH_GIVEN : LGZ.MONARCH_GIVEN;
+  const g1 = gPool[Math.floor(r() * gPool.length)];
   const useRank = r() < 0.35;
-  const pref = LGZ.PERSON_RANK_PREFIX[Math.floor(r() * LGZ.PERSON_RANK_PREFIX.length)];
+  const prefPool = isF ? LGZ.FEMALE_RANK_PREFIX : LGZ.PERSON_RANK_PREFIX;
+  const pref = prefPool[Math.floor(r() * prefPool.length)];
   const given = useRank ? (pref + g1) : g1;
   const title = nation.isSuzerain
     ? `${nation.dynasty || ''}天子`
@@ -195,22 +253,99 @@ LGZ.generateMonarch = function(nation, rng, startYear) {
     title,
     clan,
     name: clan + given,
+    gender: isF ? 'F' : 'M',
     seed: Math.floor(r() * 899999 + 100000),
     reignStartYear: startYear || 1,
     suzPersonality
   };
 };
 
-// ==================== BARBARIAN / NOMAD MODULE (v1.6 pre-built for v1.7) ====================
+// ==================== BARBARIAN / NOMAD MODULE (4-Direction Archetypes & Palettes) ====================
+LGZ.BARBARIAN_ARCHETYPES = {
+  north: {
+    id: 'north', label: '北狄', stars: 4,
+    ratios: { cav: 0.65, inf: 0.20, siege: 0.15, arc: 0, elite: 0 },
+    palette: { fill: '#3f3a38', roof: '#524c49', wallL: '#e0dcd8', wallR: '#b0aba6', stroke: '#1f1c1b', tint: 'rgba(63, 58, 56, 0.17)', name: '玄墨北狄' },
+    tribes: ['北戎','赤狄','白狄','長狄','樓煩','林胡','獫狁','東胡','匈奴','山戎']
+  },
+  west: {
+    id: 'west', label: '西戎', stars: 3,
+    ratios: { inf: 0.35, cav: 0.40, siege: 0.25, arc: 0, elite: 0 },
+    palette: { fill: '#823526', roof: '#96402f', wallL: '#e8dbd2', wallR: '#baa699', stroke: '#45180f', tint: 'rgba(130, 53, 38, 0.16)', name: '赤赭西戎' },
+    tribes: ['犬戎','驪戎','陸渾','義渠','鬼方','仇由','西戎','姜戎','大荔','烏氏','朐衍','緜諸']
+  },
+  south: {
+    id: 'south', label: '南蠻', stars: 2,
+    ratios: { inf: 0.45, arc: 0.45, siege: 0.10, cav: 0, elite: 0 },
+    palette: { fill: '#3c5240', roof: '#4c6651', wallL: '#e2e8e0', wallR: '#adb8aa', stroke: '#1d2b1f', tint: 'rgba(60, 82, 64, 0.16)', name: '幽篁南蠻' },
+    tribes: ['百越','甌越','閩越','濮蠻']
+  },
+  east: {
+    id: 'east', label: '東夷', stars: 1,
+    ratios: { inf: 0.50, arc: 0.35, cav: 0.15, siege: 0, elite: 0 },
+    palette: { fill: '#475966', roof: '#586d7d', wallL: '#e2e7eb', wallR: '#aeb8c0', stroke: '#222d36', tint: 'rgba(71, 89, 102, 0.16)', name: '海岱東夷' },
+    tribes: ['淮夷','萊夷','徐夷','嵎夷']
+  }
+};
+
 LGZ.BARBARIAN_TRIBES = [
   '赤狄','白狄','犬戎','驪戎','山戎','陸渾','義渠','樓煩','林胡','鬼方','淮夷','萊夷','北戎','長狄',
   '獫狁','東胡','匈奴','仇由','西戎','姜戎','大荔','烏氏','朐衍','緜諸','徐夷','嵎夷','百越','甌越','閩越','濮蠻'
 ];
+
 LGZ.BARBARIAN_COLORS = [
-  { fill: '#8c3424', roof: '#9e3e2c', wallL: '#e6d8cc', wallR: '#b8a496', stroke: '#4d1910', tint: 'rgba(140, 52, 36, 0.16)', name: '玄鐵赤赭' },
-  { fill: '#5e4a36', roof: '#705a42', wallL: '#e4ddd2', wallR: '#b5ab9c', stroke: '#302519', tint: 'rgba(94, 74, 54, 0.16)', name: '朔漠褐革' },
-  { fill: '#4f5d47', roof: '#5f7056', wallL: '#e2e6dc', wallR: '#aeb5a6', stroke: '#252e20', tint: 'rgba(79, 93, 71, 0.16)', name: '荒原蒼狼' }
+  LGZ.BARBARIAN_ARCHETYPES.north.palette,
+  LGZ.BARBARIAN_ARCHETYPES.west.palette,
+  LGZ.BARBARIAN_ARCHETYPES.south.palette,
+  LGZ.BARBARIAN_ARCHETYPES.east.palette
 ];
+
+LGZ.getBarbarianDirection = function(tribeOrNode, worldW, worldH) {
+  if (tribeOrNode && typeof tribeOrNode === 'object' && typeof tribeOrNode.x === 'number') {
+    const w = worldW || 3000, h = worldH || 1980;
+    const dx = (tribeOrNode.x - w * 0.5) / (w * 0.5);
+    const dy = (tribeOrNode.y - h * 0.5) / (h * 0.5);
+    if (Math.abs(dx) >= Math.abs(dy)) return dx < 0 ? 'west' : 'east';
+    return dy < 0 ? 'north' : 'south';
+  }
+  const tribeName = String(tribeOrNode || '');
+  for (const dir of ['north', 'west', 'south', 'east']) {
+    if (LGZ.BARBARIAN_ARCHETYPES[dir].tribes.includes(tribeName)) return dir;
+  }
+  if (/越|蠻/.test(tribeName)) return 'south';
+  if (/夷/.test(tribeName)) return 'east';
+  if (/戎|義渠|大荔|烏氏|陸渾|朐衍|緜諸|鬼方/.test(tribeName)) return 'west';
+  return 'north';
+};
+
+LGZ.shiftHexLuminance = function(hex, deltaPct) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+  if (!m) return hex;
+  const num = parseInt(m[1], 16);
+  const shift = Math.round(255 * deltaPct);
+  const clamp = v => Math.max(12, Math.min(242, v));
+  const r = clamp(((num >> 16) & 255) + shift);
+  const g = clamp(((num >> 8) & 255) + shift);
+  const b = clamp((num & 255) + shift);
+  return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+};
+
+LGZ.getBarbarianPalette = function(dir, sameRegionIdx) {
+  const arch = LGZ.BARBARIAN_ARCHETYPES[dir] || LGZ.BARBARIAN_ARCHETYPES.north;
+  const base = arch.palette;
+  if (!sameRegionIdx) return Object.assign({}, base);
+  const delta = (sameRegionIdx % 2 === 1) ? 0.06 : -0.06;
+  return {
+    fill: LGZ.shiftHexLuminance(base.fill, delta),
+    roof: LGZ.shiftHexLuminance(base.roof, delta),
+    wallL: base.wallL,
+    wallR: base.wallR,
+    stroke: LGZ.shiftHexLuminance(base.stroke, delta * 0.5),
+    tint: base.tint,
+    name: base.name
+  };
+};
+
 LGZ.BARBARIAN_SURNAMES = ['呼衍','攣鞮','須卜','丘林','屠各','皋落','廧咎','留吁','鐸辰','鮮虞','烏氏','大荔','駒支','隗'];
 
 LGZ.getBarbarianRulerTitle = function(tribeName) {
@@ -223,28 +358,41 @@ LGZ.getBarbarianRulerTitle = function(tribeName) {
   return '大酋';
 };
 LGZ.BARBARIAN_GIVEN = ['狼','鷹','烈','蒼','豹','虎','朔','鐵','戈','莽','猛','驍','隼','狄','敖','穹'];
+LGZ.BARBARIAN_FEMALE_GIVEN = ['蘭','月','霜','雪','燕','鷹','霓','瑤','雲','婉'];
 
-LGZ.pickUnusedBarbarianTribe = function(state, rng) {
-  const r = rng || Math.random;
+LGZ.pickUnusedBarbarianTribe = function(state, rng, preferredDir) {
+  if (typeof rng === 'string') { preferredDir = rng; rng = Math.random; }
+  const r = (typeof rng === 'function') ? rng : Math.random;
   const allNats = (state && state.nations) || [];
   const everUsed = new Set(allNats.map(n => n.name));
-  const fresh = LGZ.BARBARIAN_TRIBES.filter(t => !everUsed.has(t));
+  const usedChars = new Set(allNats.filter(n => !n.eliminated).map(n => n.char));
+  const pool = (preferredDir && LGZ.BARBARIAN_ARCHETYPES[preferredDir])
+    ? LGZ.BARBARIAN_ARCHETYPES[preferredDir].tribes
+    : LGZ.BARBARIAN_TRIBES;
+  const freshNoChar = pool.filter(t => !everUsed.has(t) && !usedChars.has(t[0]));
+  if (freshNoChar.length) return freshNoChar[Math.floor(r() * freshNoChar.length)];
+  const fresh = pool.filter(t => !everUsed.has(t));
   if (fresh.length) return fresh[Math.floor(r() * fresh.length)];
-  // Recycle eliminated tribe names once all tribes have appeared, avoiding currently living tribes
   const aliveUsed = new Set(allNats.filter(n => !n.eliminated).map(n => n.name));
-  const recyclable = LGZ.BARBARIAN_TRIBES.filter(t => !aliveUsed.has(t));
+  const recyclableNoChar = pool.filter(t => !aliveUsed.has(t) && !usedChars.has(t[0]));
+  if (recyclableNoChar.length) return recyclableNoChar[Math.floor(r() * recyclableNoChar.length)];
+  const recyclable = LGZ.BARBARIAN_TRIBES.filter(t => !aliveUsed.has(t) && !usedChars.has(t[0]));
   if (recyclable.length) return recyclable[Math.floor(r() * recyclable.length)];
+  const fallback = LGZ.BARBARIAN_TRIBES.filter(t => !aliveUsed.has(t));
+  if (fallback.length) return fallback[Math.floor(r() * fallback.length)];
   return '朔戎';
 };
 
-LGZ.generateBarbarianName = function(state, rng) {
-  const r = rng || Math.random;
+LGZ.generateBarbarianName = function(state, rng, gender) {
+  if (typeof rng === 'string') { gender = rng; rng = Math.random; }
+  const r = (typeof rng === 'function') ? rng : Math.random;
   const used = new Set((state && state.talents || []).map(t => t.name));
+  const gPool = gender === 'F' ? LGZ.BARBARIAN_FEMALE_GIVEN : LGZ.BARBARIAN_GIVEN;
   for (let i = 0; i < 60; i++) {
     const sur = LGZ.BARBARIAN_SURNAMES[Math.floor(r() * LGZ.BARBARIAN_SURNAMES.length)];
-    const g1 = LGZ.BARBARIAN_GIVEN[Math.floor(r() * LGZ.BARBARIAN_GIVEN.length)];
+    const g1 = gPool[Math.floor(r() * gPool.length)];
     const full = sur + g1;
     if (!used.has(full)) return full;
   }
-  return '呼延烈';
+  return gender === 'F' ? '呼衍月' : '呼衍烈';
 };

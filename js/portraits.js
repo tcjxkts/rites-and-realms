@@ -3,13 +3,14 @@ window.LGZ = window.LGZ || {};
 (function() {
   'use strict';
 
-  // Weighted skin tone distribution: 76% common warm/ivory, 10% very fair, 8% reddish-brown, 6% deep dark
+  // Weighted skin tone distribution: 82% common warm/ivory, 5% very fair, 8% reddish-brown, 5% deep dark
   const SKIN_COMMON = ['#f2e4d2', '#e9d5be', '#dfc5a8', '#eddcc6', '#e4ccb0'];
   const SKIN_FAIR = ['#f8efe6', '#fbf5ee'];
   const SKIN_REDDISH = ['#c68662', '#b36b4c'];
   const SKIN_DARK = ['#7c5038', '#593726'];
   const HAIR_TONES = ['#2a241e', '#453d35', '#7c756c'];
   const TEMPERAMENTS = ['溫雅端方', '老成持重', '辯才無礙', '機敏多智', '剛正不阿', '儒雅從容', '沉毅寡言', '風度翩翩'];
+  const TEMPERAMENTS_FEMALE = ['溫雅端方', '機敏多智', '辯才無礙', '端莊從容', '清雅沉毅', '剛柔並濟', '明察秋毫', '風姿秀逸'];
 
   function hash(seed, salt) {
     let x = ((seed | 0) ^ ((salt + 1) * 0x9e3779b9)) >>> 0;
@@ -24,21 +25,37 @@ window.LGZ = window.LGZ || {};
 
   function pickSkinTone(seed) {
     const r = hash(seed, 1) % 100;
-    if (r < 76) return pick(seed, 11, SKIN_COMMON);
-    if (r < 86) return pick(seed, 12, SKIN_FAIR);
-    if (r < 94) return pick(seed, 13, SKIN_REDDISH);
+    if (r < 82) return pick(seed, 11, SKIN_COMMON);
+    if (r < 87) return pick(seed, 12, SKIN_FAIR);
+    if (r < 95) return pick(seed, 13, SKIN_REDDISH);
     return pick(seed, 14, SKIN_DARK);
   }
 
-  // Ultra-rare (~3%) uncanny/eerie Easter-egg visage type (-1 = normal, 0..4 = eerie)
-  function getEerieType(seed) {
+  // Ultra-rare (~3%) uncanny/eerie visage type (-1 = normal, 0..4 = eerie)
+  function getEerieType(seed, extra) {
+    if (extra && extra.easterEgg) return -1; // Layer 1 Easter eggs are mutually exclusive with Layer 3 eerie
+    if (extra && extra.forceEerie !== undefined && extra.forceEerie !== null && extra.forceEerie >= 0) {
+      return extra.forceEerie % 5;
+    }
     if ((hash(seed, 77) % 100) < 3) return hash(seed, 78) % 5;
     return -1;
   }
 
-  function getTemperament(seed) {
-    const eerie = getEerieType(seed);
-    if (eerie >= 0) return pick(seed, 79, ['陰鷙莫測', '神色詭譎', '面有幽氣', '笑意森然']);
+  function getTemperament(seed, extra) {
+    const eg = extra && extra.easterEgg;
+    if (eg === 'lizard') return pick(seed, 79, ['冷眼觀世', '靜謐深沉']);
+    if (eg === 'yellow_dog') return pick(seed, 79, ['忠厚赤誠', '神采奕奕']);
+    if (eg === 'patrick') return pick(seed, 79, ['友善樂天', '赤子之心']);
+    if (eg === 'cat') return pick(seed, 79, ['慵懶自得', '目若琉璃']);
+    if (eg === 'time_traveler') return '洞悉古今';
+    if (eg === 'orangutan') return '沐猴而冠';
+
+    const eerie = getEerieType(seed, extra);
+    if (eerie >= 0) {
+      if (extra && extra.gender === 'F') return pick(seed, 79, ['神色詭譎', '幽靜莫測', '笑意微寒', '面有幽氣']);
+      return pick(seed, 79, ['陰鷙莫測', '神色詭譎', '面有幽氣', '笑意森然']);
+    }
+    if (extra && extra.gender === 'F') return pick(seed, 99, TEMPERAMENTS_FEMALE);
     return pick(seed, 99, TEMPERAMENTS);
   }
 
@@ -147,19 +164,167 @@ window.LGZ = window.LGZ || {};
     return '';
   }
 
-  function buildInnerSvg(seed, role, factionColor, culture, hobby, rankIdx, isElder) {
-    const s = seed || 101;
+  // Layer 1: 6 Ultra-Rare Easter-Egg Portrait Renderers
+  function buildEasterEggSvg(eg, col, sealChar, hobby, robeSvg, hatSvg, propSvg) {
+    const frame = `
+      <rect x="49" y="5" width="10" height="10" rx="2.5" fill="${col}" opacity="0.86"/>
+      <text x="54" y="12.5" text-anchor="middle" font-size="7" font-weight="700" fill="#fffaf2" font-family="Noto Serif TC, serif">${sealChar}</text>
+      <rect x="0.7" y="0.7" width="62.6" height="62.6" rx="10.5" fill="none" stroke="rgba(120,106,86,0.28)" stroke-width="1.2"/>
+    `;
+    if (eg === 'lizard') {
+      return `
+        <rect x="0" y="0" width="64" height="64" rx="11" fill="#f2f4ec"/>
+        <circle cx="32" cy="36" r="26" fill="${col}" opacity="0.11"/>
+        ${renderHobbyBackdrop(hobby)}
+        ${robeSvg}
+        <path d="M28,43 L28,48 L36,48 L36,43 Z" fill="#7c9a6e"/>
+        <path d="M22,25 C22,19 42,19 42,25 L40,39 C38,44.5 35,47 32,47 C29,47 26,44.5 24,39 Z" fill="#82a072" stroke="#2d3d26" stroke-width="1.15"/>
+        <path d="M23.5,34 Q25.5,35.5 23.8,37.2 M40.5,34 Q38.5,35.5 40.2,37.2 M25,27 Q26.5,28 25,29 M39,27 Q37.5,28 39,29" stroke="#4a6640" stroke-width="0.9" fill="none" opacity="0.75"/>
+        <ellipse cx="27.5" cy="31.8" rx="2.1" ry="1.4" fill="#d99a26" stroke="#26331e" stroke-width="0.65"/>
+        <line x1="27.5" y1="30.6" x2="27.5" y2="33" stroke="#161b12" stroke-width="0.9"/>
+        <ellipse cx="36.5" cy="31.8" rx="2.1" ry="1.4" fill="#d99a26" stroke="#26331e" stroke-width="0.65"/>
+        <line x1="36.5" y1="30.6" x2="36.5" y2="33" stroke="#161b12" stroke-width="0.9"/>
+        <circle cx="30.5" cy="36.2" r="0.65" fill="#2d3d26"/><circle cx="33.5" cy="36.2" r="0.65" fill="#2d3d26"/>
+        <path d="M27,40.8 Q32,42.5 37,40.8" stroke="#2d3d26" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+        ${hatSvg}
+        ${propSvg}
+        ${renderHobbyForeground(hobby)}
+        ${frame}
+      `;
+    }
+    if (eg === 'yellow_dog') {
+      return `
+        <rect x="0" y="0" width="64" height="64" rx="11" fill="#f7f2e6"/>
+        <circle cx="32" cy="36" r="26" fill="${col}" opacity="0.11"/>
+        ${renderHobbyBackdrop(hobby)}
+        ${robeSvg}
+        <path d="M27,43 L27,48 L37,48 L37,43 Z" fill="#d4a34c"/>
+        <path d="M22,25 C16.5,29.5 15.5,38.5 19.5,41.8 C21.8,41.8 23,37.5 23,31.5 Z" fill="#c7933e" stroke="#4a3518" stroke-width="1"/>
+        <path d="M42,25 C47.5,29.5 48.5,38.5 44.5,41.8 C42.2,41.8 41,37.5 41,31.5 Z" fill="#c7933e" stroke="#4a3518" stroke-width="1"/>
+        <path d="M21,25 C21,18 43,18 43,25 L42,39 C41,44.5 36.5,47 32,47 C27.5,47 23,44.5 22,39 Z" fill="#e2b45d" stroke="#4a3518" stroke-width="1.15"/>
+        <ellipse cx="32" cy="38.5" rx="6.2" ry="4.8" fill="#efd08c" opacity="0.9"/>
+        <circle cx="27.2" cy="31.5" r="1.6" fill="#241b12"/><circle cx="26.7" cy="31" r="0.5" fill="#fffaf0"/>
+        <circle cx="36.8" cy="31.5" r="1.6" fill="#241b12"/><circle cx="36.3" cy="31" r="0.5" fill="#fffaf0"/>
+        <ellipse cx="32" cy="36.6" rx="2.6" ry="1.8" fill="#241b12"/>
+        <path d="M32,38.4 L32,40.4 M29.5,40.2 Q32,42 34.5,40.2" stroke="#4a3518" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+        <path d="M20,23.5 Q32,19.8 44,23.5 L43.5,27.2 Q32,23.8 20.5,27.2 Z" fill="#e5b82e" stroke="#7a5808" stroke-width="0.9"/>
+        <path d="M42.5,25.5 L48,29.5 L46.2,31.4 L41.8,27.2 Z" fill="#d9a820" stroke="#7a5808" stroke-width="0.7"/>
+        ${propSvg}
+        ${renderHobbyForeground(hobby)}
+        ${frame}
+      `;
+    }
+    if (eg === 'patrick') {
+      return `
+        <rect x="0" y="0" width="64" height="64" rx="11" fill="#f7f2e8"/>
+        <circle cx="32" cy="36" r="26" fill="${col}" opacity="0.11"/>
+        ${renderHobbyBackdrop(hobby)}
+        ${robeSvg}
+        <path d="M27.5,43 L27.5,48 L36.5,48 L36.5,43 Z" fill="#f4dac8"/>
+        <path d="M20,27 C20,18 44,18 44,27 C44,39 40,46.5 32,46.5 C24,46.5 20,39 20,27 Z" fill="#f7e2d4" stroke="#4a382c" stroke-width="1.15"/>
+        <path d="M19.5,26 C19.5,16.5 44.5,16.5 44.5,26 C42,21.5 37,20.2 32,20.5 C27,20.2 22,21.5 19.5,26 Z" fill="#c85a32" stroke="#783016" stroke-width="0.8"/>
+        <path d="M20,25 C19,29 19.5,33 20.8,35 M44,25 C45,29 44.5,33 43.2,35" stroke="#c85a32" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <path d="M25,28.8 Q27.5,27.2 30,28.5 M34,28.5 Q36.5,27.2 39,28.8" stroke="#8f3c1e" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+        <circle cx="27.5" cy="32.2" r="1.45" fill="#2e526b"/><circle cx="27.1" cy="31.8" r="0.45" fill="#fff"/>
+        <circle cx="36.5" cy="32.2" r="1.45" fill="#2e526b"/><circle cx="36.1" cy="31.8" r="0.45" fill="#fff"/>
+        <circle cx="24.8" cy="36.2" r="2.2" fill="#e89a8c" opacity="0.34"/>
+        <circle cx="39.2" cy="36.2" r="2.2" fill="#e89a8c" opacity="0.34"/>
+        <path d="M32,33 L31.6,36.2 L33,36.5" stroke="#b08874" stroke-width="0.9" fill="none" stroke-linecap="round"/>
+        <path d="M27.8,39.8 Q32,43.4 36.2,39.8" stroke="#6e3e32" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+        ${hatSvg}
+        ${propSvg}
+        ${renderHobbyForeground(hobby)}
+        ${frame}
+      `;
+    }
+    if (eg === 'cat') {
+      return `
+        <rect x="0" y="0" width="64" height="64" rx="11" fill="#f6f1e6"/>
+        <circle cx="32" cy="36" r="26" fill="${col}" opacity="0.11"/>
+        ${renderHobbyBackdrop(hobby)}
+        ${robeSvg}
+        <path d="M28,43 L28,48 L36,48 L36,43 Z" fill="#e8e0d0"/>
+        <polygon points="21.5,32.5 21.2,17.8 30.2,26.2" fill="#ebe4d6" stroke="#332c24" stroke-width="1.05" stroke-linejoin="round"/>
+        <polygon points="22.8,29.5 22.5,20.5 28.2,26.2" fill="#dfaba4" opacity="0.75"/>
+        <polygon points="42.5,32.5 42.8,17.8 33.8,26.2" fill="#ebe4d6" stroke="#332c24" stroke-width="1.05" stroke-linejoin="round"/>
+        <polygon points="41.2,29.5 41.5,20.5 35.8,26.2" fill="#dfaba4" opacity="0.75"/>
+        <ellipse cx="32" cy="34.5" rx="11.2" ry="10.2" fill="#ebe4d6" stroke="#332c24" stroke-width="1.15"/>
+        <path d="M29,24.5 L30,27.5 M32,24 L32,27.8 M35,24.5 L34,27.5" stroke="#6e6559" stroke-width="1.1" stroke-linecap="round"/>
+        <ellipse cx="27.2" cy="33" rx="2.1" ry="1.7" fill="#4f8260" stroke="#222" stroke-width="0.6"/>
+        <ellipse cx="27.2" cy="33" rx="0.75" ry="1.45" fill="#181512"/>
+        <ellipse cx="36.8" cy="33" rx="2.1" ry="1.7" fill="#4f8260" stroke="#222" stroke-width="0.6"/>
+        <ellipse cx="36.8" cy="33" rx="0.75" ry="1.45" fill="#181512"/>
+        <polygon points="30.6,36.8 33.4,36.8 32,38.4" fill="#d97a7a"/>
+        <path d="M32,38.4 Q30.2,40.5 28.5,39.5 M32,38.4 Q33.8,40.5 35.5,39.5" stroke="#4a4036" stroke-width="1" fill="none" stroke-linecap="round"/>
+        <path d="M18,35.5 L24,36.2 M18.5,38.5 L24,38.2 M46,35.5 L40,36.2 M45.5,38.5 L40,38.2" stroke="#5a5044" stroke-width="0.75" stroke-linecap="round"/>
+        ${propSvg}
+        ${renderHobbyForeground(hobby)}
+        ${frame}
+      `;
+    }
+    if (eg === 'time_traveler') {
+      // 曾子簡: NO glasses, modern short hair, calm smile, LOCKED black crewneck T-shirt (never changes!)
+      return `
+        <rect x="0" y="0" width="64" height="64" rx="11" fill="#f5f1e8"/>
+        <circle cx="32" cy="36" r="26" fill="${col}" opacity="0.10"/>
+        ${renderHobbyBackdrop(hobby)}
+        <path d="M9,64 C11,50 20,46.5 32,46.5 C44,46.5 53,50 55,64 Z" fill="#222224"/>
+        <path d="M25.5,46.8 Q32,51.2 38.5,46.8" fill="none" stroke="#3a3a3e" stroke-width="2" stroke-linecap="round"/>
+        <path d="M28,43 L28,48.5 L36,48.5 L36,43 Z" fill="#eedcc8"/>
+        <path d="M22,26 C22,19 42,19 42,26 L41,38.5 C40,44 36,46.8 32,46.8 C28,46.8 24,44 23,38.5 Z" fill="#f0dfc9" stroke="#362e26" stroke-width="1.15"/>
+        <path d="M20.5,27 C20,17 26,14 32.5,14.5 C39,15 44,18 43.5,27 C42,22.5 39,20.5 34,20.5 C29,20.5 25,21.5 22,24.5 Z" fill="#23201d"/>
+        <path d="M24,20 Q28,17.5 34,18.2" stroke="#3d3833" stroke-width="0.9" fill="none" stroke-linecap="round"/>
+        <path d="M25.5,29.2 Q27.8,28.1 30,29 M34,29 Q36.2,28.1 38.5,29.2" stroke="#24201c" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+        <circle cx="27.6" cy="32.4" r="1.3" fill="#1f1b18"/><circle cx="36.4" cy="32.4" r="1.3" fill="#1f1b18"/>
+        <path d="M32,33.2 L31.6,36.8 L33,37.1" stroke="#8f7860" stroke-width="0.9" fill="none" stroke-linecap="round"/>
+        <path d="M28.8,40.4 Q32,42.8 35.2,40.4" stroke="#69483b" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+        ${renderHobbyForeground(hobby)}
+        ${frame}
+      `;
+    }
+    if (eg === 'orangutan') {
+      // 戴冠猿公／紅毛猩猩 (沐猴而冠): round monkey ears, heart-shaped bare face + protruding muzzle, shaggy auburn fur, official cap
+      const orangutanCap = `<path d="M23,20.5 L25,10 L39,10 L41,20.5 Z" fill="#261f1a" stroke="#d4a644" stroke-width="1.1"/><line x1="24.5" y1="15.2" x2="39.5" y2="15.2" stroke="${col}" stroke-width="1.8"/><line x1="20" y1="20.5" x2="44" y2="20.5" stroke="#d4a644" stroke-width="1.5" stroke-linecap="round"/>`;
+      return `
+        <rect x="0" y="0" width="64" height="64" rx="11" fill="#f5efe4"/>
+        <circle cx="32" cy="36" r="26" fill="${col}" opacity="0.11"/>
+        ${renderHobbyBackdrop(hobby)}
+        ${robeSvg}
+        <path d="M27,43 L27,48 L37,48 L37,43 Z" fill="#9c4824"/>
+        <circle cx="19.2" cy="32.5" r="3.8" fill="#c8845d" stroke="#4a2010" stroke-width="1"/><circle cx="19.6" cy="32.8" r="1.8" fill="#9a5c3c"/>
+        <circle cx="44.8" cy="32.5" r="3.8" fill="#c8845d" stroke="#4a2010" stroke-width="1"/><circle cx="44.4" cy="32.8" r="1.8" fill="#9a5c3c"/>
+        <path d="M19,27 C18.5,19 25,16.5 32,16.5 C39,16.5 45.5,19 45,27 C46.5,31.5 45.8,37.5 43.2,41.8 C41,45.5 36.8,47.5 32,47.5 C27.2,47.5 23,45.5 20.8,41.8 C18.2,37.5 17.5,31.5 19,27 Z" fill="#b85428" stroke="#4a2010" stroke-width="1.1"/>
+        <path d="M23.5,31.5 C23.5,26.2 28.5,25.5 32,28.2 C35.5,25.5 40.5,26.2 40.5,31.5 C40.5,35.2 37.5,36.8 32,36.8 C26.5,36.8 23.5,35.2 23.5,31.5 Z" fill="#d9a57c" stroke="#5a321c" stroke-width="0.85"/>
+        <ellipse cx="32" cy="39.6" rx="8.4" ry="5.6" fill="#e2b48d" stroke="#5a321c" stroke-width="0.9"/>
+        <path d="M25.6,28.8 Q28.2,27.5 30.5,28.8 M33.5,28.8 Q35.8,27.5 38.4,28.8" stroke="#4a2614" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+        <circle cx="28.2" cy="31.5" r="1.5" fill="#1e130c"/><circle cx="27.7" cy="31" r="0.48" fill="#fffaf0"/>
+        <circle cx="35.8" cy="31.5" r="1.5" fill="#1e130c"/><circle cx="35.3" cy="31" r="0.48" fill="#fffaf0"/>
+        <ellipse cx="30.2" cy="36.6" rx="1.05" ry="0.7" fill="#3a2012"/><ellipse cx="33.8" cy="36.6" rx="1.05" ry="0.7" fill="#3a2012"/>
+        <path d="M26.8,41.0 Q32,42.8 37.2,41.0" stroke="#3a2012" stroke-width="1.25" fill="none" stroke-linecap="round"/>
+        ${orangutanCap}
+        ${propSvg}
+        ${renderHobbyForeground(hobby)}
+        ${frame}
+      `;
+    }
+    return '';
+  }
+
+  function buildInnerSvg(seed, role, factionColor, culture, hobby, rankIdx, isElder, extra) {
+    const s = (seed !== undefined && seed !== null) ? seed : 101;
     const col = factionColor || '#a8382e';
     const isNomad = culture === 'nomad';
-    const eerie = getEerieType(s);
+    const isFemale = !!(extra && extra.gender === 'F');
+    const eg = (extra && extra.easterEgg) || null;
+    const eerie = getEerieType(s, extra);
     const nomadSkins = ['#d6a47c', '#c68662', '#b36b4c', '#c99770', '#8d5d3f'];
     const skin = eerie === 2 ? '#d7ddd8' : (isNomad ? pick(s, 15, nomadSkins) : pickSkinTone(s));
     const hair = isElder ? '#dcd6ca' : pick(s, 2, HAIR_TONES);
     const faceType = hash(s, 3) % 4;
     const browType = isNomad ? (hash(s, 4) % 2 ? 1 : 3) : (hash(s, 4) % 5);
     const eyeType = hash(s, 5) % 5;
-    let beardType = eerie >= 0 ? 0 : (isNomad ? (3 + (hash(s, 6) % 3)) : (hash(s, 6) % 6));
-    if (isElder && eerie < 0 && beardType === 0) beardType = 2;
+    let beardType = (eerie >= 0 || isFemale) ? 0 : (isNomad ? (3 + (hash(s, 6) % 3)) : (hash(s, 6) % 6));
+    if (isElder && eerie < 0 && !isFemale && beardType === 0) beardType = 2;
     const hatType = hash(s, 7) % 6;
     const propType = hash(s, 8) % 3;
     const isMonarch = role === 'monarch' || role === 'suzerain';
@@ -176,71 +341,48 @@ window.LGZ = window.LGZ || {};
     const isDarkSkin = skin === '#7c5038' || skin === '#593726';
     const inkFeature = isDarkSkin ? '#16110d' : '#2a241e';
     const noseStroke = isDarkSkin ? '#3d2418' : '#8a725a';
-    const mouthStroke = isDarkSkin ? '#3a1f16' : '#6b4b3e';
+    const mouthStroke = isFemale ? '#b5524c' : (isDarkSkin ? '#3a1f16' : '#6b4b3e');
 
-    const facePaths = [
-      'M22,26 C22,19 42,19 42,26 L41,38 C40,44 36,47 32,47 C28,47 24,44 23,38 Z',
-      'M21,26 C21,20 43,20 43,26 L43,39 C43,44 38,46 32,46 C26,46 21,44 21,39 Z',
-      'M21,27 C21,19 43,19 43,27 C43,39 39,46 32,46 C25,46 21,39 21,27 Z',
-      'M22,26 C22,20 42,20 42,26 L40,39 C38,44 35,47 32,47 C29,47 26,44 24,39 Z'
-    ];
-
-    const brows = [
-      `<path d="M25,29 Q27.5,27.6 30,28.8 M34,28.8 Q36.5,27.6 39,29" stroke="${inkFeature}" stroke-width="1.35" fill="none" stroke-linecap="round"/>`,
-      `<path d="M25,28.2 L30,29.3 M39,28.2 L34,29.3" stroke="${inkFeature}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`,
-      `<path d="M25,29.4 Q27.5,28 30,28.5 M34,28.5 Q36.5,28 39,29.4" stroke="${inkFeature}" stroke-width="1.15" fill="none" stroke-linecap="round"/>`,
-      `<path d="M24.8,28.8 L30.2,28.6 M33.8,28.6 L39.2,28.8" stroke="${inkFeature}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`,
-      `<path d="M25,29.6 L29.8,27.8 M39,29.6 L34.2,27.8" stroke="${inkFeature}" stroke-width="1.35" fill="none" stroke-linecap="round"/>`
-    ];
-
-    const eyes = [
-      `<circle cx="27.5" cy="32.2" r="1.25" fill="${inkFeature}"/><circle cx="36.5" cy="32.2" r="1.25" fill="${inkFeature}"/>`,
-      `<path d="M25.5,32.5 Q27.5,30.8 29.5,32.5 M34.5,32.5 Q36.5,30.8 38.5,32.5" stroke="${inkFeature}" stroke-width="1.25" fill="none" stroke-linecap="round"/>`,
-      `<path d="M25.5,32.4 L29.5,31.9 M34.5,31.9 L38.5,32.4" stroke="${inkFeature}" stroke-width="1.35" fill="none" stroke-linecap="round"/>`,
-      `<path d="M25.6,32.2 Q27.5,31.4 29.4,32.2 M34.6,32.2 Q36.5,31.4 38.4,32.2" stroke="${inkFeature}" stroke-width="1.3" fill="none" stroke-linecap="round"/>`,
-      `<ellipse cx="27.5" cy="32.2" rx="1.6" ry="1.05" fill="${inkFeature}"/><ellipse cx="36.5" cy="32.2" rx="1.6" ry="1.05" fill="${inkFeature}"/>`
-    ];
-
-    const beards = [
-      '',
-      `<path d="M28,39.5 Q32,37.8 36,39.5" stroke="${hair}" stroke-width="1.3" fill="none" stroke-linecap="round"/>`,
-      `<path d="M29,39.5 Q32,38.2 35,39.5 M30,45 L32,49.5 L34,45" stroke="${hair}" stroke-width="1.4" fill="none" stroke-linecap="round"/>`,
-      `<path d="M27.5,39.5 Q32,38 36.5,39.5 M29,44 Q28,51 29.5,55 M32,45 L32,56 M35,44 Q36,51 34.5,55" stroke="${hair}" stroke-width="1.45" fill="none" stroke-linecap="round"/>`,
-      `<path d="M25,39 Q26,45 32,47.5 Q38,45 39,39" stroke="${hair}" stroke-width="1.6" fill="none" stroke-linecap="round" opacity="0.85"/>`,
-      `<path d="M27,39.5 Q32,37.8 37,39.5 M28,45 Q32,53 36,45" fill="${hair}" opacity="0.82"/>`
-    ];
-
-    // Eerie Easter-egg facial overrides (subtle, creepy ink-woodblock style)
-    let eyeSvg = eyes[eyeType];
-    let mouthSvg = `<path d="M29.5,41 Q32,42.2 34.5,41" stroke="${mouthStroke}" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
-    let eerieHalo = '';
-
-    if (eerie === 0) {
-      // 蜥蜴長舌 (Forked serpent tongue + cold slit eyes)
-      eyeSvg = `<ellipse cx="27.5" cy="32.2" rx="1.8" ry="1.2" fill="#e8e2d0" stroke="#221e1a" stroke-width="0.6"/><line x1="27.5" y1="31.1" x2="27.5" y2="33.3" stroke="#1a1612" stroke-width="0.9"/><ellipse cx="36.5" cy="32.2" rx="1.8" ry="1.2" fill="#e8e2d0" stroke="#221e1a" stroke-width="0.6"/><line x1="36.5" y1="31.1" x2="36.5" y2="33.3" stroke="#1a1612" stroke-width="0.9"/>`;
-      mouthSvg = `<path d="M28.5,40.4 Q32,42 35.5,40.4" stroke="#3a1c18" stroke-width="1.15" fill="none"/><path d="M32,41.3 Q33.2,45 31.8,48.5 L30.3,50.5 M31.8,48.5 L33.5,50.3" stroke="#9e2a2b" stroke-width="1.25" fill="none" stroke-linecap="round"/>`;
-    } else if (eerie === 1) {
-      // 裂口詭笑 (Uncannily wide grin with fine pale teeth)
-      eyeSvg = `<path d="M25.2,32.6 L29.8,31.2 M38.8,32.6 L34.2,31.2" stroke="#1e1a16" stroke-width="1.35" fill="none" stroke-linecap="round"/><circle cx="27.6" cy="32.4" r="0.9" fill="#1e1a16"/><circle cx="36.4" cy="32.4" r="0.9" fill="#1e1a16"/>`;
-      mouthSvg = `<path d="M24.2,38.8 Q32,45.8 39.8,38.8 Q32,42.2 24.2,38.8 Z" fill="#2c1717" stroke="#1a1210" stroke-width="0.8"/><path d="M26.5,40.2 L37.5,40.2" stroke="#efe9dc" stroke-width="1.2" stroke-dasharray="1.3 0.9"/>`;
-    } else if (eerie === 2) {
-      // 幽冥鬼相 (Ghostly sunken dark sockets & pale hollow gaze)
-      eerieHalo = `<circle cx="32" cy="35" r="24" fill="#23302c" opacity="0.13"/>`;
-      eyeSvg = `<ellipse cx="27.5" cy="32.4" rx="2.7" ry="2.2" fill="#242926" opacity="0.82"/><ellipse cx="36.5" cy="32.4" rx="2.7" ry="2.2" fill="#242926" opacity="0.82"/><circle cx="27.5" cy="32.4" r="0.65" fill="#dfe8e2"/><circle cx="36.5" cy="32.4" r="0.65" fill="#dfe8e2"/>`;
-      mouthSvg = `<path d="M28.5,41.6 Q32,39.4 35.5,41.6" stroke="#2c3330" stroke-width="1.2" fill="none"/>`;
-    } else if (eerie === 3) {
-      // 三白陰笑 (Wide sclera, tiny off-center pupils, asymmetric sinister smirk)
-      eyeSvg = `<ellipse cx="27.5" cy="32.2" rx="2.2" ry="1.5" fill="#f7f4ec" stroke="#221e1a" stroke-width="0.7"/><circle cx="27.9" cy="31.7" r="0.7" fill="#161310"/><ellipse cx="36.5" cy="32.2" rx="2.2" ry="1.5" fill="#f7f4ec" stroke="#221e1a" stroke-width="0.7"/><circle cx="36.9" cy="31.7" r="0.7" fill="#161310"/>`;
-      mouthSvg = `<path d="M28,41.5 Q32.5,42.5 37.8,38.8" stroke="#3a1c18" stroke-width="1.25" fill="none" stroke-linecap="round"/>`;
-    } else if (eerie === 4) {
-      // 重瞳墨氣 (Double pupils + dark ink aura)
-      eerieHalo = `<circle cx="32" cy="34" r="23" fill="#1c1917" opacity="0.14"/>`;
-      eyeSvg = `<circle cx="27.2" cy="32.2" r="1.45" fill="#1a1612"/><circle cx="28.3" cy="32.2" r="0.9" fill="#5e1d1d"/><circle cx="36.2" cy="32.2" r="1.45" fill="#1a1612"/><circle cx="37.3" cy="32.2" r="0.9" fill="#5e1d1d"/>`;
-      mouthSvg = `<path d="M27.5,40.8 Q32,43.2 36.5,40.2" stroke="#2a1d19" stroke-width="1.15" fill="none" stroke-linecap="round"/>`;
-    }
+    const robeBase = isGeneral ? '#393f45' : (!isMonarch && rIdx === 0 ? '#695d4f' : (!isMonarch && rIdx === 1 ? '#504a43' : (!isMonarch && rIdx === 4 ? '#2e2420' : '#3a332b')));
+    const outerCollar = (!isMonarch && rIdx <= 1) ? '#9c8f7d' : col;
+    const innerCollar = (!isMonarch && rIdx >= 3) ? '#e0bd68' : '#f7f1e3';
+    const robeSvg = isNomad
+      ? `<path d="M9,64 C11,50 20,46 32,46 C44,46 53,50 55,64 Z" fill="#4d3b2c"/><path d="M16,49 Q24,54 32,53 Q40,54 48,49" fill="none" stroke="#d8cab4" stroke-width="4.2" stroke-linecap="round"/><path d="M23,51 L38,63" stroke="${col}" stroke-width="2.4"/>`
+      : `<path d="M9,64 C11,50 20,46 32,46 C44,46 53,50 55,64 Z" fill="${robeBase}"/><path d="M22,47 L32,59 L42,47" fill="none" stroke="${outerCollar}" stroke-width="${rIdx >= 4 ? '3.8' : '3.2'}" stroke-linejoin="round"/><path d="M24,47 L32,56 L40,47" fill="none" stroke="${innerCollar}" stroke-width="${rIdx >= 3 ? '1.6' : '1.2'}" stroke-linejoin="round"/>`;
 
     let hatSvg = '';
-    if (isNomad) {
+    if (isFemale && !eg) {
+      if (isNomad) {
+        hatSvg = isMonarch
+          ? `<path d="M19,24 C20,14 44,14 45,24 Z" fill="#5a4230" stroke="#2b1e14" stroke-width="0.95"/><path d="M18,24 Q32,20.5 46,24" stroke="#e2d5c1" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M31,14 L32,8 L34.5,14" fill="${col}"/>`
+          : (isGeneral
+            ? `<path d="M19,24 C19,14 45,14 45,24 Z" fill="#4a433d" stroke="#221c18" stroke-width="1"/><path d="M21,18 Q15,14 17,9 M43,18 Q49,14 47,9" stroke="#c9beaa" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M19,23 Q32,20 45,23" stroke="${col}" stroke-width="2" fill="none"/>`
+            : `<path d="M20,24 C21,16 43,16 44,24 Z" fill="#634d3a" stroke="#2c2117" stroke-width="0.9"/><path d="M19,24 Q32,21.5 45,24" stroke="#dacdb8" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M38,17 L43,11" stroke="${col}" stroke-width="1.6" stroke-linecap="round"/>`);
+      } else if (isMonarch) {
+        const crownCol = isSuzerain ? '#b8861e' : col;
+        hatSvg = `
+          <path d="M20,24 C20,14 44,14 44,24 Z" fill="${hair}"/>
+          <ellipse cx="32" cy="14.5" rx="6.5" ry="4" fill="${hair}"/>
+          <line x1="18" y1="15.5" x2="46" y2="15.5" stroke="#d9ae44" stroke-width="1.6" stroke-linecap="round"/>
+          <circle cx="32" cy="13.5" r="2.1" fill="${crownCol}" stroke="#f5dc93" stroke-width="0.8"/>
+          <circle cx="23" cy="16.5" r="1.2" fill="#f5dc93"/><circle cx="41" cy="16.5" r="1.2" fill="#f5dc93"/>
+        `;
+      } else if (isGeneral) {
+        hatSvg = `
+          <path d="M20,24 C20,14 44,14 44,24 Z" fill="#44484d" stroke="#222" stroke-width="1"/>
+          <path d="M30,10 L32,16 L34,10 Z" fill="${col}"/>
+          <path d="M19,23 L45,23" stroke="${col}" stroke-width="2" stroke-linecap="round"/>
+        `;
+      } else {
+        const pinCol = rIdx >= 3 ? '#d9ae44' : (rIdx >= 2 ? '#e6efe4' : '#a88c68');
+        hatSvg = `
+          <path d="M20,25 C20,16 44,16 44,25 C40,21.5 24,21.5 20,25 Z" fill="${hair}"/>
+          <ellipse cx="32" cy="15.5" rx="5.5" ry="3.6" fill="${hair}"/>
+          <line x1="20" y1="16.2" x2="44" y2="16.2" stroke="${pinCol}" stroke-width="${rIdx >= 3 ? '1.5' : '1.2'}" stroke-linecap="round"/>
+          ${rIdx >= 2 ? `<circle cx="32" cy="15.5" r="1.6" fill="${col}" stroke="${pinCol}" stroke-width="0.6"/>` : ''}
+        `;
+      }
+    } else if (isNomad) {
       if (isMonarch) {
         hatSvg = `
           <path d="M18,24 C19,14 45,14 46,24 Z" fill="#5a4230" stroke="#2b1e14" stroke-width="1"/>
@@ -314,16 +456,91 @@ window.LGZ = window.LGZ || {};
       propSvg = `<rect x="46" y="45" width="7" height="11" rx="1.2" fill="#dfc996" stroke="#7d6438" stroke-width="0.9"/><line x1="46" y1="48.5" x2="53" y2="48.5" stroke="#7d6438" stroke-width="0.7"/><line x1="46" y1="52.5" x2="53" y2="52.5" stroke="#7d6438" stroke-width="0.7"/>`;
     }
 
-    const robeBase = isGeneral ? '#393f45' : (!isMonarch && rIdx === 0 ? '#695d4f' : (!isMonarch && rIdx === 1 ? '#504a43' : (!isMonarch && rIdx === 4 ? '#2e2420' : '#3a332b')));
-    const outerCollar = (!isMonarch && rIdx <= 1) ? '#9c8f7d' : col;
-    const innerCollar = (!isMonarch && rIdx >= 3) ? '#e0bd68' : '#f7f1e3';
-    const robeSvg = isNomad
-      ? `<path d="M9,64 C11,50 20,46 32,46 C44,46 53,50 55,64 Z" fill="#4d3b2c"/><path d="M16,49 Q24,54 32,53 Q40,54 48,49" fill="none" stroke="#d8cab4" stroke-width="4.2" stroke-linecap="round"/><path d="M23,51 L38,63" stroke="${col}" stroke-width="2.4"/>`
-      : `<path d="M9,64 C11,50 20,46 32,46 C44,46 53,50 55,64 Z" fill="${robeBase}"/><path d="M22,47 L32,59 L42,47" fill="none" stroke="${outerCollar}" stroke-width="${rIdx >= 4 ? '3.8' : '3.2'}" stroke-linejoin="round"/><path d="M24,47 L32,56 L40,47" fill="none" stroke="${innerCollar}" stroke-width="${rIdx >= 3 ? '1.6' : '1.2'}" stroke-linejoin="round"/>`;
+    // Layer 1: Ultra-Rare Easter-Egg Archetype Override
+    if (eg) {
+      const egSvg = buildEasterEggSvg(eg, col, sealChar, hobby, robeSvg, hatSvg, propSvg);
+      if (egSvg) return egSvg;
+    }
+
+    const facePaths = isFemale
+      ? [
+          'M22.8,26 C22.8,19.5 41.2,19.5 41.2,26 L40,38 C39,43.5 35.5,46.2 32,46.2 C28.5,46.2 25,43.5 24,38 Z',
+          'M22.5,26.5 C22.5,20 41.5,20 41.5,26.5 C41.5,38 38,45.8 32,45.8 C26,45.8 22.5,38 22.5,26.5 Z',
+          'M23,26 C23,19.5 41,19.5 41,26 L39.8,38.5 C38.5,43.8 35.2,46.2 32,46.2 C28.8,46.2 25.5,43.8 24.2,38.5 Z',
+          'M22.6,26 C22.6,20 41.4,20 41.4,26 L40.2,38.2 C38.8,43.6 35.4,46 32,46 C28.6,46 25.2,43.6 23.8,38.2 Z'
+        ]
+      : [
+          'M22,26 C22,19 42,19 42,26 L41,38 C40,44 36,47 32,47 C28,47 24,44 23,38 Z',
+          'M21,26 C21,20 43,20 43,26 L43,39 C43,44 38,46 32,46 C26,46 21,44 21,39 Z',
+          'M21,27 C21,19 43,19 43,27 C43,39 39,46 32,46 C25,46 21,39 21,27 Z',
+          'M22,26 C22,20 42,20 42,26 L40,39 C38,44 35,47 32,47 C29,47 26,44 24,39 Z'
+        ];
+
+    const brows = isFemale
+      ? [
+          `<path d="M25.4,29 Q27.8,27.6 30,28.6 M34,28.6 Q36.2,27.6 38.6,29" stroke="${inkFeature}" stroke-width="1.05" fill="none" stroke-linecap="round"/>`,
+          `<path d="M25.5,28.8 Q27.8,27.8 30,28.8 M34,28.8 Q36.2,27.8 38.5,28.8" stroke="${inkFeature}" stroke-width="1.0" fill="none" stroke-linecap="round"/>`,
+          `<path d="M25.3,29.2 Q27.6,27.8 29.8,28.4 M34.2,28.4 Q36.4,27.8 38.7,29.2" stroke="${inkFeature}" stroke-width="0.95" fill="none" stroke-linecap="round"/>`,
+          `<path d="M25.4,28.6 L30,28.5 M34,28.5 L38.6,28.6" stroke="${inkFeature}" stroke-width="1.05" fill="none" stroke-linecap="round"/>`,
+          `<path d="M25.5,29.3 Q27.8,27.9 30,28.3 M34,28.3 Q36.2,27.9 38.5,29.3" stroke="${inkFeature}" stroke-width="1.0" fill="none" stroke-linecap="round"/>`
+        ]
+      : [
+          `<path d="M25,29 Q27.5,27.6 30,28.8 M34,28.8 Q36.5,27.6 39,29" stroke="${inkFeature}" stroke-width="1.35" fill="none" stroke-linecap="round"/>`,
+          `<path d="M25,28.2 L30,29.3 M39,28.2 L34,29.3" stroke="${inkFeature}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`,
+          `<path d="M25,29.4 Q27.5,28 30,28.5 M34,28.5 Q36.5,28 39,29.4" stroke="${inkFeature}" stroke-width="1.15" fill="none" stroke-linecap="round"/>`,
+          `<path d="M24.8,28.8 L30.2,28.6 M33.8,28.6 L39.2,28.8" stroke="${inkFeature}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`,
+          `<path d="M25,29.6 L29.8,27.8 M39,29.6 L34.2,27.8" stroke="${inkFeature}" stroke-width="1.35" fill="none" stroke-linecap="round"/>`
+        ];
+
+    const eyes = [
+      `<circle cx="27.5" cy="32.2" r="1.25" fill="${inkFeature}"/><circle cx="36.5" cy="32.2" r="1.25" fill="${inkFeature}"/>`,
+      `<path d="M25.5,32.5 Q27.5,30.8 29.5,32.5 M34.5,32.5 Q36.5,30.8 38.5,32.5" stroke="${inkFeature}" stroke-width="1.25" fill="none" stroke-linecap="round"/>`,
+      `<path d="M25.5,32.4 L29.5,31.9 M34.5,31.9 L38.5,32.4" stroke="${inkFeature}" stroke-width="1.35" fill="none" stroke-linecap="round"/>`,
+      `<path d="M25.6,32.2 Q27.5,31.4 29.4,32.2 M34.6,32.2 Q36.5,31.4 38.4,32.2" stroke="${inkFeature}" stroke-width="1.3" fill="none" stroke-linecap="round"/>`,
+      `<ellipse cx="27.5" cy="32.2" rx="1.6" ry="1.05" fill="${inkFeature}"/><ellipse cx="36.5" cy="32.2" rx="1.6" ry="1.05" fill="${inkFeature}"/>`
+    ];
+
+    const beards = [
+      '',
+      `<path d="M28.5,39.4 Q32,38.0 35.5,39.4" stroke="${hair}" stroke-width="1.25" fill="none" stroke-linecap="round"/>`,
+      `<path d="M29,39.4 Q32,38.2 35,39.4 M30.2,44.8 L32,48.6 L33.8,44.8" stroke="${hair}" stroke-width="1.35" fill="none" stroke-linecap="round"/>`,
+      `<path d="M28,39.4 Q32,38.1 36,39.4 M29.5,44.5 Q28.8,49 29.8,52 M32,45 L32,52.8 M34.5,44.5 Q35.2,49 34.2,52" stroke="${hair}" stroke-width="1.35" fill="none" stroke-linecap="round"/>`,
+      `<path d="M25.5,39.2 Q26.5,44.8 32,46.8 Q37.5,44.8 38.5,39.2" stroke="${hair}" stroke-width="1.45" fill="none" stroke-linecap="round" opacity="0.82"/>`,
+      `<path d="M28,39.4 Q32,38.0 36,39.4" stroke="${hair}" stroke-width="1.3" fill="none" stroke-linecap="round"/><path d="M29,44.6 Q32,50.2 35,44.6 Z" fill="${hair}" opacity="0.78"/>`
+    ];
+
+    let eyeSvg = eyes[eyeType];
+    let mouthSvg = isFemale
+      ? `<path d="M29.8,40.6 Q32,42 34.2,40.6" stroke="${mouthStroke}" stroke-width="1.35" fill="none" stroke-linecap="round"/>`
+      : `<path d="M29.5,41 Q32,42.2 34.5,41" stroke="${mouthStroke}" stroke-width="1.1" fill="none" stroke-linecap="round"/>`;
+    let eerieHalo = '';
+
+    if (eerie === 0) {
+      eyeSvg = `<ellipse cx="27.5" cy="32.2" rx="1.8" ry="1.2" fill="#e8e2d0" stroke="#221e1a" stroke-width="0.6"/><line x1="27.5" y1="31.1" x2="27.5" y2="33.3" stroke="#1a1612" stroke-width="0.9"/><ellipse cx="36.5" cy="32.2" rx="1.8" ry="1.2" fill="#e8e2d0" stroke="#221e1a" stroke-width="0.6"/><line x1="36.5" y1="31.1" x2="36.5" y2="33.3" stroke="#1a1612" stroke-width="0.9"/>`;
+      mouthSvg = `<path d="M28.5,40.4 Q32,42 35.5,40.4" stroke="#3a1c18" stroke-width="1.15" fill="none"/><path d="M32,41.3 Q33.2,45 31.8,48.5 L30.3,50.5 M31.8,48.5 L33.5,50.3" stroke="#9e2a2b" stroke-width="1.25" fill="none" stroke-linecap="round"/>`;
+    } else if (eerie === 1) {
+      eyeSvg = `<path d="M25.2,32.6 L29.8,31.2 M38.8,32.6 L34.2,31.2" stroke="#1e1a16" stroke-width="1.35" fill="none" stroke-linecap="round"/><circle cx="27.6" cy="32.4" r="0.9" fill="#1e1a16"/><circle cx="36.4" cy="32.4" r="0.9" fill="#1e1a16"/>`;
+      mouthSvg = `<path d="M24.2,38.8 Q32,45.8 39.8,38.8 Q32,42.2 24.2,38.8 Z" fill="#2c1717" stroke="#1a1210" stroke-width="0.8"/><path d="M26.5,40.2 L37.5,40.2" stroke="#efe9dc" stroke-width="1.2" stroke-dasharray="1.3 0.9"/>`;
+    } else if (eerie === 2) {
+      eerieHalo = `<circle cx="32" cy="35" r="24" fill="#23302c" opacity="0.13"/>`;
+      eyeSvg = `<ellipse cx="27.5" cy="32.4" rx="2.7" ry="2.2" fill="#242926" opacity="0.82"/><ellipse cx="36.5" cy="32.4" rx="2.7" ry="2.2" fill="#242926" opacity="0.82"/><circle cx="27.5" cy="32.4" r="0.65" fill="#dfe8e2"/><circle cx="36.5" cy="32.4" r="0.65" fill="#dfe8e2"/>`;
+      mouthSvg = `<path d="M28.5,41.6 Q32,39.4 35.5,41.6" stroke="#2c3330" stroke-width="1.2" fill="none"/>`;
+    } else if (eerie === 3) {
+      eyeSvg = `<ellipse cx="27.5" cy="32.2" rx="2.2" ry="1.5" fill="#f7f4ec" stroke="#221e1a" stroke-width="0.7"/><circle cx="27.9" cy="31.7" r="0.7" fill="#161310"/><ellipse cx="36.5" cy="32.2" rx="2.2" ry="1.5" fill="#f7f4ec" stroke="#221e1a" stroke-width="0.7"/><circle cx="36.9" cy="31.7" r="0.7" fill="#161310"/>`;
+      mouthSvg = `<path d="M28,41.5 Q32.5,42.5 37.8,38.8" stroke="#3a1c18" stroke-width="1.25" fill="none" stroke-linecap="round"/>`;
+    } else if (eerie === 4) {
+      eerieHalo = `<circle cx="32" cy="34" r="23" fill="#1c1917" opacity="0.14"/>`;
+      eyeSvg = `<circle cx="27.2" cy="32.2" r="1.45" fill="#1a1612"/><circle cx="28.3" cy="32.2" r="0.9" fill="#5e1d1d"/><circle cx="36.2" cy="32.2" r="1.45" fill="#1a1612"/><circle cx="37.3" cy="32.2" r="0.9" fill="#5e1d1d"/>`;
+      mouthSvg = `<path d="M27.5,40.8 Q32,43.2 36.5,40.2" stroke="#2a1d19" stroke-width="1.15" fill="none" stroke-linecap="round"/>`;
+    }
 
     const sideHairSvg = isNomad
-      ? `<path d="M21,24 C18,32 18,41 20,48 M43,24 C46,32 46,41 44,48" stroke="${hair}" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-dasharray="3 1.2"/>`
-      : `<path d="M22,23 C20,28 21,35 22,38 M42,23 C44,28 43,35 42,38" stroke="${hair}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`;
+      ? (isFemale
+          ? `<path d="M21,24 C17,33 17,44 19,52 M43,24 C47,33 47,44 45,52" stroke="${hair}" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-dasharray="3.2 1.1"/><circle cx="19" cy="52" r="1.6" fill="${col}"/><circle cx="45" cy="52" r="1.6" fill="${col}"/>`
+          : `<path d="M21,24 C18,32 18,41 20,48 M43,24 C46,32 46,41 44,48" stroke="${hair}" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-dasharray="3 1.2"/>`)
+      : (isFemale
+          ? `<path d="M22,23 C19.5,29 20,39 21.5,45 M42,23 C44.5,29 44,39 42.5,45" stroke="${hair}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`
+          : `<path d="M22,23 C20,28 21,35 22,38 M42,23 C44,28 43,35 42,38" stroke="${hair}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`);
 
     return `
       <rect x="0" y="0" width="64" height="64" rx="11" fill="${eerie === 2 ? '#eaede8' : '#f6f1e6'}"/>
@@ -348,13 +565,24 @@ window.LGZ = window.LGZ || {};
     `;
   }
 
-  function renderSvg(seed, role, factionColor, size, culture, hobby, rankIdx, isElder) {
+  function renderSvg(seed, role, factionColor, size, culture, hobby, rankIdx, isElder, extra) {
     const sz = size || 64;
-    return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}" xmlns="http://www.w3.org/2000/svg" style="display:block;border-radius:11px;flex-shrink:0;">${buildInnerSvg(seed, role, factionColor, culture, hobby, rankIdx, isElder)}</svg>`;
+    return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}" xmlns="http://www.w3.org/2000/svg" style="display:block;border-radius:11px;flex-shrink:0;">${buildInnerSvg(seed, role, factionColor, culture, hobby, rankIdx, isElder, extra)}</svg>`;
+  }
+
+  function renderTalentSvg(t, factionColor, size, roleOverride, extraOverride) {
+    if (!t) return renderSvg(101, roleOverride || 'envoy', factionColor, size);
+    const role = roleOverride || (t.isSuzerain ? 'suzerain' : (t.isMonarch ? 'monarch' : (t.role || 'envoy')));
+    const extra = Object.assign({ gender: t.gender, easterEgg: t.easterEgg }, extraOverride || {});
+    if ((t.isEerie || t.eerie) && !extra.easterEgg && (extra.forceEerie === undefined || extra.forceEerie === null)) {
+      extra.forceEerie = ((t.seed !== undefined && t.seed !== null) ? t.seed : 101) % 5;
+    }
+    const isElder = (extraOverride && extraOverride.isElder !== undefined) ? !!extraOverride.isElder : ((t.age || 0) >= 58);
+    return renderSvg(t.seed, role, factionColor, size, t.culture, t.hobby, t.rankIdx, isElder, extra);
   }
 
   // Ink-wash woodblock event banner compositing the character's portrait with cause-of-death motifs
-  function renderDeathSceneSvg(seed, role, factionColor, cause, culture) {
+  function renderDeathSceneSvg(seed, role, factionColor, cause, culture, extra) {
     const col = factionColor || '#a8382e';
     let bg = '#efeae0';
     let motif = '';
@@ -389,8 +617,8 @@ window.LGZ = window.LGZ || {};
         <path d="M130,52 Q150,24 176,34 Q196,18 214,32" stroke="#a8382e" stroke-width="6" opacity="0.16" fill="none" stroke-linecap="round"/>
         <circle cx="145" cy="36" r="2" fill="#a8382e" opacity="0.5"/><circle cx="182" cy="44" r="1.8" fill="#a8382e" opacity="0.45"/>
       `;
-    } else if (cause === 'assassinate') {
-      stamp = '折節';
+    } else if (cause === 'assassinate' || cause === 'coup') {
+      stamp = cause === 'coup' ? '遇弒' : '折節';
       bg = '#ede6df';
       motif = `
         <circle cx="194" cy="68" r="18" fill="none" stroke="#5c4d3e" stroke-width="2.2" opacity="0.75"/>
@@ -400,6 +628,16 @@ window.LGZ = window.LGZ || {};
         <line x1="152" y1="51" x2="174" y2="28" stroke="#5c462e" stroke-width="2.4" stroke-linecap="round"/>
         <circle cx="166" cy="36" r="3.4" fill="${col}"/>
         <circle cx="150" cy="54" r="5" fill="#a8382e" opacity="0.24"/>
+      `;
+    } else if (cause === 'eerie_summit') {
+      stamp = '殿殞';
+      bg = '#e3ebe6';
+      motif = `
+        <circle cx="176" cy="52" r="28" fill="#2d594a" opacity="0.14"/>
+        <path d="M124,84 Q158,64 196,76 Q216,66 232,74" stroke="#3c6658" stroke-width="3" opacity="0.32" fill="none"/>
+        <path d="M168,80 L172,42 L176,80 Z" fill="#32473f" opacity="0.55"/>
+        <ellipse cx="172" cy="36" rx="4" ry="7" fill="#7fd4a8" opacity="0.65"/>
+        <ellipse cx="172" cy="37" rx="1.8" ry="3.5" fill="#e8fff2" opacity="0.9"/>
       `;
     } else {
       stamp = '崩逝';
@@ -412,17 +650,19 @@ window.LGZ = window.LGZ || {};
       `;
     }
 
+    const dRankIdx = (extra && extra.rankIdx !== undefined && extra.rankIdx !== null) ? extra.rankIdx : 2;
+    const dIsElder = (extra && extra.isElder !== undefined) ? !!extra.isElder : (cause === 'old_age');
     return `<svg viewBox="0 0 240 104" width="100%" height="104" xmlns="http://www.w3.org/2000/svg" style="display:block;border-radius:12px;border:1px solid rgba(120,106,86,0.24);background:${bg};">
       <rect x="0" y="0" width="240" height="104" rx="12" fill="${bg}"/>
       ${motif}
       <g opacity="0.88">
-        <svg x="14" y="16" width="72" height="72" viewBox="0 0 64 64">${buildInnerSvg(seed, role, col, culture)}</svg>
+        <svg x="14" y="16" width="72" height="72" viewBox="0 0 64 64">${buildInnerSvg(seed, role, col, culture, null, dRankIdx, dIsElder, extra)}</svg>
       </g>
       <rect x="14" y="16" width="72" height="72" rx="12" fill="#2c2620" opacity="0.12"/>
-      <rect x="200" y="10" width="30" height="16" rx="4" fill="#8c231a" opacity="0.82"/>
+      <rect x="200" y="10" width="30" height="16" rx="4" fill="${cause === 'eerie_summit' ? '#254d40' : '#8c231a'}" opacity="0.86"/>
       <text x="215" y="21" text-anchor="middle" font-size="9" font-weight="700" fill="#fffaf2" font-family="Noto Serif TC, serif">${stamp}</text>
     </svg>`;
   }
 
-  LGZ.Portraits = { renderSvg, renderDeathSceneSvg, getTemperament, getEerieType };
+  LGZ.Portraits = { renderSvg, renderTalentSvg, renderDeathSceneSvg, getTemperament, getEerieType };
 })();

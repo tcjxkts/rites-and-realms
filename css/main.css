@@ -8,6 +8,7 @@ html, body {
   user-select: none; -webkit-user-select: none;
   -webkit-touch-callout: none;
 }
+.hidden { display: none !important; }
 
 .liquid-glass, .glass-panel {
   background: var(--glass-bg);
@@ -515,7 +516,7 @@ html, body {
 /* ==================== CONTEXTUAL FLOATING POPOVER ==================== */
 #ctx-popover {
   position: absolute; z-index: 24;
-  width: 332px; max-height: min(72vh, 540px);
+  width: min(332px, calc(100vw - 20px)); max-height: min(72vh, 540px);
   border-radius: 16px; padding: 11px 13px;
   display: flex; flex-direction: column; gap: 8px;
   overflow-y: auto;
@@ -724,9 +725,26 @@ html, body {
   padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--glass-border-subtle);
 }
 .modal-head h3 { font-size: 16px; letter-spacing: 2px; color: var(--ink-primary); }
+.sys-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.sys-sec-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: var(--ink-muted);
+  padding-left: 2px;
+}
 .sys-pref-row {
   background: rgba(255, 255, 255, 0.48); border: 1px solid rgba(120, 106, 86, 0.16);
-  border-radius: 10px; padding: 8px 11px; margin-bottom: 11px;
+  border-radius: 10px; padding: 8px 11px;
+}
+.save-slot.is-auto {
+  background: rgba(249, 242, 224, 0.72);
+  border-color: rgba(181, 128, 36, 0.34);
 }
 .toggle-lbl {
   display: flex; align-items: center; gap: 7px; font-size: 11.5px;
@@ -883,6 +901,16 @@ html, body {
   color: #7a5210; font-weight: 700;
 }
 #btn-summit-entry.hidden { display: none; }
+.royal-seal-emblem {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 17px; height: 17px; border-radius: 4px;
+  font-family: var(--serif); font-size: 10.5px; font-weight: 800; line-height: 1;
+  color: #fff8e6;
+  background: linear-gradient(155deg, #c7932c 0%, #8f6214 100%);
+  border: 1px solid rgba(255, 240, 198, 0.72);
+  box-shadow: 0 0 0 1px rgba(122, 82, 16, 0.55), inset 0 1px 0 rgba(255, 250, 232, 0.35);
+  flex-shrink: 0;
+}
 
 /* ==================== v1.1 PORTRAITS, ENVOY PROFILE CARDS & SPEECH BUBBLES ==================== */
 .envoy-profile { display: flex; gap: 11px; align-items: flex-start; }
@@ -939,7 +967,7 @@ html, body {
 }
 .talent-card:hover { background: #fff; border-color: rgba(154, 118, 50, 0.48); }
 #trait-tooltip {
-  position: fixed; z-index: 95; pointer-events: none;
+  position: fixed; z-index: 9999; pointer-events: none;
   max-width: 240px; padding: 7px 10px; border-radius: 10px;
   font-size: 11px; line-height: 1.5; color: var(--ink-primary);
   box-shadow: 0 10px 28px rgba(32, 26, 20, 0.22);
@@ -1335,7 +1363,97 @@ html, body {
   background: #b58024; box-shadow: 0 0 0 2px rgba(255, 250, 240, 0.9);
 }
 
-/* Battle Viewer Modal (上圖下文) */
+/* Battle Viewer Modal (上主帥加成・中三拍戰陣・下逐回合流水) */
+.battle-cmd-banner {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: 8px;
+  padding: 8px 10px; margin-bottom: 8px; border-radius: 11px;
+  background: rgba(255, 253, 248, 0.78); border: 1px solid rgba(120, 106, 86, 0.22);
+}
+.bcmd-side {
+  display: flex; flex-direction: column; gap: 5px; min-width: 0;
+}
+.bcmd-side.def { align-items: flex-end; text-align: right; }
+.bcmd-head {
+  display: flex; align-items: center; gap: 8px; min-width: 0; width: 100%;
+}
+.bcmd-side.def .bcmd-head { flex-direction: row-reverse; }
+.bcmd-portrait-wrap {
+  position: relative; flex-shrink: 0; line-height: 0;
+}
+.bcmd-portrait-wrap.is-fallen svg {
+  filter: grayscale(0.88) brightness(0.82);
+}
+.bcmd-fallen-seal {
+  position: absolute; right: -3px; bottom: -3px;
+  padding: 1px 4px; border-radius: 4px; font-size: 9px; font-weight: 800;
+  background: var(--cinnabar); color: #fffaf2; line-height: 1.2;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); pointer-events: none;
+}
+.bcmd-crest {
+  width: 42px; height: 42px; border-radius: 9px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 800; color: #fffaf2;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+}
+.bcmd-meta { min-width: 0; flex: 1; }
+.bcmd-name {
+  font-size: 12.5px; font-weight: 700; color: var(--ink-primary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.bcmd-role {
+  font-size: 10.5px; color: var(--ink-muted); margin-top: 1px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.bcmd-mods {
+  display: flex; flex-wrap: wrap; gap: 4px;
+}
+.bcmd-side.def .bcmd-mods { justify-content: flex-end; }
+.bcmd-pill {
+  font-size: 10px; line-height: 1.3; padding: 1px 6px; border-radius: 5px;
+  background: rgba(120, 106, 86, 0.10); color: var(--ink-secondary);
+  border: 1px solid rgba(120, 106, 86, 0.22); cursor: default;
+}
+.bcmd-pill.buff {
+  background: rgba(47, 125, 91, 0.11); color: #1f5c41;
+  border-color: rgba(47, 125, 91, 0.30);
+}
+.bcmd-pill.gold {
+  background: rgba(181, 128, 36, 0.13); color: #7d5410;
+  border-color: rgba(181, 128, 36, 0.36);
+}
+.bcmd-pill.warn {
+  background: rgba(168, 56, 46, 0.11); color: var(--cinnabar);
+  border-color: rgba(168, 56, 46, 0.32);
+}
+.bcmd-casualty {
+  font-size: 10px; color: var(--cinnabar); font-weight: 600;
+}
+.bcmd-vs-col {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+}
+
+/* Custom Save Naming & Overwrite Confirm */
+.save-name-bar {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+  padding: 6px 8px; border-radius: 9px;
+  background: rgba(255, 253, 248, 0.72); border: 1px solid rgba(120, 106, 86, 0.22);
+}
+.save-name-bar label {
+  font-size: 11.5px; font-weight: 700; color: var(--ink-secondary); white-space: nowrap;
+}
+.save-name-input {
+  flex: 1; min-width: 0; font-family: var(--serif); font-size: 12px;
+  padding: 4px 8px; border-radius: 6px;
+  border: 1px solid rgba(120, 106, 86, 0.30); background: rgba(255, 255, 255, 0.9);
+  color: var(--ink-primary); outline: none;
+}
+.save-name-input:focus { border-color: var(--jade); }
+.save-confirm-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(168, 56, 46, 0.32);
+  font-size: 11px; color: var(--cinnabar); width: 100%;
+}
+
 .battle-viz-wrap {
   background: linear-gradient(180deg, rgba(249, 246, 238, 0.92), rgba(240, 235, 223, 0.96));
   border: 1px solid rgba(120, 106, 86, 0.24); border-radius: 11px;
@@ -1500,7 +1618,7 @@ html, body {
 .envoy-pick-impact.safe { background: rgba(47, 125, 91, 0.12); color: #1f5c41; }
 .envoy-pick-impact.loss { background: rgba(168, 56, 46, 0.12); color: #8c231a; }
 .gov-drawer-body {
-  flex: 1; min-height: 0; overflow-y: auto; padding-right: 3px;
+  flex: 1; min-height: 0; overflow-y: auto; padding: 3px 4px 4px 3px;
 }
 
 /* Bottom-Right Lens Color Legend Strip (Plan B) */
@@ -1632,6 +1750,9 @@ html, body {
   display: inline-flex; align-items: center; justify-content: center;
   padding: 1px 6px; border-radius: 6px; font-size: 10.5px; font-weight: 700;
   border: 1px solid transparent; line-height: 1.35; vertical-align: middle;
+}
+.rank-badge[data-tname], .mood-badge[data-tname], .ctx-badge[data-tname], .tal-renown-tier[data-tname] {
+  cursor: help;
 }
 .tal-action-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
@@ -1814,4 +1935,643 @@ html, body {
 .trait-pill.unassigned.dom-nat .tp-dom   { background: #b07d24; }
 .trait-pill.unassigned.dom-flaw  { background: rgba(120, 48, 48, 0.14); border-color: rgba(140, 48, 48, 0.42); color: #7a2222; }
 .trait-pill.unassigned.dom-flaw .tp-dom  { background: #7a2222; }
+
+/* ==========================================================================
+   v1.5.0 POLISH RELEASE STYLES
+   - Unified Semantic Building/Tile Border Colors
+   - Collapsed Bottom-Right Map Control Cluster & 2x3 Glass Popover
+   - Royal Summit (玄墨鎏金) & Liaozhai Eerie Summit (聊齋幽饗) Themes
+   - Year-End Grand Court (歲末大朝), 30d Pending Badges, Player Swatches, Grain Alerts
+   ========================================================================== */
+
+/* 1. Unified Semantic Building & Tile Border Colors */
+.route-tile.route-agri  { border-color: rgba(47, 125, 91, 0.56);  background: rgba(47, 125, 91, 0.08); }
+.route-tile.route-civic { border-color: rgba(184, 130, 36, 0.58); background: rgba(184, 130, 36, 0.09); }
+.route-tile.route-mil   { border-color: rgba(168, 56, 46, 0.56);  background: rgba(168, 56, 46, 0.08); }
+.route-tile.route-edu   { border-color: rgba(44, 102, 148, 0.56); background: rgba(44, 102, 148, 0.08); }
+.route-tile.route-agri  .rt-glyph { background: #2f7d5b; }
+.route-tile.route-civic .rt-glyph { background: #b88224; }
+.route-tile.route-mil   .rt-glyph { background: #a8382e; }
+.route-tile.route-edu   .rt-glyph { background: #2c6694; }
+.route-tile.route-promote {
+  border-color: rgba(110, 69, 133, 0.62);
+  background: rgba(110, 69, 133, 0.09);
+}
+.route-tile.route-promote .rt-glyph { background: #6e4585; }
+.route-tile.empty {
+  border-style: dashed;
+  border-color: #bfb6a5;
+  background: rgba(255, 255, 255, 0.36);
+}
+.route-grid.build-picker .route-tile.route-civic { border-left-color: #b88224; }
+.route-grid.build-picker .route-tile.route-promote { border-left-color: #6e4585; }
+
+/* Famous City double-line frame & Capital dark ink + gilded inner trim */
+.city-card-famous {
+  border: 3px double rgba(184, 130, 36, 0.72) !important;
+  box-shadow: inset 0 0 0 1px rgba(184, 130, 36, 0.28);
+}
+.city-card-capital {
+  border: 1.5px solid #2d261e !important;
+  box-shadow: inset 0 0 0 1.5px rgba(200, 146, 42, 0.65);
+}
+
+/* 2. Unified Collapsed Bottom-Right Map Control Cluster (All Devices) */
+#map-ctrl-cluster {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 22;
+  display: flex;
+  align-items: flex-end;
+  gap: 7px;
+  pointer-events: none;
+}
+#map-ctrl-cluster > * { pointer-events: auto; }
+
+#lens-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+#btn-lens-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 11px;
+  border: 1px solid rgba(120, 106, 86, 0.28);
+  background: rgba(250, 246, 238, 0.88);
+  color: var(--ink-primary);
+  font-family: var(--serif);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(32, 26, 20, 0.14);
+  transition: all 0.14s ease;
+  white-space: nowrap;
+}
+#btn-lens-toggle:hover,
+#btn-lens-toggle.open {
+  background: rgba(255, 252, 246, 0.98);
+  border-color: rgba(184, 130, 36, 0.6);
+  color: #5c3d0e;
+}
+#btn-lens-toggle .lens-caret {
+  font-size: 9px;
+  opacity: 0.72;
+  transition: transform 0.16s ease;
+}
+#btn-lens-toggle.open .lens-caret { transform: rotate(180deg); }
+
+#lens-popover {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  right: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(64px, 1fr));
+  gap: 4px;
+  padding: 6px;
+  border-radius: 13px;
+  box-shadow: 0 12px 30px rgba(28, 22, 16, 0.22);
+  z-index: 25;
+}
+#lens-popover.hidden { display: none; }
+#lens-popover .lens-btn {
+  text-align: center;
+  padding: 7px 8px;
+  min-height: 34px;
+}
+
+#map-ctrl-cluster .map-zoom-ctrls {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#lens-legend {
+  right: 12px;
+  bottom: 118px;
+  max-width: min(320px, calc(100vw - 24px));
+}
+
+/* 3. Setup Nations Slider & Nation Identity Row */
+.nations-slider-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(255, 252, 245, 0.72);
+  border: 1px solid rgba(120, 106, 86, 0.22);
+}
+.nations-slider {
+  flex: 1 1 auto;
+  accent-color: var(--ink-primary);
+  cursor: pointer;
+  height: 4px;
+}
+.nations-slider:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.nations-val-badge {
+  flex: 0 0 auto;
+  min-width: 38px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  background: rgba(45, 38, 30, 0.08);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.nation-identity-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: nowrap;
+}
+.color-cycle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(120, 106, 86, 0.28);
+  background: rgba(255, 252, 245, 0.82);
+  color: var(--ink-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+  white-space: nowrap;
+}
+.color-cycle-btn:hover {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(120, 106, 86, 0.5);
+}
+.color-cycle-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 1px rgba(45, 38, 30, 0.28);
+  flex: 0 0 auto;
+}
+.color-swatch-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.color-swatch-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 1px 4px rgba(30, 24, 18, 0.25);
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+  position: relative;
+}
+.color-swatch-btn:hover { transform: scale(1.12); }
+.color-swatch-btn.active {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2px #2d261e, 0 2px 8px rgba(30, 24, 18, 0.35);
+}
+
+/* 4. 30-Day Collapsible Pending Action Badges */
+#pending-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.pending-badge-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(184, 130, 36, 0.58);
+  background: rgba(255, 248, 230, 0.92);
+  color: #6b4208;
+  font-family: var(--serif);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(32, 26, 20, 0.14);
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+.pending-badge-btn:hover { background: #fff9e6; transform: translateY(-1px); }
+.pending-badge-btn.urgent {
+  border-color: rgba(168, 56, 46, 0.65);
+  background: rgba(255, 240, 238, 0.94);
+  color: #8c231a;
+}
+.pending-badge-btn .pb-days {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(120, 90, 40, 0.14);
+}
+
+/* 5. Grain HUD Alert States (Yellow / Red) */
+#pill-grain.grain-yellow {
+  background: rgba(214, 158, 32, 0.18);
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px rgba(184, 130, 36, 0.55);
+}
+#pill-grain.grain-yellow .val, #pill-grain.grain-yellow .lbl { color: #8c5a08; }
+#pill-grain.grain-red {
+  background: rgba(180, 48, 40, 0.18);
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px rgba(168, 56, 46, 0.68);
+  animation: grainPulseRed 1.5s infinite ease-in-out;
+}
+#pill-grain.grain-red .val, #pill-grain.grain-red .lbl { color: #9c1f16; font-weight: 700; }
+@keyframes grainPulseRed {
+  0%, 100% { box-shadow: inset 0 0 0 1px rgba(168, 56, 46, 0.65); }
+  50% { box-shadow: inset 0 0 0 2px rgba(196, 42, 32, 0.95); }
+}
+
+/* 6. Royal Summit (宣紙鎏金) & Liaozhai Eerie Summit (聊齋幽饗) Themes */
+#summit-modal .modal-card.summit-royal {
+  background: linear-gradient(165deg, rgba(252, 248, 240, 0.97), rgba(244, 236, 220, 0.97));
+  border: 1.5px solid rgba(184, 130, 36, 0.62);
+  color: var(--ink-primary);
+  box-shadow: 0 18px 46px rgba(32, 24, 16, 0.24), inset 0 0 0 1px rgba(212, 166, 74, 0.28);
+}
+#summit-modal .modal-card.summit-royal .modal-head h3 { color: #7a4e0c; letter-spacing: 2px; }
+
+#summit-modal .modal-card.summit-eerie {
+  background: radial-gradient(circle at 50% 0%, rgba(28, 52, 46, 0.96), rgba(16, 24, 24, 0.98));
+  border: 1.5px solid rgba(114, 184, 158, 0.52);
+  color: #dcebe3;
+  box-shadow: 0 22px 58px rgba(4, 12, 10, 0.72), inset 0 0 32px rgba(84, 156, 130, 0.14);
+}
+#summit-modal .modal-card.summit-eerie .modal-head h3 { color: #9ce0c4; letter-spacing: 2px; }
+#summit-modal .modal-card.summit-eerie .summit-step {
+  background: rgba(114, 184, 158, 0.08);
+  color: rgba(206, 232, 220, 0.56);
+  border-color: rgba(114, 184, 158, 0.22);
+}
+#summit-modal .modal-card.summit-eerie .summit-step.active {
+  background: rgba(94, 168, 140, 0.24);
+  color: #c4f5e0;
+  border-color: rgba(132, 212, 180, 0.65);
+}
+#summit-modal .modal-card.summit-eerie .dip-card,
+#summit-modal .modal-card.summit-eerie .emperor-throne,
+#summit-modal .modal-card.summit-eerie .sacrificial-box,
+#summit-modal .modal-card.summit-eerie .banquet-card {
+  background: rgba(18, 34, 30, 0.78);
+  border-color: rgba(114, 184, 158, 0.34);
+  color: #dcebe3;
+}
+#summit-modal .modal-card.summit-eerie .poem-btn,
+#summit-modal .modal-card.summit-eerie .tribute-card,
+#summit-modal .modal-card.summit-eerie .banquet-choice-btn,
+#summit-modal .modal-card.summit-eerie .speech-bubble {
+  background: rgba(18, 34, 30, 0.82);
+  border-color: rgba(114, 184, 158, 0.34);
+  color: #dcebe3;
+}
+#summit-modal .modal-card.summit-eerie .banquet-choice-btn strong,
+#summit-modal .modal-card.summit-eerie .speech-who {
+  color: #c8f0df !important;
+}
+#summit-modal .modal-card.summit-eerie .banquet-choice-btn span {
+  color: rgba(210, 235, 224, 0.82) !important;
+}
+#summit-modal .modal-card.summit-eerie .poem-btn:hover,
+#summit-modal .modal-card.summit-eerie .banquet-choice-btn:not(:disabled):hover {
+  background: rgba(44, 82, 70, 0.88);
+  border-color: #9ce0c4;
+}
+
+.summit-champ-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-family: var(--serif);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  background: rgba(184, 130, 36, 0.14);
+  color: #8c231a;
+  border: 1px solid rgba(168, 56, 46, 0.56);
+  box-shadow: inset 0 0 0 1px rgba(184, 130, 36, 0.32);
+}
+.summit-death-stamp {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-family: var(--serif);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  border: 1px solid rgba(168, 56, 46, 0.65);
+  color: #8c231a;
+  background: rgba(168, 56, 46, 0.12);
+}
+#summit-modal .modal-card.summit-eerie .summit-death-stamp {
+  color: #f28b82;
+  background: rgba(140, 28, 22, 0.32);
+}
+
+.mood-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.4px;
+  border: 1px solid currentColor;
+}
+.mood-badge.mood-steady {
+  color: var(--ink-muted);
+  background: transparent;
+  border-color: transparent;
+  font-weight: 500;
+  padding: 1px 2px;
+}
+.tal-renown-tier {
+  color: var(--ink-secondary);
+}
+.tal-renown-tier.is-ready {
+  color: #8a5a08;
+  font-weight: 700;
+}
+
+/* 7. Year-End Grand Court Modal (歲末大朝) */
+.court-decree-card {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(154, 118, 50, 0.34);
+  background: rgba(255, 252, 245, 0.84);
+  cursor: pointer;
+  font-family: var(--serif);
+  transition: all 0.14s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.court-decree-card:hover {
+  background: #fffdf8;
+  border-color: rgba(184, 130, 36, 0.75);
+  transform: translateY(-1px);
+}
+.court-decree-card .cd-hd { font-size: 13px; font-weight: 700; color: var(--ink-primary); }
+.court-decree-card .cd-ds { font-size: 11.5px; color: var(--ink-secondary); line-height: 1.5; }
+
+.yec-hall {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 11px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 250, 238, 0.92) 0%, rgba(246, 239, 224, 0.78) 100%);
+  border: 1.5px solid rgba(154, 118, 50, 0.34);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+.yec-throne {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed rgba(154, 118, 50, 0.28);
+}
+.yec-throne-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.yec-throne-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+.yec-throne-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 11px;
+  color: var(--ink-secondary);
+}
+.yec-courtiers-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  padding: 0 2px;
+}
+.yec-courtiers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+  max-height: 215px;
+  overflow-y: auto;
+  padding: 2px 2px 4px;
+}
+.yec-courtier {
+  position: relative;
+  width: 84px;
+  padding: 6px 4px 5px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(120, 106, 86, 0.24);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.yec-courtier:hover {
+  transform: translateY(-2px);
+  border-color: rgba(181, 128, 36, 0.65);
+  background: rgba(255, 253, 246, 0.96);
+  box-shadow: 0 3px 8px rgba(80, 62, 32, 0.12);
+}
+.yec-courtier.is-speaker {
+  border: 1.5px solid rgba(184, 130, 36, 0.88);
+  background: linear-gradient(180deg, rgba(255, 249, 230, 0.98) 0%, rgba(255, 243, 210, 0.9) 100%);
+  box-shadow: 0 3px 10px rgba(184, 130, 36, 0.22);
+  transform: translateY(-2px);
+}
+.yec-courtier.is-eligible {
+  border: 1.5px solid rgba(184, 130, 36, 0.78);
+  background: rgba(255, 250, 234, 0.94);
+}
+.yec-courtier.is-resent {
+  border-color: rgba(176, 62, 52, 0.52);
+  background: rgba(255, 244, 242, 0.82);
+}
+.yec-courtier-tag {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.45;
+  pointer-events: none;
+}
+.yec-courtier-tag.tag-gold { background: rgba(184, 130, 36, 0.2); color: #7a5210; }
+.yec-courtier-tag.tag-red { background: rgba(176, 62, 52, 0.16); color: var(--cinnabar); }
+.yec-courtier-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-primary);
+  line-height: 1.25;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yec-courtier-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  max-width: 100%;
+  font-size: 9.5px;
+  color: var(--ink-muted);
+  line-height: 1.2;
+}
+.yec-courtier-meta .rank-badge {
+  font-size: 8.5px;
+  padding: 0 3px;
+  line-height: 1.35;
+}
+.yec-courtier-role {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 48px;
+}
+
+/* Scenario Difficulty Micro-Badges & Guide Tabs */
+.scen-diff {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  vertical-align: middle;
+}
+.scen-diff.easy { background: rgba(47, 125, 91, 0.16); color: #1f5e42; }
+.scen-diff.mid  { background: rgba(181, 128, 36, 0.18); color: #7a5210; }
+.scen-diff.hard { background: rgba(168, 56, 46, 0.16); color: #8c2218; }
+.opt-btn.active .scen-diff { background: rgba(255, 250, 240, 0.24); color: #fffaf0; }
+
+.guide-tabs {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-bottom: 11px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(154, 134, 102, 0.22);
+}
+.guide-tab-btn {
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(154, 134, 102, 0.28);
+  background: rgba(255, 252, 245, 0.6);
+  color: var(--ink-secondary);
+  font-family: var(--serif);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.guide-tab-btn:hover { background: rgba(255, 252, 245, 0.92); color: var(--ink-primary); }
+.guide-tab-btn.active {
+  background: var(--ink-primary);
+  border-color: var(--ink-primary);
+  color: #fffaf0;
+}
+.guide-pane { display: none; flex-direction: column; gap: 10px; }
+.guide-pane.active { display: flex; }
+
+/* Elevated Royal Court (大Ｏ王廷) Diplomacy Card */
+.suz-sec-lbl {
+  color: #7a5210 !important;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.dip-card.suz-card {
+  background: linear-gradient(135deg, rgba(252, 245, 224, 0.94), rgba(245, 234, 202, 0.88));
+  border: 1.5px solid rgba(176, 126, 38, 0.58);
+  box-shadow: 0 3px 12px rgba(138, 90, 24, 0.14), inset 0 0 0 1px rgba(255, 250, 232, 0.72);
+  padding: 11px 13px;
+}
+.suz-card-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.suz-portrait-col {
+  flex: 0 0 auto;
+}
+.suz-info-col {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.suz-seal-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #9e691e, #7a4c0e);
+  color: #fff8e6;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+.suz-court-name {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #4d3008;
+  letter-spacing: 0.8px;
+}
+.suz-meta-line {
+  font-size: 11.5px;
+  color: #6b5432;
+  line-height: 1.45;
+}
+.status-chip.suz-chip {
+  background: rgba(181, 128, 36, 0.20);
+  color: #6e460c;
+  border-color: rgba(176, 126, 38, 0.52);
+  font-weight: 700;
+}
+
+
 

@@ -8,7 +8,15 @@ window.LGZ = window.LGZ || {};
   let nextAllianceId = 1;
 
   function syncIds(state) {
-    for (const e of (state.envoys || [])) if (e.id >= nextEnvoyId) nextEnvoyId = e.id + 1;
+    for (const e of (state.envoys || [])) {
+      if (e.id >= nextEnvoyId) nextEnvoyId = e.id + 1;
+      if (e.personId && e.personId < 50000 && e.personId >= nextEnvoyId) nextEnvoyId = e.personId + 1;
+    }
+    for (const list of Object.values(state.envoyRoster || {})) {
+      for (const p of (list || [])) {
+        if (p && p.id && p.id < 50000 && p.id >= nextEnvoyId) nextEnvoyId = p.id + 1;
+      }
+    }
     for (const c of (state.caravans || [])) if (c.id >= nextCaravanId) nextCaravanId = c.id + 1;
     for (const a of (state.alliances || [])) if (a.id >= nextAllianceId) nextAllianceId = a.id + 1;
   }
@@ -54,7 +62,9 @@ window.LGZ = window.LGZ || {};
       if (other.id === newId) continue;
       const key = pairKey(newId, other.id);
       if (!state.diplomacy[key]) {
-        const isVas = !!(newNat && !newNat.isPromotedMinor && !other.isPromotedMinor && ((newNat.isSuzerain && !other.isBarbarian) || (other.isSuzerain && !newNat.isBarbarian)));
+        const isNewMinor = !!(newNat && (newNat.isMinorAwakened || newNat.isPromotedMinor));
+        const isOtherMinor = !!(other && (other.isMinorAwakened || other.isPromotedMinor));
+        const isVas = !!(newNat && !isNewMinor && !isOtherMinor && ((newNat.isSuzerain && !other.isBarbarian) || (other.isSuzerain && !newNat.isBarbarian)));
         state.diplomacy[key] = {
           a: Math.min(newId, other.id), b: Math.max(newId, other.id),
           rel: 0, atWar: false, vassal: isVas, truceRem: 0,
@@ -237,7 +247,13 @@ window.LGZ = window.LGZ || {};
   }
 
   function adjustRitualLaw(state, delta, onEvent, reason) {
-    const d = Math.round(delta || 0);
+    let raw = delta || 0;
+    if (raw < 0) {
+      const pace = state.ritualPace || 'standard';
+      const paceMul = pace === 'slow' ? 0.5 : (pace === 'fast' ? 1.5 : 1.0);
+      raw = Math.min(-1, Math.round(raw * paceMul));
+    }
+    const d = Math.round(raw);
     if (!d) return;
     const prev = state.ritualLaw !== undefined ? state.ritualLaw : 50;
     state.ritualLaw = Math.max(0, Math.min(100, Math.round(prev + d)));
@@ -321,7 +337,7 @@ window.LGZ = window.LGZ || {};
       marchDir: ed.a === nat.capitalId ? 1 : -1,
       marchT: ed.a === nat.capitalId ? 0 : 1,
       state: 'traveling', // 'traveling' | 'stationed' | 'returning'
-      mission: mission || 'trade', // 'trade' | 'spy'
+      mission: mission || 'trade', // 'trade' | 'grain' | 'spy'
       networkDepth: 1,
       networkProg: 0,
       caravanTimer: 2,
@@ -330,7 +346,7 @@ window.LGZ = window.LGZ || {};
     state.envoys.push(envoy);
     addEnvoyLog(state, nationId, chosen.id, `奉命出使${targetNat.name}${envoy.mission === 'summit' ? '赴朝饗' : (envoy.mission === 'peace' ? '議和' : '')}`);
     if (nationId === state.playerNationId && onEvent) {
-      const mLbl = envoy.mission === 'spy' ? '暗樁諜報' : (envoy.mission === 'peace' ? '議和特使' : (envoy.mission === 'summit' ? '赴朝饗' : '通商'));
+      const mLbl = envoy.mission === 'spy' ? '暗樁諜報' : (envoy.mission === 'grain' ? '糴糧' : (envoy.mission === 'peace' ? '議和特使' : (envoy.mission === 'summit' ? '赴朝饗' : '通商')));
       onEvent({
         title: `派遣使節前往${targetNat.name}都城（${mLbl}）`,
         severity: 'world', nodeId: nat.capitalId, nationId
@@ -348,7 +364,8 @@ window.LGZ = window.LGZ || {};
     if (atWar && mission !== 'peace') return false;
 
     // Cleanly sever old network & caravans
-    if (envoy.mission === 'spy') recordSpyIntel(state, envoy.nationId, envoy.targetNationId, envoy.networkDepth);
+    const isDualR = !!(LGZ.Talents && LGZ.Talents.getEnvoyMods(state, envoy).dualTradeSpy);
+    if (envoy.mission === 'spy' || isDualR) recordSpyIntel(state, envoy.nationId, envoy.targetNationId, envoy.networkDepth);
     state.caravans = state.caravans.filter(c => c.envoyId !== envoy.id);
 
     const fromNodeId = envoy.targetNodeId !== null ? envoy.targetNodeId : envoy.nodeId;
@@ -389,13 +406,13 @@ window.LGZ = window.LGZ || {};
       return;
     }
     if (resetNetworks) {
-      if (envoy.mission === 'trade') {
-        envoy.networkDepth = 1;
-        envoy.networkProg = 0;
-      } else {
+      const isDual = !!(LGZ.Talents && LGZ.Talents.getEnvoyMods(state, envoy).dualTradeSpy);
+      if (envoy.mission === 'spy' || isDual) {
         // Freeze spy intel on war/recall into slow decay cache
         recordSpyIntel(state, envoy.nationId, envoy.targetNationId, envoy.networkDepth);
       }
+      envoy.networkDepth = 1;
+      envoy.networkProg = 0;
     }
     state.caravans = state.caravans.filter(c => c.envoyId !== envoy.id);
 
@@ -429,9 +446,61 @@ window.LGZ = window.LGZ || {};
     viewer.spyCache[targetId] = { depth, decayTimer: 45 };
   }
 
+  function getNationFarmLevelSum(state, nationId) {
+    let sum = 0;
+    for (const n of (state.nodes || [])) {
+      if (n.ownerId !== nationId || n.level <= 0) continue;
+      for (const b of (n.buildings || [])) {
+        if (b.type === 'farm') sum += (b.level || 0);
+      }
+    }
+    return sum;
+  }
+
+  function estimateEnvoyYield(state, envoy, depthOverride) {
+    if (!envoy) return { tradeGold: 0, grainAmount: 0, farmSum: 0, capSum: 0, depth: 1, isTriMode: false };
+    const homeNat = state.nations[envoy.nationId];
+    const targNat = state.nations[envoy.targetNationId];
+    const homeCap = homeNat ? state.nodes[homeNat.capitalId] : null;
+    const targCap = targNat ? state.nodes[targNat.capitalId] : null;
+    const evMods = LGZ.Talents ? LGZ.Talents.getEnvoyMods(state, envoy) : null;
+    const trdMul = evMods ? Math.max(0.7, 1 + (evMods.tradePct || 0)) : 1;
+    const depth = depthOverride !== undefined ? depthOverride : (envoy.networkDepth || 1);
+    const capSum = (homeCap ? homeCap.level : 2) + (targCap ? targCap.level : 2);
+    const farmSum = getNationFarmLevelSum(state, envoy.targetNationId);
+    const depthMul = 0.75 + depth * 0.4;
+    const tradeGold = Math.round((26 + capSum * 6) * depthMul * trdMul);
+    const grainAmount = Math.round((46 + Math.min(24, farmSum) * 7 + (targCap ? targCap.level : 1) * 8) * depthMul * trdMul);
+    return {
+      tradeGold,
+      grainAmount,
+      farmSum,
+      capSum,
+      depth,
+      isTriMode: !!(evMods && evMods.dualTradeSpy)
+    };
+  }
+
+  function switchEnvoyMission(state, envoy, newMission) {
+    if (!envoy || envoy.state !== 'stationed') return false;
+    if (newMission !== 'trade' && newMission !== 'grain' && newMission !== 'spy') return false;
+    const evMods = LGZ.Talents ? LGZ.Talents.getEnvoyMods(state, envoy) : null;
+    if (evMods && evMods.dualTradeSpy) return false;
+    if (envoy.mission === newMission) return false;
+    if (envoy.mission === 'spy') {
+      recordSpyIntel(state, envoy.nationId, envoy.targetNationId, envoy.networkDepth || 1);
+    }
+    envoy.mission = newMission;
+    envoy.networkDepth = 1;
+    envoy.networkProg = 0;
+    state.caravans = (state.caravans || []).filter(c => c.envoyId !== envoy.id);
+    return true;
+  }
+
   function getSpyDepth(state, viewerId, targetId) {
     const active = state.envoys.find(e =>
-      e.nationId === viewerId && e.targetNationId === targetId && e.state === 'stationed' && e.mission === 'spy'
+      e.nationId === viewerId && e.targetNationId === targetId && e.state === 'stationed' &&
+      (e.mission === 'spy' || ((e.mission === 'trade' || e.mission === 'grain') && LGZ.Talents && LGZ.Talents.getEnvoyMods(state, e).dualTradeSpy))
     );
     if (active) return active.networkDepth;
     const viewer = state.nations[viewerId];
@@ -549,7 +618,6 @@ window.LGZ = window.LGZ || {};
       let score = -38 + rel * 0.78 + fromRep * 0.60 + (strRatio > 1.1 ? 6 : 0);
       if (pers === 'guardian') score += 8;
       if (pers === 'hegemon') score -= 14;
-      if (toNat.isSuzerain) score -= 22;
       if (score >= 0) return { accepted: true, refused: false, goldCost: 0, reason: '同意歃血結盟' };
       if (score < -34) return { accepted: false, refused: true, goldCost: 0, reason: '彼此互信未足，暫難以重金買通結盟' };
       const deficit = Math.ceil(-score);
@@ -564,7 +632,20 @@ window.LGZ = window.LGZ || {};
     const fromNat = state.nations[fromId];
     const toNat = state.nations[toId];
     const p = getPair(state, fromId, toId);
-    if (!fromNat || !toNat || !p) return false;
+    if (!fromNat || !toNat || !p || fromNat.eliminated || toNat.eliminated) return false;
+    if (kind === 'access' && p.atWar) return false;
+    if (kind === 'truce' && !p.atWar) return false;
+    if (kind === 'alliance') {
+      if (fromNat.isSuzerain || toNat.isSuzerain || p.atWar || areAllied(state, fromId, toId)) return false;
+      const alFrom = getAlliance(state, fromId);
+      const alTo = getAlliance(state, toId);
+      if (alFrom && alTo && alFrom.id !== alTo.id) return false;
+      const existAl = alFrom || alTo;
+      if (existAl) {
+        if (existAl.members.length >= 5) return false;
+        if (existAl.members.some(mId => isAtWar(state, mId, fromId) || isAtWar(state, mId, toId))) return false;
+      }
+    }
     if (paidGold > 0 && fromNat.gold < paidGold) return false;
     if (paidGold > 0) {
       fromNat.gold -= paidGold;
@@ -602,10 +683,35 @@ window.LGZ = window.LGZ || {};
       }
       expelStrandedArmies(state, fromId, toId);
       expelStrandedArmies(state, toId, fromId);
+      const recordTruceEnd = (nidStr, b) => {
+        const nid = Number(nidStr);
+        const atkN = b.atkId >= 0 && state.nations[b.atkId] ? state.nations[b.atkId].name : (b.atkId === -2 ? '地方城邑' : '攻方');
+        const defN = b.defId >= 0 && state.nations[b.defId] ? state.nations[b.defId].name : (b.defId === -2 ? '地方城邑' : '守方');
+        state.lastBattleSummary = state.lastBattleSummary || {};
+        state.lastBattleSummary[nid] = {
+          rounds: b.rounds || 0,
+          atkId: b.atkId,
+          defId: b.defId,
+          attackerWon: false,
+          truceEnded: true,
+          atkName: atkN,
+          defName: defN,
+          history: (b.history || []).slice(),
+          maxGarrisonHp: b.maxGarrisonHp || 0,
+          leadAtkGenId: b.leadAtkGenId || null,
+          leadDefGenId: b.leadDefGenId || null,
+          defGovId: b.defGovId || null,
+          atkLegCount: b.maxAtkLegCount || 0,
+          defLegCount: b.maxDefLegCount || 0,
+          atkFallen: [],
+          defFallen: []
+        };
+      };
       // Clear any active battles between these two
       for (const nidStr of Object.keys(state.battles)) {
         const b = state.battles[nidStr];
         if ((b.atkId === fromId && b.defId === toId) || (b.atkId === toId && b.defId === fromId)) {
+          recordTruceEnd(nidStr, b);
           delete state.battles[nidStr];
         }
       }
@@ -624,6 +730,7 @@ window.LGZ = window.LGZ || {};
             for (const nidStr of Object.keys(state.battles)) {
               const b = state.battles[nidStr];
               if (b && ((b.atkId === mId && b.defId === rc.rebelId) || (b.atkId === rc.rebelId && b.defId === mId))) {
+                recordTruceEnd(nidStr, b);
                 delete state.battles[nidStr];
               }
             }
@@ -683,7 +790,7 @@ window.LGZ = window.LGZ || {};
       return { ok: false, reason: `${getVassalLabel(state)}須先「稱王自立」方可與王室兵戎相見` };
     }
     if (getAccessCool(state, fromId, toId) > 0) {
-      return { ok: false, reason: `借道撤軍冷卻中（餘 ${LGZ.secToDays(getAccessCool(state, fromId, toId))} 日）` };
+      return { ok: false, reason: `借道撤軍休整期內（餘 ${LGZ.secToDays(getAccessCool(state, fromId, toId))} 日）` };
     }
     if (getAccessRem(state, fromId, toId) > 0 || getAccessRem(state, toId, fromId) > 0) {
       return { ok: false, reason: '借道條約效期內須先中止借道' };
@@ -691,27 +798,39 @@ window.LGZ = window.LGZ || {};
     return { ok: true };
   }
 
-  function petitionSuzerain(state, nationId, onEvent) {
+  function canPetitionSuzerain(state, nationId) {
     const nat = state.nations[nationId];
     const suz = state.nations.find(n => n.isSuzerain && !n.eliminated);
     if (!nat || !suz || nat.eliminated || nat.isSuzerain || nat.isBarbarian || nat.nomadic) return { ok: false, reason: '無法請命' };
     if (isVassal(state, nationId, suz.id)) return { ok: false, reason: `已為${getVassalLabel(state)}` };
-    if (isAtWar(state, nationId, suz.id)) return { ok: false, reason: '正與王室交戰，無法請命' };
+    if (isAtWar(state, nationId, suz.id)) return { ok: false, reason: '正與王廷交戰，無法請命' };
     const ritNow = state.ritualLaw !== undefined ? state.ritualLaw : 50;
-    if (ritNow < 40) return { ok: false, reason: '天下禮崩樂壞（禮法 < 40），王室無力冊封' };
+    if (ritNow < 40) return { ok: false, reason: '天下禮崩樂壞（禮法 < 40），王廷無力冊封' };
     if ((nat.gold || 0) < 100) return { ok: false, reason: '需備朝見禮金 100 金' };
     const p = getPair(state, nationId, suz.id);
     if (!p) return { ok: false, reason: '無外交關係' };
+    if ((p.rel || 0) < -25) return { ok: false, reason: '與王廷積怨甚深（邦交 < -25），天子暫不允冊封' };
+    if (getEffectiveReputation(state, nationId) < 20) return { ok: false, reason: '聲譽過劣（聲譽 < 20），王廷婉拒冊封之請' };
+    return { ok: true };
+  }
+
+  function petitionSuzerain(state, nationId, onEvent) {
+    const chk = canPetitionSuzerain(state, nationId);
+    if (!chk.ok) return chk;
+    const nat = state.nations[nationId];
+    const suz = state.nations.find(n => n.isSuzerain && !n.eliminated);
+    const p = getPair(state, nationId, suz.id);
     nat.gold -= 100;
     suz.gold = (suz.gold || 0) + 100;
     p.vassal = true;
+    nat.isSuzerainVassal = true;
     nat.selfKing = false;
     adjustRelation(state, nationId, suz.id, 15);
     adjustReputation(state, nationId, 3);
     adjustRitualLaw(state, 2, onEvent, `${nat.name}朝${suz.char}請命`);
     if (onEvent) {
       onEvent({
-        title: `${nat.name}遣使朝${suz.char}請命，天子冊封為「${suz.char}朝封邦」（聲譽 +3 · 王室邦交 +15）`,
+        title: `${nat.name}遣使朝${suz.char}請命，天子冊封為「${suz.char}朝封邦」（聲譽 +3 · 王廷邦交 +15）`,
         severity: nationId === state.playerNationId ? 'important' : 'world',
         nodeId: suz.capitalId,
         nationId: nationId === state.playerNationId ? nationId : state.playerNationId
@@ -811,18 +930,20 @@ window.LGZ = window.LGZ || {};
       }
     }
 
+    const daySecC = LGZ.DAY_SEC || (150 / 90);
     state.royalCoalition = {
       rebelId,
       suzId,
       memberIds: [suzId, ...joinedIds],
       startedAtSec: state.elapsedSec || 0,
       reasonLabel,
-      stances
+      stances,
+      playerPendingRem: playerMustDecide ? 30 * daySecC : 0
     };
 
     if (onEvent) {
       onEvent({
-        title: `${rebelNat.name}${reasonLabel}！${suzNat.name}頒詔勤王討逆（${joinedIds.length} 國響應${playerMustDecide ? ' · 待我邦表態' : ''}）`,
+        title: `${rebelNat.name}${reasonLabel}！${suzNat.name}頒詔勤王討逆（${joinedIds.length} 國響應${playerMustDecide ? ' · 限 30 日表態' : ''}）`,
         severity: 'urgent',
         nodeId: suzNat.capitalId,
         nationId: state.playerNationId,
@@ -838,8 +959,13 @@ window.LGZ = window.LGZ || {};
     const rc = state.royalCoalition;
     const pid = state.playerNationId;
     if (!rc || pid < 0) return false;
+    rc.playerPendingRem = 0;
     const suzNat = state.nations[rc.suzId];
     const rebNat = state.nations[rc.rebelId];
+    if (!suzNat || suzNat.eliminated || !rebNat || rebNat.eliminated) {
+      state.royalCoalition = null;
+      return false;
+    }
     const st = (rc.stances || []).find(s => s.nationId === pid);
     if (join) {
       if (!rc.memberIds.includes(pid)) rc.memberIds.push(pid);
@@ -885,6 +1011,12 @@ window.LGZ = window.LGZ || {};
   function setWarPair(state, aId, bId, onEvent) {
     const p = getPair(state, aId, bId);
     if (!p || p.atWar) return false;
+    // Break any shared alliance so two nations can never be simultaneously allied and at war
+    if (areAllied(state, aId, bId)) {
+      const al = getAlliance(state, aId);
+      if (al) al.members = al.members.filter(id => id !== bId);
+      state.alliances = state.alliances.filter(x => x.members.length >= 2);
+    }
     p.atWar = true;
     p.accessAtoB = 0;
     p.accessBtoA = 0;
@@ -892,6 +1024,15 @@ window.LGZ = window.LGZ || {};
     // Recall / expel all envoys between aId & bId (15% chance stationed envoy caught & executed on outbreak)
     for (const ev of [...state.envoys]) {
       if ((ev.nationId === aId && ev.targetNationId === bId) || (ev.nationId === bId && ev.targetNationId === aId)) {
+        if (ev.mission === 'summit') {
+          delete ev.isLocalSummit;
+          delete ev.prevMission;
+          if (state.summit && state.summit.phase === 'inviting') {
+            state.summit.attendingIds = (state.summit.attendingIds || []).filter(id => id !== ev.nationId);
+            state.summit.arrivedIds = (state.summit.arrivedIds || []).filter(id => id !== ev.nationId);
+            if (ev.nationId === state.playerNationId) state.summit.playerDecision = 'declined';
+          }
+        }
         if (ev.state === 'stationed' && LGZ.Talents && Math.random() < 0.15) {
           const tal = ev.talentId ? LGZ.Talents.getTalentById(state, ev.talentId) : LGZ.Talents.getEnvoyTalent(state, ev.personId);
           const hostName = state.nations[ev.targetNationId]?.name || '敵國';
@@ -914,7 +1055,7 @@ window.LGZ = window.LGZ || {};
     if (!fEv) return { ok: false, reason: '對方目前無使節駐於我朝', goldCost: 20, grainCost: 25 };
     if ((p.banquetCoolRem || 0) > 0) {
       const remD = Math.max(1, LGZ.secToDays(p.banquetCoolRem));
-      return { ok: false, reason: `近期已賜宴款待，尚須冷卻 ${remD} 日`, goldCost: 20, grainCost: 25, coolDays: remD };
+      return { ok: false, reason: `近期已賜宴款待，尚須間隔 ${remD} 日`, goldCost: 20, grainCost: 25, coolDays: remD };
     }
     if ((hostNat.gold || 0) < 20 || (hostNat.grain || 0) < 25) {
       return { ok: false, reason: '國庫或糧倉不足（需 20 金、25 糧）', goldCost: 20, grainCost: 25 };
@@ -934,14 +1075,14 @@ window.LGZ = window.LGZ || {};
     let gain = 8;
     const hostMon = LGZ.Talents ? LGZ.Talents.getMonarchTalent(state, hostId) : null;
     const fTal = (LGZ.Talents && fEv && fEv.talentId) ? LGZ.Talents.getTalentById(state, fEv.talentId) : null;
-    if (hostMon && (hostMon.stats?.diplomacy || 0) >= 70) gain += 1;
-    if (fTal && (fTal.stats?.diplomacy || 0) >= 70) gain += 1;
+    if (hostMon && LGZ.Talents && LGZ.Talents.scoreTalentForRole(hostMon, 'envoy') >= 6) gain += 1;
+    if (fTal && LGZ.Talents && LGZ.Talents.scoreTalentForRole(fTal, 'envoy') >= 6) gain += 1;
     adjustRelation(state, hostId, guestId, gain);
     const daySec = LGZ.DAY_SEC || (150 / 90);
     p.banquetCoolRem = 180 * daySec;
     const evName = (fEv && fEv.name) || (fTal && fTal.name) || '外使';
     if (onEvent) {
-      onEvent({ title: `設宴款待${guestNat.name}駐使${evName}，賓主盡歡（邦交 +${gain}）`, severity: 'normal', nodeId: hostNat.capitalId, nationId: hostId });
+      onEvent({ title: `設宴款待${guestNat.name}駐使${evName}，賓主盡歡（邦交 +${gain}）`, severity: 'world', nodeId: hostNat.capitalId, nationId: hostId });
     }
     return { ok: true, gain, evName };
   }
@@ -1062,7 +1203,7 @@ window.LGZ = window.LGZ || {};
     }
     if (onEvent && (fromId === state.playerNationId || hostId === state.playerNationId)) {
       onEvent({
-        title: `${state.nations[fromId].name}中止借道，駐境軍隊撤返母國（冷卻 30 日）`,
+        title: `${state.nations[fromId].name}中止借道，駐境軍隊撤返母國（30 日內不得復請）`,
         severity: 'important', nodeId: state.nations[fromId].capitalId, nationId: fromId
       });
     }
@@ -1175,7 +1316,7 @@ window.LGZ = window.LGZ || {};
     const nat = state.nations[nationId];
     if (!nat || nat.eliminated) return;
     nat.eliminated = true;
-    if (LGZ.Talents && LGZ.Talents.onNationEliminated) LGZ.Talents.onNationEliminated(state, nationId);
+    if (LGZ.Talents && LGZ.Talents.onNationEliminated) LGZ.Talents.onNationEliminated(state, nationId, killerId, onEvent);
 
     for (const l of state.legions) {
       if (!l.disbanded && l.nationId === nationId) {
@@ -1190,6 +1331,7 @@ window.LGZ = window.LGZ || {};
         recallEnvoy(state, ev, false);
       }
     }
+    state.caravans = (state.caravans || []).filter(c => c.nationId !== nationId && c.targetNationId !== nationId);
     for (const al of state.alliances) al.members = al.members.filter(id => id !== nationId);
     if (state.royalCoalition) {
       if (nationId === state.royalCoalition.suzId || nationId === state.royalCoalition.rebelId) {
@@ -1198,9 +1340,26 @@ window.LGZ = window.LGZ || {};
         state.royalCoalition.memberIds = state.royalCoalition.memberIds.filter(id => id !== nationId);
       }
     }
+    if (state.summit && state.summit.phase !== 'idle') {
+      if (nat.isSuzerain) {
+        revertEerieVisageIfNeeded(state, state.summit, nat);
+        if (state.summit.phase === 'inviting' && state.summit.playerTributePaid) {
+          const pNat = state.nations[state.playerNationId];
+          if (pNat && !pNat.eliminated) {
+            pNat.gold = (pNat.gold || 0) + (state.summit.playerTributePaid.gold || 0);
+            pNat.grain = Math.min(pNat.grainCap || 99999, (pNat.grain || 0) + (state.summit.playerTributePaid.grain || 0));
+          }
+        }
+        initSummitState(state);
+      } else {
+        for (const key of ['invitedIds', 'attendingIds', 'declinedIds', 'arrivedIds']) {
+          if (Array.isArray(state.summit[key])) state.summit[key] = state.summit[key].filter(id => id !== nationId);
+        }
+      }
+    }
     state.alliances = state.alliances.filter(al => al.members.length >= 2);
     for (const p of Object.values(state.diplomacy)) {
-      if (p.a === nationId || p.b === nationId) { p.atWar = false; p.accessAtoB = 0; p.accessBtoA = 0; }
+      if (p.a === nationId || p.b === nationId) { p.atWar = false; p.vassal = false; p.accessAtoB = 0; p.accessBtoA = 0; }
     }
     const killerNat = (killerId !== undefined && killerId !== null && killerId >= 0) ? state.nations[killerId] : null;
     if (nat.isBarbarian) {
@@ -1238,6 +1397,7 @@ window.LGZ = window.LGZ || {};
       envoyId: envoy.id,
       nationId: envoy.nationId,
       targetNationId: envoy.targetNationId,
+      mission: envoy.mission,
       isSpy: envoy.mission === 'spy',
       returningHome: false,
       nodeId: fromNat.capitalId,
@@ -1288,6 +1448,11 @@ window.LGZ = window.LGZ || {};
       const reb = state.nations[rc.rebelId];
       if (!suzerain || !reb || reb.eliminated || !isAtWar(state, rc.rebelId, suzerain.id)) {
         state.royalCoalition = null;
+      } else if ((rc.playerPendingRem || 0) > 0) {
+        rc.playerPendingRem = Math.max(0, rc.playerPendingRem - dt);
+        if (rc.playerPendingRem === 0) {
+          resolvePlayerCoalitionStance(state, false, onEvent);
+        }
       }
     }
     for (const p of Object.values(state.diplomacy)) {
@@ -1400,6 +1565,7 @@ window.LGZ = window.LGZ || {};
       }
       if (p.coolAtoB > 0) p.coolAtoB = Math.max(0, p.coolAtoB - dt);
       if (p.coolBtoA > 0) p.coolBtoA = Math.max(0, p.coolBtoA - dt);
+      if (p.aiGiftCool > 0) p.aiGiftCool = Math.max(0, p.aiGiftCool - dt);
       if ((p.recentGifts || 0) > 0) {
         p.giftDecayTimer = (p.giftDecayTimer || 0) + dt;
         const decaySpan = 180 * (LGZ.DAY_SEC || (150 / 90));
@@ -1524,21 +1690,24 @@ window.LGZ = window.LGZ || {};
           if (ev.mission === 'royal_censure') {
             const otherId = ev.censureOtherId;
             const otherNat = state.nations[otherId];
+            const strike = ev.censureStrike || 1;
+            const strikeLabel = strike === 1 ? '初詔' : (strike === 2 ? '再詔' : '三詔');
             const cp = (otherId !== undefined && otherId !== null) ? getPair(state, ev.targetNationId, otherId) : null;
             if (cp && cp.atWar && otherNat && ev.targetNationId === state.playerNationId && onEvent) {
               onEvent({
-                title: `天子王使「${ev.name || '特使'}」抵我都城宣詔，譴責私戰並勒令與${otherNat.name}停戰！`,
+                title: `天子${strikeLabel}！王使「${ev.name || '特使'}」抵我都城宣詔，勒令與${otherNat.name}即刻停戰（第 ${strike}/3 詔）！`,
                 severity: 'urgent', nodeId: targNat.capitalId, nationId: state.playerNationId,
-                autoPause: true, kind: 'suzerain_mediate', targetNationId: otherId
+                autoPause: true, kind: 'suzerain_mediate', targetNationId: otherId, censureStrike: strike
               });
             }
             recallEnvoy(state, ev, false);
           } else if (ev.mission === 'req_access') {
             if (ev.targetNationId === state.playerNationId) {
               ev.state = 'req_access_wait';
+              ev.waitRem = 30 * (LGZ.DAY_SEC || (150 / 90));
               if (onEvent) {
                 onEvent({
-                  title: `${homeNat.name}遣使「${ev.name || '特使'}」抵我都城求借道一年（願獻 ${ev.offeredGold || 200} 金）`,
+                  title: `${homeNat.name}遣使「${ev.name || '特使'}」抵我都城求借道一年（願獻 ${ev.offeredGold || 200} 金 · 限 30 日回覆）`,
                   severity: 'urgent', nodeId: targNat.capitalId, nationId: state.playerNationId,
                   kind: 'ai_access_request', envoyId: ev.id, fromNationId: ev.nationId, offeredGold: ev.offeredGold || 200
                 });
@@ -1563,6 +1732,11 @@ window.LGZ = window.LGZ || {};
             ev.state = 'stationed';
           }
         }
+      } else if (ev.state === 'req_access_wait') {
+        if ((ev.waitRem || 0) > 0) {
+          ev.waitRem = Math.max(0, ev.waitRem - dt);
+          if (ev.waitRem === 0) resolveAiAccessRequest(state, ev.id, false, onEvent);
+        }
       } else if (ev.state === 'returning') {
         const arrived = advanceTokenAlongPath(state, ev, 74, dt);
         if (arrived) state.envoys.splice(i, 1);
@@ -1570,8 +1744,10 @@ window.LGZ = window.LGZ || {};
         // Natural slight diplomatic goodwill while stationed peacefully
 
         // Progressive Spy Network growth (Lv.1 Capital -> Lv.2 Neighbors -> Lv.3 Whole Nation)
-        if (ev.mission === 'spy' && ev.networkDepth < 3) {
-          const spyMul = LGZ.Talents ? Math.max(0.7, 1 + (LGZ.Talents.getEnvoyMods(state, ev).spyPct || 0)) : 1;
+        const evMods = LGZ.Talents ? LGZ.Talents.getEnvoyMods(state, ev) : null;
+        const canSpy = ev.mission === 'spy' || ((ev.mission === 'trade' || ev.mission === 'grain') && evMods && evMods.dualTradeSpy);
+        if (canSpy && ev.networkDepth < 3) {
+          const spyMul = evMods ? Math.max(0.7, 1 + (evMods.spyPct || 0)) : 1;
           ev.networkProg += dt * spyMul;
           if (ev.networkProg >= 45) {
             ev.networkProg = 0;
@@ -1624,23 +1800,49 @@ window.LGZ = window.LGZ || {};
           }
           state.caravans.splice(i, 1);
         } else {
-          // Returned to Home Capital! Pay out Trade gold & grow Trade network
+          // Returned to Home Capital! Pay out Trade gold / Grain import & grow network
           const ev = state.envoys.find(e => e.id === c.envoyId && e.state === 'stationed');
-          if (ev && !c.isSpy && ev.mission === 'trade') {
+          const carEvMods = (ev && LGZ.Talents) ? LGZ.Talents.getEnvoyMods(state, ev) : null;
+          const isTri = !!(carEvMods && carEvMods.dualTradeSpy);
+          const doTrade = !!(ev && (ev.mission === 'trade' || isTri));
+          const doGrain = !!(ev && (ev.mission === 'grain' || isTri));
+          if ((doTrade || doGrain) && (!c.isSpy || isTri)) {
             const homeCap = state.nodes[homeNat.capitalId];
-            const targCap = state.nodes[targNat.capitalId];
-            const capSum = (homeCap ? homeCap.level : 2) + (targCap ? targCap.level : 2);
-            const trdMul = LGZ.Talents ? Math.max(0.7, 1 + (LGZ.Talents.getEnvoyMods(state, ev).tradePct || 0)) : 1;
-            const payout = Math.round((26 + capSum * 6) * (0.75 + ev.networkDepth * 0.4) * trdMul);
-            homeNat.gold += payout;
+            const est = estimateEnvoyYield(state, ev);
+            if (doTrade) {
+              homeNat.gold += est.tradeGold;
+              ev.lastPayout = est.tradeGold;
+              ev.totalEarned = (ev.totalEarned || 0) + est.tradeGold;
+            }
+            if (doGrain) {
+              const gCap = homeNat.grainCap || 99999;
+              const addG = Math.min(Math.max(0, gCap - homeNat.grain), est.grainAmount);
+              homeNat.grain += addG;
+              ev.lastGrainPayout = est.grainAmount;
+            }
+            if (homeNat.isPlayer && homeCap) {
+              state.floatTexts = state.floatTexts || [];
+              if (doTrade && doGrain) {
+                state.floatTexts.push({ x: homeCap.x, y: homeCap.y - 28, text: `互市 ＋${est.tradeGold} 金 · 糴糧 ＋${est.grainAmount} 糧`, color: '#5d6319', age: 0, dur: 2.8 });
+              } else if (doGrain) {
+                state.floatTexts.push({ x: homeCap.x, y: homeCap.y - 28, text: `糴糧 ＋${est.grainAmount} 糧`, color: '#2f7d5b', age: 0, dur: 2.5 });
+              } else {
+                state.floatTexts.push({ x: homeCap.x, y: homeCap.y - 28, text: `互市 ＋${est.tradeGold} 金`, color: '#7d5616', age: 0, dur: 2.5 });
+              }
+            }
             const cp = getPair(state, c.nationId, c.targetNationId);
             if (cp && cp.rel < 35) adjustRelation(state, c.nationId, c.targetNationId, Math.min(2, 35 - cp.rel));
-            ev.networkProg++;
-            if (ev.networkDepth < 3 && ev.networkProg >= 2) {
-              ev.networkProg = 0;
-              ev.networkDepth++;
-              if (c.nationId === state.playerNationId && onEvent) {
-                onEvent({ title: `對${targNat.name}商網擴至第 ${ev.networkDepth} 階，商稅大增`, severity: 'world', nodeId: homeNat.capitalId, nationId: c.nationId });
+            if (!isTri) {
+              ev.networkProg++;
+              if (ev.networkDepth < 3 && ev.networkProg >= 2) {
+                ev.networkProg = 0;
+                ev.networkDepth++;
+                if (c.nationId === state.playerNationId && onEvent) {
+                  const upMsg = doGrain
+                    ? `對${targNat.name}糴糧糧道擴至第 ${ev.networkDepth} 階，運糧大增`
+                    : `對${targNat.name}商網擴至第 ${ev.networkDepth} 階，商稅大增`;
+                  onEvent({ title: upMsg, severity: 'world', nodeId: homeNat.capitalId, nationId: c.nationId });
+                }
               }
             }
           }
@@ -1669,11 +1871,19 @@ window.LGZ = window.LGZ || {};
       const myCities = state.nodes.filter(n => n.ownerId === nat.id && n.level > 0);
       if (!myCities.length) continue;
 
-      // 0) Independent AI minor auto-petition Suzerain (3 cities or 3 years alive while ritualLaw >= 40)
+      // 0) Independent AI minor personality-based petition to Suzerain
       if (suz && !nat.isBarbarian && !nat.nomadic && !isVassal(state, nat.id, suz.id) && !isAtWar(state, nat.id, suz.id) && ritGlobal >= 40 && !nat.selfKing) {
-        const ageSec = (state.elapsedSec || 0) - (nat.foundedAtSec || 0);
+        const foundedSec = nat.foundedAtSec !== undefined ? nat.foundedAtSec : ((nat.foundedDay || 0) * daySec);
+        const ageYears = Math.max(0, ((state.elapsedSec || 0) - foundedSec) / (360 * daySec));
         const sp = getPair(state, nat.id, suz.id);
-        if ((myCities.length >= 3 || ageSec >= 3 * 360 * daySec) && (nat.gold || 0) >= 100 && (!sp || sp.rel >= -20)) {
+        const rel = sp ? (sp.rel || 0) : 0;
+        const pers = nat.personality || 'virtuous';
+        let willing = false;
+        if (pers === 'virtuous') willing = ritGlobal >= 40 && (myCities.length >= 2 || ageYears >= 1.5);
+        else if (pers === 'guardian') willing = ritGlobal >= 45 && (myCities.length >= 2 || ageYears >= 2.0);
+        else if (pers === 'opportunist') willing = (ritGlobal >= 60 || rel >= 20) && (myCities.length >= 2 || ageYears >= 2.0);
+        else if (pers === 'hegemon') willing = ritGlobal >= 75 && ageYears >= 3.0;
+        if (willing && (nat.gold || 0) >= 100 && rel >= -25 && getEffectiveReputation(state, nat.id) >= 20) {
           petitionSuzerain(state, nat.id, onEvent);
         }
       }
@@ -1736,14 +1946,70 @@ window.LGZ = window.LGZ || {};
             ((getPair(state, nat.id, o.id)?.rel || 0) >= -15)
           );
           if (cands.length) {
-            cands.sort((a, b) => (b.isPlayer ? 25 : 0) + (getPair(state, nat.id, b.id)?.rel || 0) - ((a.isPlayer ? 25 : 0) + (getPair(state, nat.id, a.id)?.rel || 0)));
+            const aiLowG = ((nat.grain || 0) / Math.max(1, nat.grainCap || 1000)) < 0.25;
+            if (aiLowG) {
+              cands.sort((a, b) => getNationFarmLevelSum(state, b.id) - getNationFarmLevelSum(state, a.id));
+            } else {
+              cands.sort((a, b) => (b.isPlayer ? 25 : 0) + (getPair(state, nat.id, b.id)?.rel || 0) - ((a.isPlayer ? 25 : 0) + (getPair(state, nat.id, a.id)?.rel || 0)));
+            }
             const targ = cands[0];
-            const ev = dispatchEnvoy(state, nat.id, targ.id, 'trade', null);
+            const initMission = aiLowG ? 'grain' : 'trade';
+            const ev = dispatchEnvoy(state, nat.id, targ.id, initMission, null);
             if (ev && targ.isPlayer && onEvent) {
               onEvent({
-                title: `${nat.name}遣使「${ev.name || '特使'}」前來我都城通商修好`,
+                title: `${nat.name}遣使「${ev.name || '特使'}」前來我都城${aiLowG ? '糴糧修好' : '通商修好'}`,
                 severity: 'world', nodeId: targ.capitalId, nationId: state.playerNationId
               });
+            }
+          }
+        }
+      }
+
+      // A3) AI Grain Relief Switching (auto-switch a trade envoy to grain when low on grain, switch back when stable)
+      if (!nat.nomadic) {
+        const gRatio = (nat.grain || 0) / Math.max(1, nat.grainCap || 1000);
+        const myStationed = state.envoys.filter(e => e.nationId === nat.id && e.state === 'stationed' && (e.mission === 'trade' || e.mission === 'grain'));
+        if (gRatio < 0.25 && !myStationed.some(e => e.mission === 'grain')) {
+          const tradeCands = myStationed.filter(e => e.mission === 'trade' && !(LGZ.Talents && LGZ.Talents.getEnvoyMods(state, e).dualTradeSpy));
+          if (tradeCands.length) {
+            tradeCands.sort((a, b) => getNationFarmLevelSum(state, b.targetNationId) - getNationFarmLevelSum(state, a.targetNationId));
+            switchEnvoyMission(state, tradeCands[0], 'grain');
+          }
+        } else if (gRatio > 0.55) {
+          const grEv = myStationed.find(e => e.mission === 'grain');
+          if (grEv) switchEnvoyMission(state, grEv, 'trade');
+        }
+      }
+
+      // A4) Proactive AI Diplomatic Gifts to Player (Snow-in-charcoal grain relief or weaker neighbor courting)
+      const pNatG = state.nations[state.playerNationId];
+      if (!nat.nomadic && pNatG && !pNatG.eliminated && pNatG.id !== nat.id) {
+        const gp = getPair(state, nat.id, pNatG.id);
+        if (gp && !gp.atWar && (gp.aiGiftCool || 0) <= 0) {
+          const stationedAtPlayer = getStationedEnvoy(state, nat.id, pNatG.id);
+          const pGrainRatio = (pNatG.grain || 0) / Math.max(1, pNatG.grainCap || 1000);
+          const aiGrainRatio = (nat.grain || 0) / Math.max(1, nat.grainCap || 1000);
+          if (pGrainRatio < 0.28 && aiGrainRatio > 0.55 && gp.rel >= 25 && (stationedAtPlayer || areAllied(state, nat.id, pNatG.id)) && Math.random() < 0.16) {
+            const res = sendGift(state, nat.id, pNatG.id, 'relief_grain', stationedAtPlayer ? stationedAtPlayer.personId : null, null);
+            if (res) {
+              gp.aiGiftCool = 260 * daySec;
+              if (onEvent) {
+                const relSuffix = res.opt.effRel > 0 ? `（邦交 +${res.opt.effRel}）` : '';
+                onEvent({ title: `${nat.name}見我方糧緊，遣使撥運 ${res.opt.cost} 糧雪中送炭${relSuffix}`, severity: 'important', nodeId: pNatG.capitalId, nationId: pNatG.id });
+              }
+            }
+          } else if (stationedAtPlayer && gp.rel >= -10 && gp.rel < 55 && nat.gold >= 320 && Math.random() < 0.10) {
+            const myStrG = getMilitaryStrength(state, nat.id);
+            const plStrG = Math.max(1, getMilitaryStrength(state, pNatG.id));
+            if (myStrG < plStrG * 0.78) {
+              const tier = nat.gold >= 520 ? 'medium_gold' : 'small_gold';
+              const res = sendGift(state, nat.id, pNatG.id, tier, stationedAtPlayer.personId, null);
+              if (res) {
+                gp.aiGiftCool = 300 * daySec;
+                if (onEvent) {
+                  onEvent({ title: `${nat.name}遣使致贈${res.opt.name}修好（我方 ＋${res.opt.cost} 金 · 邦交 +${res.opt.effRel}）`, severity: 'world', nodeId: pNatG.capitalId, nationId: pNatG.id });
+                }
+              }
             }
           }
         }
@@ -1926,12 +2192,42 @@ window.LGZ = window.LGZ || {};
     const sm = state.summit;
     const pid = state.playerNationId;
     const suzPersKey = (suz && suz.monarch && suz.monarch.suzPersonality) || 'ritual';
+    const suzChar = suz ? suz.char : '王';
     sm.phase = 'session';
     sm.act = 1;
     sm.act1Applied = false;
     sm.act2Done = false;
     sm.act3Outcome = null;
     sm.finaleSummary = null;
+    sm.isEerie = false;
+    sm.eerieSource = null;
+    sm.eerieQuestion = null;
+
+    // Dual-trigger Liaozhai Eerie Royal Summit (聊齋幽饗, capped at 2 per campaign)
+    const suzMonTal = (suz && suz.monarch && suz.monarch.talentId && LGZ.Talents) ? LGZ.Talents.getTalentById(state, suz.monarch.talentId) : null;
+    if ((state.eerieSummitCount || 0) < 2 && LGZ.SummitTexts && LGZ.SummitTexts.pickEerieQuestion) {
+      if (suzMonTal && suzMonTal.isEerie && !state.eerieReignRevealed) {
+        sm.isEerie = true;
+        sm.eerieSource = 'monarch';
+        state.eerieReignRevealed = true;
+        state.eerieSummitCount = (state.eerieSummitCount || 0) + 1;
+      } else if ((state.ritualLaw || 50) < 40) {
+        const wKey = typeof state.weather === 'string' ? state.weather : (state.weather && state.weather.key);
+        const grimOmen = state.seasonIdx === 3 || wKey === 'storm' || wKey === 'snow' || !!state.disaster;
+        if (grimOmen && Math.random() < 0.18) {
+          sm.isEerie = true;
+          sm.eerieSource = 'visage';
+          if (suzMonTal) {
+            sm.savedSuzEerie = !!suzMonTal.isEerie;
+            suzMonTal.isEerie = true;
+          }
+          state.eerieSummitCount = (state.eerieSummitCount || 0) + 1;
+        }
+      }
+    }
+    if (sm.isEerie && LGZ.Sound && LGZ.Sound.triggerCue) {
+      LGZ.Sound.triggerCue('eerie_summit');
+    }
 
     // Act 1: Build public tribute ledger for all arrived nations & apply immediate tribute effects
     const tributes = [];
@@ -1968,6 +2264,7 @@ window.LGZ = window.LGZ || {};
         nationName: nat.name,
         envoyName: ev ? ev.name : '使節',
         envoySeed: ev ? ev.seed : (nid * 977 + 13),
+        envoyTalentId: ev ? ev.talentId : null,
         tierId: chosen.id,
         tierName: chosen.name,
         badge: chosen.badge,
@@ -1983,21 +2280,41 @@ window.LGZ = window.LGZ || {};
     sm.act1Overview = LGZ.SummitTexts.buildAct1EmperorOverview(tributes, suzPersKey);
     sm.act1Applied = true;
 
-    // Act 2: Theme, atmosphere, options & AI speeches
-    const theme = LGZ.SummitTexts.pickRandomTheme();
-    sm.themeId = theme.id;
-    sm.themeName = theme.name;
-    sm.themeDecree = theme.decree.replace(/\{季節\}/g, ['春季', '盛夏', '金秋', '寒冬'][state.seasonIdx || 0]);
-    sm.act2Atmos = LGZ.SummitTexts.getAct2Atmosphere(state, sm.arrivedIds);
-    const usedPoems = new Set();
-    sm.poemOptions = LGZ.SummitTexts.drawOptionsForNation(theme, state, pid, usedPoems);
-    for (const po of sm.poemOptions) if (po && po.title) usedPoems.add(po.title);
-    sm.aiSpeeches = [];
-    for (const nid of sm.arrivedIds) {
-      if (nid === pid) continue;
-      const poem = LGZ.SummitTexts.pickAiSpeech(theme, state, nid, usedPoems);
-      const ev = state.envoys.find(e => e.nationId === nid && e.mission === 'summit');
-      sm.aiSpeeches.push({ nationId: nid, personId: ev ? ev.personId : null, envoyName: ev ? ev.name : '使節', envoySeed: ev ? ev.seed : (nid * 977 + 13), poem });
+    // Act 2: Theme, atmosphere, options & AI speeches (or Liaozhai Eerie Decree)
+    if (sm.isEerie) {
+      const eq = LGZ.SummitTexts.pickEerieQuestion();
+      sm.eerieQuestion = eq;
+      sm.themeId = eq.id;
+      sm.themeName = eq.title;
+      sm.themeDecree = eq.decree;
+      sm.act2Atmos = { label: '燭影搖紅 · 殿氣陰森', desc: '殿內銅燈忽明忽暗，青煙自藻井垂落，丹墀之上天子面色如玉而無息，百官屏息不敢仰視。' };
+      const pEv = state.envoys.find(e => e.nationId === pid && e.mission === 'summit');
+      const pEvTal = (pEv && pEv.talentId && LGZ.Talents) ? LGZ.Talents.getTalentById(state, pEv.talentId) : null;
+      sm.poemOptions = LGZ.SummitTexts.drawEerieOptionsForTalent(eq, pEvTal);
+      sm.aiSpeeches = [];
+      for (const nid of sm.arrivedIds) {
+        if (nid === pid) continue;
+        const ev = state.envoys.find(e => e.nationId === nid && e.mission === 'summit');
+        const evTal = (ev && ev.talentId && LGZ.Talents) ? LGZ.Talents.getTalentById(state, ev.talentId) : null;
+        const poem = LGZ.SummitTexts.pickEerieAiReaction(eq, evTal);
+        sm.aiSpeeches.push({ nationId: nid, personId: ev ? ev.personId : null, talentId: ev ? ev.talentId : null, envoyName: ev ? ev.name : '使節', envoySeed: ev ? ev.seed : (nid * 977 + 13), poem });
+      }
+    } else {
+      const theme = LGZ.SummitTexts.pickRandomTheme();
+      sm.themeId = theme.id;
+      sm.themeName = theme.name;
+      sm.themeDecree = theme.decree.replace(/\{季節\}/g, ['春季', '盛夏', '金秋', '寒冬'][state.seasonIdx || 0]);
+      sm.act2Atmos = LGZ.SummitTexts.getAct2Atmosphere(state, sm.arrivedIds);
+      const usedPoems = new Set();
+      sm.poemOptions = LGZ.SummitTexts.drawOptionsForNation(theme, state, pid, usedPoems);
+      for (const po of sm.poemOptions) if (po && po.title) usedPoems.add(po.title);
+      sm.aiSpeeches = [];
+      for (const nid of sm.arrivedIds) {
+        if (nid === pid) continue;
+        const poem = LGZ.SummitTexts.pickAiSpeech(theme, state, nid, usedPoems);
+        const ev = state.envoys.find(e => e.nationId === nid && e.mission === 'summit');
+        sm.aiSpeeches.push({ nationId: nid, personId: ev ? ev.personId : null, talentId: ev ? ev.talentId : null, envoyName: ev ? ev.name : '使節', envoySeed: ev ? ev.seed : (nid * 977 + 13), poem });
+      }
     }
 
     // Act 3: Live banquet encounter
@@ -2005,7 +2322,7 @@ window.LGZ = window.LGZ || {};
 
     if (onEvent) {
       onEvent({
-        title: '諸侯使節齊聚王都，王庭朝饗三幕大典正式啟幕！',
+        title: sm.isEerie ? `燭影詭異！${suzChar}天子朝饗殿內陰風驟起，百官噤聲！` : `諸侯使節齊聚王都，${suzChar}天子朝饗三幕大典正式啟幕！`,
         severity: 'urgent',
         nodeId: suz.capitalId,
         nationId: pid,
@@ -2019,12 +2336,38 @@ window.LGZ = window.LGZ || {};
     if (!state.summit) initSummitState(state);
     const sm = state.summit;
     const suz = state.nations.find(n => n.isSuzerain && !n.eliminated);
-    if (!suz) { sm.phase = 'idle'; return; }
+    if (!suz) {
+      if (sm.phase !== 'idle') {
+        if (sm.playerTributePaid) {
+          const pNat = state.nations[state.playerNationId];
+          if (pNat && !pNat.eliminated) {
+            pNat.gold = (pNat.gold || 0) + (sm.playerTributePaid.gold || 0);
+            pNat.grain = Math.min(pNat.grainCap || 2000, (pNat.grain || 0) + (sm.playerTributePaid.grain || 0));
+          }
+          sm.playerTributePaid = null;
+        }
+        const deadSuz = state.nations.find(n => n.isSuzerain);
+        revertEerieVisageIfNeeded(state, sm, deadSuz);
+        restoreAndRecallSummitEnvoys(state);
+        sm.phase = 'idle';
+      }
+      return;
+    }
 
     // Abort cleanly if Royal Capital is besieged during preparation
     if (sm.phase === 'inviting' && state.battles[suz.capitalId]) {
       sm.phase = 'idle';
       sm.nextTimer = 360;
+      let refunded = false;
+      if (sm.playerTributePaid) {
+        const pNat = state.nations[state.playerNationId];
+        if (pNat && !pNat.eliminated) {
+          pNat.gold = (pNat.gold || 0) + (sm.playerTributePaid.gold || 0);
+          pNat.grain = Math.min(pNat.grainCap || 2000, (pNat.grain || 0) + (sm.playerTributePaid.grain || 0));
+          refunded = (sm.playerTributePaid.gold || 0) > 0 || (sm.playerTributePaid.grain || 0) > 0;
+        }
+        sm.playerTributePaid = null;
+      }
       for (const ev of [...state.envoys]) {
         if (ev.mission === 'summit') {
           if (ev.isLocalSummit) {
@@ -2037,7 +2380,7 @@ window.LGZ = window.LGZ || {};
           }
         }
       }
-      if (onEvent) onEvent({ title: '王都驚變，本次王庭朝饗流產，各國使節返歸', severity: 'important', nodeId: suz.capitalId, nationId: state.playerNationId });
+      if (onEvent) onEvent({ title: `王都驚變，本次王庭朝饗流產，各國使節返歸${refunded ? '（已退還貢禮）' : ''}`, severity: 'important', nodeId: suz.capitalId, nationId: state.playerNationId });
       return;
     }
 
@@ -2161,7 +2504,7 @@ window.LGZ = window.LGZ || {};
         ev.mission = 'summit';
         ok = true;
         if (!sm.arrivedIds.includes(pid)) sm.arrivedIds.push(pid);
-        if (onEvent) onEvent({ title: `就近命駐王都使節「${ev.name || '特使'}」備${chosen ? chosen.name : '貢禮'}赴會（保留原網路）`, severity: 'world', nodeId: suz.capitalId, nationId: pid });
+        if (onEvent) onEvent({ title: `就近命駐王都使節「${ev.name || '特使'}」備${chosen ? chosen.name : '貢禮'}赴會`, severity: 'world', nodeId: suz.capitalId, nationId: pid });
       } else if (ev) {
         ok = reassignEnvoy(state, ev, suz.id, 'summit', onEvent);
       }
@@ -2226,15 +2569,16 @@ window.LGZ = window.LGZ || {};
     state.summit.act = 2;
   }
 
-  function scoreSummitParticipants(state, playerPoem) {
+  function scoreSummitParticipants(state, playerPoem, onEvent) {
     const sm = state.summit;
     const suz = state.nations.find(n => n.isSuzerain);
     const suzPersKey = (suz && suz.monarch && suz.monarch.suzPersonality) || 'ritual';
     const suzPersMeta = (LGZ.SUZERAIN_PERSONALITIES && LGZ.SUZERAIN_PERSONALITIES[suzPersKey]) || { bonus: {} };
+    const tierScaleMap = { nan: 0.90, zi: 0.95, bo: 1.00, hou: 1.12, gong: 1.25, wang: 1.25 };
     const participants = [];
     if (playerPoem && sm.arrivedIds.includes(state.playerNationId)) {
       const pEv = state.envoys.find(e => e.nationId === state.playerNationId && e.mission === 'summit');
-      participants.push({ nationId: state.playerNationId, personId: pEv ? pEv.personId : null, envoyName: pEv ? pEv.name : '我方使節', envoySeed: pEv ? pEv.seed : 101, poem: playerPoem });
+      participants.push({ nationId: state.playerNationId, personId: pEv ? pEv.personId : null, talentId: pEv ? pEv.talentId : null, envoyName: pEv ? pEv.name : '我方使節', envoySeed: pEv ? pEv.seed : 101, poem: playerPoem });
     }
     for (const s of (sm.aiSpeeches || [])) participants.push(s);
 
@@ -2242,6 +2586,56 @@ window.LGZ = window.LGZ || {};
     for (const part of participants) {
       const nat = state.nations[part.nationId];
       if (!nat) continue;
+      const tribEntry = (sm.tributes || []).find(t => t.nationId === nat.id);
+      const tScale = tierScaleMap[nat.courtTier || 'bo'] || 1.00;
+
+      if (sm.isEerie) {
+        const isSpec = !!(part.poem && part.poem.isSpecial);
+        if (isSpec) {
+          const tier = '幽饗奇賞';
+          let gold = Math.round(460 * tScale);
+          let grain = Math.round(520 * tScale);
+          if (tribEntry && tribEntry.tierId === 'meager') {
+            gold = Math.min(150, Math.round(gold * 0.5));
+            grain = Math.min(180, Math.round(grain * 0.5));
+          }
+          const repDelta = 6, relDelta = 12;
+          nat.gold += gold;
+          nat.grain = Math.min(nat.grainCap || 2000, nat.grain + grain);
+          adjustReputation(state, nat.id, repDelta);
+          if (suz) adjustRelation(state, nat.id, suz.id, relDelta);
+          const remark = (part.poem && (part.poem.remark || part.poem.emperorRemark)) || '「奇哉！滿座凡夫皆懾，唯卿不驚，朕心大慰！」';
+          if (part.personId) addEnvoyLog(state, nat.id, part.personId, `赴幽饗殿前以奇對驚座，獲「幽饗奇賞」`);
+          verdicts.push({
+            nationId: nat.id, nationName: nat.name,
+            envoyName: part.envoyName || '使節', envoySeed: part.envoySeed || 101, envoyTalentId: part.talentId || null,
+            tributeName: tribEntry ? tribEntry.tierName : '依禮常貢',
+            poemTitle: part.poem.title, poemText: part.poem.text,
+            tier, remark, gold, grain, repDelta, score: 999, diedAtSummit: false
+          });
+        } else {
+          const tier = '驚懼失魂';
+          const remark = '「膽怯若此，何堪奉使王庭……」殿上青燈驟熄，使節驚悸仆地、氣絕於丹墀之前。';
+          const sumEv = part.personId ? state.envoys.find(e => e.personId === part.personId) : state.envoys.find(e => e.nationId === nat.id && e.mission === 'summit');
+          const tal = (LGZ.Talents && (part.talentId || (sumEv && sumEv.talentId))) ? LGZ.Talents.getTalentById(state, part.talentId || sumEv.talentId) : null;
+          if (tal && tal.alive && LGZ.Talents && LGZ.Talents.killTalent) {
+            LGZ.Talents.killTalent(state, tal, `赴天子幽饗驚悸失魂，暴卒於王殿丹墀之前`, onEvent, 'eerie_summit');
+          }
+          if (sumEv) state.envoys = state.envoys.filter(e => e.id !== sumEv.id);
+          if (state.envoyRoster && state.envoyRoster[nat.id] && part.personId) {
+            state.envoyRoster[nat.id] = state.envoyRoster[nat.id].filter(r => r.id !== part.personId);
+          }
+          verdicts.push({
+            nationId: nat.id, nationName: nat.name,
+            envoyName: part.envoyName || '使節', envoySeed: part.envoySeed || 101, envoyTalentId: part.talentId || null,
+            tributeName: tribEntry ? tribEntry.tierName : '依禮常貢',
+            poemTitle: part.poem.title, poemText: part.poem.text,
+            tier, remark, gold: 0, grain: 0, repDelta: 0, score: -100, diedAtSummit: true
+          });
+        }
+        continue;
+      }
+
       const acLvl = LGZ.Economy.getNationAcademyTotalLvl(state, nat.id);
       const rep = getEffectiveReputation(state, nat.id) - 50;
       const sumEv = part.personId ? state.envoys.find(e => e.personId === part.personId) : null;
@@ -2249,7 +2643,6 @@ window.LGZ = window.LGZ || {};
       const persBonus = (suzPersMeta.bonus && suzPersMeta.bonus[part.poem.style]) || 0;
       const courtMeta = (LGZ.COURT_TIERS && nat.courtTier && LGZ.COURT_TIERS[nat.courtTier]) || (LGZ.COURT_TIERS && LGZ.COURT_TIERS.nan);
       const courtBonus = courtMeta ? (courtMeta.summitBonus || 0) : 0;
-      const tribEntry = (sm.tributes || []).find(t => t.nationId === nat.id);
       const tribBonus = tribEntry ? (tribEntry.scoreBonus || 0) : 0;
       const moodSwing = (suzPersKey === 'eccentric') ? (Math.random() * 14 - 7) : (Math.random() * 8 - 4);
       let score = part.poem.baseScore + acLvl * 2.0 + rep * 0.30 + evSumBonus + persBonus + courtBonus + tribBonus + moodSwing;
@@ -2257,13 +2650,17 @@ window.LGZ = window.LGZ || {};
 
       let tier, gold = 0, grain = 0, repDelta = 0, relDelta = 0;
       if (score >= 18) {
-        tier = '龍顏大悅'; gold = 380; grain = 450; repDelta = 4; relDelta = 10;
+        tier = '龍顏大悅'; gold = Math.round(380 * tScale); grain = Math.round(450 * tScale); repDelta = 4; relDelta = 10;
       } else if (score >= 10) {
-        tier = '天子嘉許'; gold = 220; grain = 260; repDelta = 2; relDelta = 6;
+        tier = '天子嘉許'; gold = Math.round(220 * tScale); grain = Math.round(260 * tScale); repDelta = 2; relDelta = 6;
       } else if (score >= 1) {
-        tier = '勉予置可'; gold = 90; grain = 120; repDelta = 0; relDelta = 2;
+        tier = '勉予置可'; gold = Math.round(90 * tScale); grain = Math.round(120 * tScale); repDelta = 0; relDelta = 2;
       } else {
         tier = '天子不悅'; gold = 0; grain = 0; repDelta = -3; relDelta = -6;
+      }
+      if (tribEntry && tribEntry.tierId === 'meager' && (gold > 0 || grain > 0)) {
+        gold = Math.min(150, Math.round(gold * 0.5));
+        grain = Math.min(180, Math.round(grain * 0.5));
       }
       nat.gold += gold;
       nat.grain = Math.min(nat.grainCap || 2000, nat.grain + grain);
@@ -2281,6 +2678,7 @@ window.LGZ = window.LGZ || {};
         nationName: nat.name,
         envoyName: part.envoyName || '使節',
         envoySeed: part.envoySeed || 101,
+        envoyTalentId: part.talentId || null,
         tributeName: tribEntry ? tribEntry.tierName : '依禮常貢',
         poemTitle: part.poem.title,
         poemText: part.poem.text,
@@ -2288,8 +2686,14 @@ window.LGZ = window.LGZ || {};
         remark,
         gold,
         grain,
-        repDelta
+        repDelta,
+        score,
+        diedAtSummit: false
       });
+    }
+    verdicts.sort((a, b) => (b.score || 0) - (a.score || 0));
+    if (verdicts.length && !verdicts[0].diedAtSummit && verdicts[0].tier !== '天子不悅') {
+      verdicts[0].isChampion = true;
     }
     return verdicts;
   }
@@ -2297,8 +2701,13 @@ window.LGZ = window.LGZ || {};
   function resolveSummitAct2(state, playerPoem, onEvent) {
     const sm = state.summit;
     if (!sm || sm.phase !== 'session') return;
-    sm.verdicts = scoreSummitParticipants(state, playerPoem);
+    sm.verdicts = scoreSummitParticipants(state, playerPoem, onEvent);
     sm.act2Done = true;
+    const pVerdict = sm.verdicts.find(v => v.nationId === state.playerNationId);
+    if (sm.isEerie && pVerdict && pVerdict.diedAtSummit) {
+      completeSummitFinale(state, onEvent);
+      return;
+    }
     sm.act = 3;
     if (!sm.act3Event) {
       sm.act3Event = LGZ.SummitTexts.buildAct3Encounter(state, state.playerNationId, sm.arrivedIds);
@@ -2339,7 +2748,7 @@ window.LGZ = window.LGZ || {};
         adjustReputation(state, pid, -2);
         grantEvRenown(4);
         outcome.desc = `我使借酒設問，窺得${otherNat ? otherNat.name : '鄰邦'}府庫與邊防虛實，然語帶機鋒令對方頗生戒心。`;
-        outcome.effects = [`獲${otherNat ? otherNat.name : '鄰邦'}暗樁情資 Lv.1`, '國庫 +60 金', '邦交 -8', '聲譽 -2', '使節名望 +4'];
+        outcome.effects = [`獲${otherNat ? otherNat.name : '鄰邦'} 1 級暗樁情資`, '國庫 +60 金', '邦交 -8', '聲譽 -2', '使節名望 +4'];
       }
     } else if (ev.id === 'secret_pact') {
       if (choiceId === 'a') {
@@ -2384,6 +2793,7 @@ window.LGZ = window.LGZ || {};
           const wildInWorld = (state.talents || []).find(t => t.alive && t.role === 'idle' && t.nodeId !== pNat.capitalId);
           if (wildInWorld) {
             wildInWorld.nodeId = pNat.capitalId;
+            wildInWorld.nationId = pid;
             spawnedName = wildInWorld.name;
           }
         }
@@ -2396,14 +2806,19 @@ window.LGZ = window.LGZ || {};
           outcome.effects = ['-100 金', '聲譽 +4', '使節名望 +4'];
         }
       } else {
-        pNat.grain = Math.max(0, (pNat.grain || 0) - 40);
-        adjustReputation(state, pid, 3);
+        const actualGrain = Math.min(Math.max(0, Math.floor(pNat.grain || 0)), 40);
+        pNat.grain = Math.max(0, (pNat.grain || 0) - actualGrain);
+        const repGain = actualGrain >= 40 ? 3 : 2;
+        const relGain = actualGrain >= 40 ? 4 : 2;
+        adjustReputation(state, pid, repGain);
         for (const nid of sm.arrivedIds) {
-          if (nid !== pid) adjustRelation(state, pid, nid, 4);
+          if (nid !== pid) adjustRelation(state, pid, nid, relGain);
         }
         grantEvRenown(3);
-        outcome.desc = `我使贈詩並備程儀相謝，雅名傳遍王庭，列國使節皆相敬重。`;
-        outcome.effects = ['-40 糧', '聲譽 +3', '出席諸侯邦交皆 +4', '使節名望 +3'];
+        outcome.desc = actualGrain > 0
+          ? `我使贈詩並備程糧相謝，雅名傳遍王庭，列國使節皆相敬重。`
+          : `我使以詩相贈、清談結緣，雅名傳遍王庭，列國使節皆相敬重。`;
+        outcome.effects = [...(actualGrain > 0 ? [`-${actualGrain} 糧`] : []), `聲譽 +${repGain}`, `出席諸侯邦交皆 +${relGain}`, '使節名望 +3'];
       }
     } else {
       // merchant_tip
@@ -2455,21 +2870,32 @@ window.LGZ = window.LGZ || {};
     }
   }
 
+  function revertEerieVisageIfNeeded(state, sm, suz) {
+    if (sm && sm.eerieSource === 'visage' && suz && suz.monarch && suz.monarch.talentId && LGZ.Talents) {
+      const mt = LGZ.Talents.getTalentById(state, suz.monarch.talentId);
+      if (mt) mt.isEerie = !!sm.savedSuzEerie;
+      sm.eerieSource = null;
+    }
+  }
+
   function completeSummitFinale(state, onEvent) {
     const sm = state.summit;
     if (!sm || sm.phase !== 'session') return;
     const pid = state.playerNationId;
     const pNat = state.nations[pid];
     const suz = state.nations.find(n => n.isSuzerain);
+    const suzChar = suz ? suz.char : '王';
     const pVerdict = (sm.verdicts || []).find(v => v.nationId === pid);
     const tier = pVerdict ? pVerdict.tier : '勉予置可';
 
     // Sacrificial Meat Blessing (賜胙禮成)
     const blessMap = {
+      '幽饗奇賞': { gold: 160, grain: 180, rep: 3, renown: 10 },
       '龍顏大悅': { gold: 120, grain: 150, rep: 2, renown: 8 },
       '天子嘉許': { gold: 80,  grain: 100, rep: 1, renown: 6 },
       '勉予置可': { gold: 40,  grain: 50,  rep: 0, renown: 4 },
-      '天子不悅': { gold: 0,   grain: 0,   rep: 0, renown: 2 }
+      '天子不悅': { gold: 0,   grain: 0,   rep: 0, renown: 2 },
+      '驚懼失魂': { gold: 0,   grain: 0,   rep: 0, renown: 0 }
     };
     const bl = blessMap[tier] || blessMap['勉予置可'];
     if (pNat) {
@@ -2480,13 +2906,13 @@ window.LGZ = window.LGZ || {};
 
     const pEv = state.envoys.find(e => e.nationId === pid && e.mission === 'summit');
     const pEvTal = (pEv && pEv.talentId && LGZ.Talents) ? LGZ.Talents.getTalentById(state, pEv.talentId) : null;
-    if (pEvTal && LGZ.Talents && LGZ.Talents.addRenown) {
+    if (pEvTal && pEvTal.alive && bl.renown > 0 && LGZ.Talents && LGZ.Talents.addRenown) {
       LGZ.Talents.addRenown(state, pEvTal, bl.renown, onEvent);
     }
 
     const ratio = sm.arrivedIds.length / Math.max(1, sm.invitedIds.length);
     const ritDelta = ratio >= 0.6 ? Math.round(3 + ratio * 3) : -Math.round(3 + (1 - ratio) * 3);
-    adjustRitualLaw(state, ritDelta, onEvent, `王庭朝饗賜胙禮成（出席 ${sm.arrivedIds.length}/${sm.invitedIds.length} 國）`);
+    adjustRitualLaw(state, ritDelta, onEvent, `${suzChar}天子朝饗賜胙禮成（出席 ${sm.arrivedIds.length}/${sm.invitedIds.length} 國）`);
     sm.ritualDelta = ritDelta;
 
     const courtMeta = (pNat && LGZ.COURT_TIERS && LGZ.COURT_TIERS[pNat.courtTier || 'nan']) || { name: '諸侯' };
@@ -2496,17 +2922,25 @@ window.LGZ = window.LGZ || {};
       blessingGrain: bl.grain,
       blessingRep: bl.rep,
       envoyRenown: bl.renown,
-      envoyName: pEv ? pEv.name : '我方使節',
-      line: LGZ.SummitTexts.getSacrificialMeatLine(tier, courtMeta.name, suz ? suz.name : '王室')
+      envoyName: pVerdict ? pVerdict.envoyName : (pEv ? pEv.name : '我方使節'),
+      diedAtSummit: !!(pVerdict && pVerdict.diedAtSummit),
+      line: (pVerdict && pVerdict.diedAtSummit)
+        ? `殿前燭滅風冷，我邦使節「${pVerdict.envoyName}」暴卒於丹墀之下，朝饗倉皇散席。`
+        : (tier === '幽饗奇賞'
+          ? `滿座皆懾而我使獨從容應對，${suz ? suz.name : '王室'}特賜秘庫重胙以旌奇膽。`
+          : LGZ.SummitTexts.getSacrificialMeatLine(tier, courtMeta.name, suz ? suz.name : '王室'))
     };
 
+    revertEerieVisageIfNeeded(state, sm, suz);
     restoreAndRecallSummitEnvoys(state);
     sm.act = 4;
     sm.phase = 'result';
     if (onEvent && suz) {
       onEvent({
-        title: `王庭朝饗「賜胙禮成」，我邦獲評「${tier}」，賜胙 +${bl.gold}金/+${bl.grain}糧`,
-        severity: 'important',
+        title: (pVerdict && pVerdict.diedAtSummit)
+          ? `${suzChar}天子幽饗生變！我邦使節「${pVerdict.envoyName}」驚悸暴卒於殿前`
+          : `${suzChar}天子朝饗「賜胙禮成」，我邦獲評「${tier}」，賜胙 +${bl.gold}金/+${bl.grain}糧`,
+        severity: (pVerdict && pVerdict.diedAtSummit) ? 'urgent' : 'important',
         nodeId: suz.capitalId,
         nationId: pid
       });
@@ -2521,6 +2955,8 @@ window.LGZ = window.LGZ || {};
       return;
     }
     // AI-only summit auto-resolution (player declined or missed deadline)
+    const suz = state.nations.find(n => n.isSuzerain);
+    const suzChar = suz ? suz.char : '王';
     const theme = LGZ.SummitTexts.pickRandomTheme();
     sm.themeId = theme.id;
     sm.themeName = theme.name;
@@ -2530,13 +2966,14 @@ window.LGZ = window.LGZ || {};
       if (nid === state.playerNationId) continue;
       const poem = LGZ.SummitTexts.pickAiSpeech(theme, state, nid, usedFinPoems);
       const ev = state.envoys.find(e => e.nationId === nid && e.mission === 'summit');
-      sm.aiSpeeches.push({ nationId: nid, personId: ev ? ev.personId : null, envoyName: ev ? ev.name : '使節', envoySeed: ev ? ev.seed : (nid * 977 + 13), poem });
+      sm.aiSpeeches.push({ nationId: nid, personId: ev ? ev.personId : null, talentId: ev ? ev.talentId : null, envoyName: ev ? ev.name : '使節', envoySeed: ev ? ev.seed : (nid * 977 + 13), poem });
     }
-    sm.verdicts = scoreSummitParticipants(state, null);
+    sm.verdicts = scoreSummitParticipants(state, null, onEvent);
     const ratio = sm.arrivedIds.length / Math.max(1, sm.invitedIds.length);
     const ritDelta = ratio >= 0.6 ? Math.round(3 + ratio * 3) : -Math.round(3 + (1 - ratio) * 3);
-    adjustRitualLaw(state, ritDelta, onEvent, `王庭朝饗落幕（出席 ${sm.arrivedIds.length}/${sm.invitedIds.length} 國）`);
+    adjustRitualLaw(state, ritDelta, onEvent, `${suzChar}天子朝饗落幕（出席 ${sm.arrivedIds.length}/${sm.invitedIds.length} 國）`);
     sm.ritualDelta = ritDelta;
+    revertEerieVisageIfNeeded(state, sm, suz);
     restoreAndRecallSummitEnvoys(state);
     sm.phase = 'idle';
     const daySec = LGZ.DAY_SEC || (150 / 90);
@@ -2546,6 +2983,8 @@ window.LGZ = window.LGZ || {};
 
   function closeSummitResult(state) {
     if (!state.summit) return;
+    const suz = state.nations && state.nations.find(n => n.isSuzerain);
+    revertEerieVisageIfNeeded(state, state.summit, suz);
     state.summit.phase = 'idle';
     const daySec = LGZ.DAY_SEC || (150 / 90);
     const curDay = Math.floor(state.elapsedSec / daySec);
@@ -2569,12 +3008,15 @@ window.LGZ = window.LGZ || {};
     const mul = GIFT_DIMINISH[cnt];
     const targetLowGrain = tNat.grainCap > 0 && (tNat.grain / tNat.grainCap) < 0.45;
     const cappedByRel = p.rel >= 55;
+    const embDisc = (LGZ.Economy && LGZ.Economy.getNationDiplomacyDiscount) ? LGZ.Economy.getNationDiplomacyDiscount(state, fromId) : 0;
     return GIFT_TIERS.map(t => {
-      const base = (t.id === 'relief_grain' && targetLowGrain) ? t.famineRel : t.baseRel;
+      const isFamineAid = (t.id === 'relief_grain' && targetLowGrain);
+      const base = isFamineAid ? t.famineRel : t.baseRel;
       const rawEff = Math.max(1, Math.round(base * mul));
       const effRel = cappedByRel ? 0 : Math.min(rawEff, Math.max(0, 55 - p.rel));
-      const canAfford = !cappedByRel && (t.res === 'gold' ? fNat.gold >= t.cost : fNat.grain >= t.cost);
-      return Object.assign({}, t, { effRel, canAfford, cappedByRel, mul, recentGifts: p.recentGifts || 0, targetLowGrain });
+      const effCost = (t.res === 'gold' && embDisc > 0) ? Math.max(10, Math.round((t.cost * (1 - embDisc)) / 5) * 5) : t.cost;
+      const canAfford = (!cappedByRel || isFamineAid) && (t.res === 'gold' ? fNat.gold >= effCost : fNat.grain >= effCost);
+      return Object.assign({}, t, { cost: effCost, baseCost: t.cost, embDisc, effRel, canAfford, cappedByRel: cappedByRel && !isFamineAid, mul, recentGifts: p.recentGifts || 0, targetLowGrain });
     });
   }
 
@@ -2615,8 +3057,9 @@ window.LGZ = window.LGZ || {};
     getAccessRem, getAccessCool, canTraverseCity, ensureEnvoyRoster, addEnvoyLog, getEnvoyCap,
     getStationedEnvoy, getActiveEnvoyTo, adjustRelation, adjustReputation, adjustRitualLaw, resolveMediation,
     resolveAiAccessRequest, syncIds, dispatchEnvoy, reassignEnvoy, recallEnvoy, getSpyDepth,
+    getNationFarmLevelSum, estimateEnvoyYield, switchEnvoyMission,
     getGiftOptions, sendGift, canBanquetForeignEnvoy, banquetForeignEnvoy,
-    petitionSuzerain, canDeclareSelfKing, declareSelfKing, resolvePlayerCoalitionStance,
+    canPetitionSuzerain, petitionSuzerain, canDeclareSelfKing, declareSelfKing, resolvePlayerCoalitionStance,
     initSummitState, tickSummit, joinSummitWithEnvoy, declineSummit, finalizeSummit, closeSummitResult,
     advanceSummitToAct2, resolveSummitAct2, resolveSummitAct3, completeSummitFinale,
     evaluateTreaty, executeTreaty, canDeclareWar, declareWar, cancelMilitaryAccess,

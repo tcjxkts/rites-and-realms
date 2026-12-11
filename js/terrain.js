@@ -343,10 +343,31 @@ window.LGZ = window.LGZ || {};
     state.forestGrid = fGrid;
     state.detailGrid = sGrid;
 
-    // Downhill Gravity Rivers
+    // Downhill Gravity Rivers with Organic Meander, Chaikin Smoothing & Exact Coastline Intersection
+    const smoothRiverPath = (pts, iterations) => {
+      let cur = pts;
+      for (let it = 0; it < iterations; it++) {
+        if (cur.length < 3) break;
+        const next = [cur[0]];
+        for (let i = 0; i < cur.length - 1; i++) {
+          const a = cur[i], b = cur[i + 1];
+          next.push({
+            x: a.x * 0.75 + b.x * 0.25, y: a.y * 0.75 + b.y * 0.25,
+            w: a.w * 0.75 + b.w * 0.25, h: a.h * 0.75 + b.h * 0.25
+          });
+          next.push({
+            x: a.x * 0.25 + b.x * 0.75, y: a.y * 0.25 + b.y * 0.75,
+            w: a.w * 0.25 + b.w * 0.75, h: a.h * 0.25 + b.h * 0.75
+          });
+        }
+        next.push(cur[cur.length - 1]);
+        cur = next;
+      }
+      return cur;
+    };
     const rivers = [];
     let tries = 0;
-    while (rivers.length < 6 && tries < 700) {
+    while (rivers.length < 6 && tries < 750) {
       tries++;
       let gx = Math.floor((0.10 + rng() * 0.60) * gw);
       let gy = Math.floor((0.10 + rng() * 0.72) * gh);
@@ -358,9 +379,10 @@ window.LGZ = window.LGZ || {};
       }
       if (tooClose) continue;
 
-      const path = [{ x: gx * sc, y: gy * sc, w: 1.5, h: startH }];
+      const rawPath = [{ x: gx * sc, y: gy * sc, w: 1.5, h: startH }];
       const visited = new Set([gy * gw + gx]);
-      let cx = gx, cy = gy;
+      let cx = gx, cy = gy, prevH = startH;
+      let reachedSea = false;
       for (let step = 0; step < 220; step++) {
         let bestX = cx, bestY = cy, bestH = hGrid[cy * gw + cx];
         const stepRad = 3;
@@ -372,16 +394,63 @@ window.LGZ = window.LGZ || {};
             const key = ny * gw + nx;
             if (visited.has(key)) continue;
             const nh = hGrid[key];
-            if (nh < bestH) { bestH = nh; bestX = nx; bestY = ny; }
+            // Subtle meander perturbation in gentle lowlands so rivers weave naturally instead of straight diagonals
+            const meanderBias = (bestH < 0.56) ? (rng() - 0.5) * 0.008 : 0;
+            if (nh + meanderBias < bestH) { bestH = nh; bestX = nx; bestY = ny; }
           }
         }
         if (bestX === cx && bestY === cy) break;
-        cx = bestX; cy = bestY;
+        const nextX = bestX * sc, nextY = bestY * sc;
+        const nextW = Math.min(7.8, 1.5 + step * 0.065);
+        if (bestH < T.seaLevel) {
+          // Exact linear intersection with h === T.seaLevel coastline
+          const prevPt = rawPath[rawPath.length - 1];
+          const frac = Math.max(0.05, Math.min(1, (prevH - T.seaLevel) / Math.max(0.0001, prevH - bestH)));
+          rawPath.push({
+            x: prevPt.x + (nextX - prevPt.x) * frac,
+            y: prevPt.y + (nextY - prevPt.y) * frac,
+            w: prevPt.w + (nextW - prevPt.w) * frac,
+            h: T.seaLevel,
+            isMouth: true
+          });
+          reachedSea = true;
+          break;
+        }
+        cx = bestX; cy = bestY; prevH = bestH;
         visited.add(cy * gw + cx);
-        path.push({ x: cx * sc, y: cy * sc, w: Math.min(7.8, 1.5 + step * 0.065), h: bestH });
-        if (bestH < T.seaLevel - 0.01) break;
+        rawPath.push({ x: nextX, y: nextY, w: nextW, h: bestH });
       }
-      if (path.length >= 16) rivers.push(path);
+      if (rawPath.length >= 14) {
+        // Apply gentle perpendicular meander sway on interior lowland nodes before Chaikin smoothing
+        const phase = rng() * Math.PI * 2;
+        const freq = 0.34 + rng() * 0.22;
+        const swayed = rawPath.map((pt, idx) => {
+          if (idx <= 1 || idx >= rawPath.length - 2 || pt.h >= 0.62) return pt;
+          const prev = rawPath[idx - 1], next = rawPath[idx + 1];
+          const dx = next.x - prev.x, dy = next.y - prev.y;
+          const len = Math.hypot(dx, dy) || 1;
+          const amp = Math.min(12, (0.62 - pt.h) * 34) * Math.sin(idx * freq + phase);
+          const sx = pt.x + (-dy / len) * amp;
+          const sy = pt.y + (dx / len) * amp;
+          const sh = sampleField(state, hGrid, sx, sy);
+          if (sh >= T.seaLevel + 0.005) return { x: sx, y: sy, w: pt.w, h: sh };
+          return pt;
+        });
+        const smoothed = smoothRiverPath(swayed, 2);
+        // Trim any smoothed tail that accidentally dipped into ocean below T.seaLevel
+        const clipped = [];
+        for (let i = 0; i < smoothed.length; i++) {
+          const p = smoothed[i];
+          const hVal = sampleField(state, hGrid, p.x, p.y);
+          if (hVal < T.seaLevel - 0.002 && i > 2) {
+            if (clipped.length) clipped[clipped.length - 1].isMouth = true;
+            break;
+          }
+          clipped.push(Object.assign({}, p, { h: hVal }));
+        }
+        if (reachedSea && clipped.length) clipped[clipped.length - 1].isMouth = true;
+        if (clipped.length >= 16) rivers.push(clipped);
+      }
     }
     state.rivers = rivers;
   }
@@ -567,18 +636,28 @@ window.LGZ = window.LGZ || {};
     }
     ctx.restore();
 
-    // 2) Mountain Streams & Rivers
+    // 2) Mountain Streams & Rivers (with Coastline Mouth Fade & Ocean Clipping)
     for (const rv of state.rivers) {
       if (rv.length < 3) continue;
-      ctx.save(); ctx.lineCap = 'round';
+      const hasMouth = !!rv[rv.length - 1].isMouth;
+      ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       for (let i = 0; i < rv.length - 1; i++) {
         const a = rv[i], b = rv[i + 1];
-        const w = (a.w + b.w) * 0.42;
+        const midH = sampleField(state, hGrid, (a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
+        if (midH < T.seaLevel - 0.004) continue;
+        const distFromEnd = rv.length - 2 - i;
+        const mouthFade = (hasMouth && distFromEnd < 6) ? Math.max(0.18, (distFromEnd + 1) / 6) : 1.0;
+        const mouthFlare = (hasMouth && distFromEnd < 5) ? (1 + (5 - distFromEnd) * 0.09) : 1.0;
+        const w = (a.w + b.w) * 0.42 * mouthFlare;
         const isStream = a.h >= 0.62;
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
-        ctx.strokeStyle = isStream ? 'rgba(225, 244, 248, 0.55)' : 'rgba(116, 156, 166, 0.34)';
+        ctx.strokeStyle = isStream
+          ? `rgba(225, 244, 248, ${(0.55 * mouthFade).toFixed(3)})`
+          : `rgba(116, 156, 166, ${(0.34 * mouthFade).toFixed(3)})`;
         ctx.lineWidth = w * 2.1; ctx.stroke();
-        ctx.strokeStyle = isStream ? 'rgba(148, 198, 210, 0.82)' : 'rgba(118, 158, 168, 0.72)';
+        ctx.strokeStyle = isStream
+          ? `rgba(148, 198, 210, ${(0.82 * mouthFade).toFixed(3)})`
+          : `rgba(118, 158, 168, ${(0.72 * mouthFade).toFixed(3)})`;
         ctx.lineWidth = w; ctx.stroke();
       }
       ctx.restore();
@@ -590,7 +669,7 @@ window.LGZ = window.LGZ || {};
         if (e.isSeaLane) continue;
         const pts = e.pts;
         for (let i = 0; i < pts.length - 1; i += 2) {
-          if (Math.hypot(x - pts[i].x, y - pts[i].y) < roadPad + 10) {
+          if (Math.hypot(x - pts[i].x, y - pts[i].y) < roadPad + 32) {
             if (pointToSegDist(x, y, pts[i].x, pts[i].y, pts[Math.min(pts.length - 1, i + 2)].x, pts[Math.min(pts.length - 1, i + 2)].y) < roadPad) return true;
           }
         }

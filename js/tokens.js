@@ -33,10 +33,10 @@ LGZ.LEVEL_META = {
 
 // 4 Color-Coded Architectural Routes for Contextual City Popover
 LGZ.ROUTE_META = {
-  agri:  { name: '農政', color: '#2f7d5b', bg: 'rgba(47, 125, 91, 0.12)', border: 'rgba(47, 125, 91, 0.34)' },
-  civic: { name: '民生', color: '#b07d24', bg: 'rgba(176, 125, 36, 0.13)', border: 'rgba(176, 125, 36, 0.36)' },
-  edu:   { name: '文教', color: '#2c6694', bg: 'rgba(44, 102, 148, 0.12)', border: 'rgba(44, 102, 148, 0.34)' },
-  mil:   { name: '軍事', color: '#a8382e', bg: 'rgba(168, 56, 46, 0.12)', border: 'rgba(168, 56, 46, 0.34)' }
+  agri:  { name: '農政', color: '#2f7d5b', bg: 'rgba(47, 125, 91, 0.12)', border: 'rgba(47, 125, 91, 0.36)' },
+  civic: { name: '民生', color: '#b88224', bg: 'rgba(184, 130, 36, 0.13)', border: 'rgba(184, 130, 36, 0.38)' },
+  edu:   { name: '文教', color: '#2c6694', bg: 'rgba(44, 102, 148, 0.12)', border: 'rgba(44, 102, 148, 0.36)' },
+  mil:   { name: '軍事', color: '#a8382e', bg: 'rgba(168, 56, 46, 0.12)', border: 'rgba(168, 56, 46, 0.36)' }
 };
 
 // 4-Color "2 Base + 1 Capstone" Architectural Routes (Calendar Days Baseline)
@@ -52,11 +52,32 @@ LGZ.BUILDINGS = {
   // 軍事 (紅)
   defense:    { name: '戍樓', short: '戍', route: 'mil',   desc: '強化城垣耐久與守軍箭樓工事', baseCost: 140, baseTime: 60, maxCity: 4, maxPass: 5 },
   barracks:   { name: '軍營', short: '營', route: 'mil',   desc: '解鎖徵召／擴編／補員，每級整訓補員 +15% 與操練', baseCost: 150, baseTime: 60, maxCity: 4, maxPass: 5 },
-  armory:     { name: '武庫', short: '庫', route: 'mil',   desc: '需戍樓＋軍營：Lv1解鎖戰車、Lv2解鎖銳士；全國軍團經驗 +4%/級', baseCost: 190, baseTime: 75, maxCity: 3, maxPass: 3, isCapstone: true, prereqs: ['defense', 'barracks'] },
+  armory:     { name: '武庫', short: '庫', route: 'mil',   desc: '需戍樓＋軍營：1 級解鎖戰車、2 級解鎖銳士；全國軍團經驗 +4%/級', baseCost: 190, baseTime: 75, maxCity: 3, maxPass: 3, isCapstone: true, prereqs: ['defense', 'barracks'] },
   // 文教 (藍・國都專屬)
   academy:    { name: '學宮', short: '學', route: 'edu',   desc: '國都專屬：本城全設施 +5%/級、吸引在野英才、滋養禮法與聲譽', baseCost: 160, baseTime: 60, maxCity: 4, maxPass: 0, capitalOnly: true },
   embassy:    { name: '禮賓館', short: '賓', route: 'edu', desc: '國都專屬：每級增派 1 名使節，並減省外交與贈禮開支', baseCost: 170, baseTime: 70, maxCity: 3, maxPass: 0, capitalOnly: true },
-  temple:     { name: '宗廟', short: '廟', route: 'edu',   desc: '國都專屬（需學宮＋禮賓館）：君主祭祀消怨增威望、授「歸心」並祈福', baseCost: 220, baseTime: 90, maxCity: 3, maxPass: 0, capitalOnly: true, isCapstone: true, prereqs: ['academy', 'embassy'] }
+  temple:     { name: '宗廟', short: '廟', route: 'edu',   desc: '國都專屬（需學宮＋禮賓館）：歲末大朝可舉行宗廟大祭，消怨增威望、授「歸心」並祈福', baseCost: 220, baseTime: 90, maxCity: 3, maxPass: 0, capitalOnly: true, isCapstone: true, prereqs: ['academy', 'embassy'] }
+};
+LGZ.BARBARIAN_BUILDING_NAMES = {
+  farm:       { name: '牧場', short: '牧' },
+  granary:    { name: '乾肉窖', short: '窖' },
+  irrigation: { name: '水草澤', short: '澤' },
+  housing:    { name: '氈帳群', short: '帳' },
+  market:     { name: '互市', short: '市' },
+  posthouse:  { name: '馬驛', short: '驛' },
+  defense:    { name: '木柵望樓', short: '柵' },
+  barracks:   { name: '穹廬騎營', short: '營' },
+  armory:     { name: '鍛鐵爐', short: '爐' },
+  academy:    { name: '薩滿壇', short: '壇' },
+  embassy:    { name: '賓帳', short: '賓' },
+  temple:     { name: '祭天壇', short: '天' }
+};
+LGZ.getBuildingDisplay = function(key, isBarbarian) {
+  const base = LGZ.BUILDINGS[key] || { name: key, short: '?' };
+  if (isBarbarian && LGZ.BARBARIAN_BUILDING_NAMES[key]) {
+    return Object.assign({}, base, LGZ.BARBARIAN_BUILDING_NAMES[key]);
+  }
+  return base;
 };
 LGZ.BUILDING_ROUTES_ORDER = ['agri', 'civic', 'mil', 'edu'];
 
@@ -65,12 +86,17 @@ LGZ.UNITS = {
   inf:   { name: '步兵', short: '步', role: '持盾扛線・克弓械',     goldCost: 0.32, grainUpkeep: 0.0024, goldPerCamp: 5, speed: 34, atk: 1.0,  hp: 1.4,  reqArmory: 0 },
   arc:   { name: '弓兵', short: '弓', role: '無傷齊射・克戰車',     goldCost: 0.48, grainUpkeep: 0.0032, goldPerCamp: 5, speed: 34, atk: 1.45, hp: 0.72, reqArmory: 0 },
   siege: { name: '輜械', short: '械', role: '重砲轟垣・克戍樓',     goldCost: 0.60, grainUpkeep: 0.0032, goldPerCamp: 8, speed: 22, atk: 1.50, hp: 0.80, reqArmory: 0 },
-  cav:   { name: '戰車', short: '車', role: '重車衝陣・克步兵',     goldCost: 0.88, grainUpkeep: 0.0056, goldPerCamp: 8, speed: 46, atk: 1.75, hp: 1.15, reqArmory: 1 },
+  cav:   { name: '戰車', short: '車', role: '重車衝陣・克步兵',     goldCost: 0.88, grainUpkeep: 0.0056, goldPerCamp: 8, speed: 46, atk: 1.75, hp: 1.25, reqArmory: 1 },
   elite: { name: '銳士', short: '銳', role: '輕弩破陣・雙拍精兵',   goldCost: 0.80, grainUpkeep: 0.0040, goldPerCamp: 9, speed: 36, atk: 1.20, hp: 1.65, reqArmory: 2 }
 };
-LGZ.BARBARIAN_CAV = { name: '胡騎', short: '胡', role: '馬弓游射・野戰強勢', goldCost: 0.88, grainUpkeep: 0.0056, goldPerCamp: 8, speed: 55, atk: 1.55, hp: 1.05, reqArmory: 0 };
+LGZ.BARBARIAN_UNITS = {
+  arc:   { name: '獵手', short: '獵', role: '林野游射・射速靈巧',   goldCost: 0.48, grainUpkeep: 0.0032, goldPerCamp: 5, speed: 38, atk: 1.55, hp: 0.75, reqArmory: 0 },
+  cav:   { name: '胡騎', short: '騎', role: '馬弓游射・野戰強勢',   goldCost: 0.88, grainUpkeep: 0.0056, goldPerCamp: 8, speed: 55, atk: 1.55, hp: 1.05, reqArmory: 0 },
+  elite: { name: '勇士', short: '勇', role: '悍勇衝鋒・雙拍精銳',   goldCost: 0.76, grainUpkeep: 0.0040, goldPerCamp: 9, speed: 40, atk: 1.38, hp: 1.40, reqArmory: 2 }
+};
+LGZ.BARBARIAN_CAV = LGZ.BARBARIAN_UNITS.cav;
 LGZ.getUnitMeta = function(key, isBarbarian) {
-  if (key === 'cav' && isBarbarian) return LGZ.BARBARIAN_CAV;
+  if (isBarbarian && LGZ.BARBARIAN_UNITS[key]) return LGZ.BARBARIAN_UNITS[key];
   return LGZ.UNITS[key] || LGZ.UNITS.inf;
 };
 
@@ -272,15 +298,22 @@ LGZ.COURT_TIERS = {
 };
 LGZ.COURT_TIER_ORDER = ['nan', 'zi', 'bo', 'hou', 'gong'];
 LGZ.SUBJECT_RANKS = [
-  { idx: 0, key: 'li',   name: '隸',  title: '隸臣', salary: 6,  retainerSalary: 3,  hireCost: 16, bg: 'rgba(120,106,86,0.14)', col: '#5c5244', border: 'rgba(120,106,86,0.34)' },
-  { idx: 1, key: 'shu',  name: '庶',  title: '庶士', salary: 9,  retainerSalary: 5,  hireCost: 24, bg: 'rgba(63,115,72,0.14)',  col: '#2e5936', border: 'rgba(63,115,72,0.34)' },
-  { idx: 2, key: 'shi',  name: '士',  title: '士',   salary: 12, retainerSalary: 7,  hireCost: 36, bg: 'rgba(43,108,133,0.14)', col: '#1f4e63', border: 'rgba(43,108,133,0.35)' },
-  { idx: 3, key: 'dafu', name: '大夫', title: '大夫', salary: 18, retainerSalary: 11, hireCost: 60, bg: 'rgba(181,128,36,0.18)', col: '#7a5210', border: 'rgba(181,128,36,0.45)' },
-  { idx: 4, key: 'qing', name: '卿',  title: '卿相', salary: 26, retainerSalary: 16, hireCost: 90, bg: 'rgba(168,56,46,0.16)',  col: '#8a261e', border: 'rgba(168,56,46,0.42)' }
+  { idx: 0, key: 'li',   name: '隸',  title: '隸臣', barbName: '牧奴', barbTitle: '牧奴', salary: 6,  retainerSalary: 3,  hireCost: 16, govPct: -0.18, genPct: -0.14, envPct: -0.20, summitFlat: -20, bg: 'rgba(120,106,86,0.14)', col: '#5c5244', border: 'rgba(120,106,86,0.34)' },
+  { idx: 1, key: 'shu',  name: '庶',  title: '庶士', barbName: '部民', barbTitle: '部民', salary: 9,  retainerSalary: 5,  hireCost: 24, govPct: -0.10, genPct: -0.08, envPct: -0.12, summitFlat: -10, bg: 'rgba(63,115,72,0.14)',  col: '#2e5936', border: 'rgba(63,115,72,0.34)' },
+  { idx: 2, key: 'shi',  name: '士',  title: '士',   barbName: '勇士', barbTitle: '勇士', salary: 12, retainerSalary: 7,  hireCost: 36, govPct:  0.00, genPct:  0.00, envPct:  0.00, summitFlat:   0, bg: 'rgba(43,108,133,0.14)', col: '#1f4e63', border: 'rgba(43,108,133,0.35)' },
+  { idx: 3, key: 'dafu', name: '大夫', title: '大夫', barbName: '千戶', barbTitle: '千戶', salary: 18, retainerSalary: 11, hireCost: 60, govPct:  0.03, genPct:  0.03, envPct:  0.05, summitFlat:   6, bg: 'rgba(181,128,36,0.18)', col: '#7a5210', border: 'rgba(181,128,36,0.45)' },
+  { idx: 4, key: 'qing', name: '卿',  title: '卿相', barbName: '萬戶', barbTitle: '萬戶', salary: 26, retainerSalary: 16, hireCost: 90, govPct:  0.06, genPct:  0.05, envPct:  0.10, summitFlat:  12, bg: 'rgba(168,56,46,0.16)',  col: '#8a261e', border: 'rgba(168,56,46,0.42)' }
 ];
+LGZ.getSubjectRankMeta = function(idx, isBarbarian) {
+  const r = LGZ.SUBJECT_RANKS[Math.max(0, Math.min(4, idx !== undefined && idx !== null ? idx : 2))] || LGZ.SUBJECT_RANKS[2];
+  return Object.assign({}, r, {
+    displayName: isBarbarian ? r.barbName : r.name,
+    displayTitle: isBarbarian ? r.barbTitle : r.title
+  });
+};
 LGZ.COMMONER_PROMOTE_COST = 18;
 LGZ.getAutoCourtTier = function(cityCount, nat) {
-  if (nat && nat.isSelfKing) return 'wang';
+  if (nat && (nat.selfKing || nat.isSelfKing)) return 'wang';
   if (cityCount >= 10) return 'gong';
   if (cityCount >= 7) return 'hou';
   if (cityCount >= 4) return 'bo';
@@ -291,7 +324,7 @@ LGZ.getMonarchTitle = function(state, nat) {
   if (!nat) return '國君';
   if (nat.isSuzerain) return `${nat.dynasty || ''}天子`;
   if (nat.isBarbarian) return (LGZ.getBarbarianRulerTitle ? LGZ.getBarbarianRulerTitle(nat.name) : '大酋');
-  if (nat.isSelfKing) return `${nat.char}王`;
+  if (nat.selfKing || nat.isSelfKing) return `${nat.char}王`;
   return `${nat.char}國國君`;
 };
 
@@ -411,8 +444,8 @@ LGZ.WEATHER_META = {
 
 LGZ.DISASTER_META = {
   locust:   { id: 'locust',   name: '飛蝗蔽日', short: '飛蝗', desc: '久旱生蝗、遮天蔽日，諸城農田收成銳減' },
-  wildfire: { id: 'wildfire', name: '野火燎原', short: '野火', desc: '秋冬亢旱、荒原起火，煙塵蔽空（不損城內營建）' },
-  plague:   { id: 'plague',   name: '大水生疫', short: '疫癘', desc: '積水成潦、疫癘暗生，人口成長遲緩且道途泥濘' },
+  wildfire: { id: 'wildfire', name: '野火燎原', short: '野火', desc: '秋冬亢旱、荒原烈火蔓延，煙塵蔽空、折損生齒並阻滯糧運' },
+  plague:   { id: 'plague',   name: '大水生疫', short: '疫癘', desc: '河澤氾濫成潦、疫癘暗生，折損民口、損田且泥濘阻道' },
   blizzard: { id: 'blizzard', name: '冰封道絕', short: '冰封', desc: '酷寒封江、關山積雪，山道行軍大滯且遠征耗糧劇增' }
 };
 
@@ -439,14 +472,14 @@ LGZ.stepWeatherMarkov = function(state) {
     nextTier = prevTier > 0 ? prevTier - 1 : prevTier + 1;
     state.templePrayerBonus = Math.max(0, state.templePrayerBonus - 1);
   } else {
-    // Continuous Markov transition: step by -1, 0, or +1 (never teleports -2 <-> +2)
-    // Season bias: Spring slightly wet, Summer slight dry/storm variance, Autumn drier, Winter wetter/colder
+    const rl = state.ritualLaw !== undefined ? state.ritualLaw : 60;
     const seasonBias = [0.06, -0.04, -0.08, 0.12][sIdx % 4];
-    // Natural mean-reversion from extremes so droughts/blizzards ebb naturally
-    const meanRev = -prevTier * 0.14;
+    // High Ritual Law pulls weather gently back toward 0 (風調雨順); low Ritual Law allows wider swings
+    const rlReversion = rl >= 70 ? 0.20 : (rl < 40 ? 0.10 : 0.14);
+    const meanRev = -prevTier * rlReversion;
     const drift = seasonBias + meanRev;
-    const pUp = Math.max(0.08, Math.min(0.56, 0.28 + drift));
-    const pDown = Math.max(0.08, Math.min(0.56, 0.28 - drift));
+    const pUp = Math.max(0.06, Math.min(0.54, (rl >= 70 ? 0.24 : 0.28) + drift));
+    const pDown = Math.max(0.06, Math.min(0.54, (rl >= 70 ? 0.24 : 0.28) - drift));
     const r = Math.random();
     if (r < pDown) nextTier = Math.max(-2, prevTier - 1);
     else if (r < pDown + pUp) nextTier = Math.min(2, prevTier + 1);
@@ -464,20 +497,26 @@ LGZ.stepWeatherMarkov = function(state) {
   }
   if (sIdx === 3 && nextTier >= 1) state.hadWinterSnow = true;
 
-  // Secondary Disasters (only at extremes -2 / +2)
+  // Secondary Disasters (only at extremes -2 / +2, scaled by Ritual Law)
   let nextDisaster = null;
   const streak = state.weatherStreak || 0;
+  const rlNow = state.ritualLaw !== undefined ? state.ritualLaw : 60;
+  const disScale = rlNow >= 70 ? 0.45 : (rlNow < 40 ? 1.05 : 0.72);
   if (nextTier === -2) {
     if (sIdx === 0 || sIdx === 1) {
-      if (prevDisaster === 'locust' || Math.random() < (streak >= 2 ? 0.90 : 0.62)) nextDisaster = 'locust';
+      const pLoc = (streak >= 2 ? 0.68 : 0.42) * disScale;
+      if ((prevDisaster === 'locust' && Math.random() < 0.72) || Math.random() < pLoc) nextDisaster = 'locust';
     } else {
-      if (prevDisaster === 'wildfire' || Math.random() < (streak >= 2 ? 0.85 : 0.58)) nextDisaster = 'wildfire';
+      const pFire = (streak >= 2 ? 0.64 : 0.38) * disScale;
+      if ((prevDisaster === 'wildfire' && Math.random() < 0.70) || Math.random() < pFire) nextDisaster = 'wildfire';
     }
   } else if (nextTier === 2) {
     if (sIdx === 3) {
-      if (prevDisaster === 'blizzard' || Math.random() < (streak >= 2 ? 0.95 : 0.72)) nextDisaster = 'blizzard';
+      const pBliz = (streak >= 2 ? 0.74 : 0.48) * disScale;
+      if ((prevDisaster === 'blizzard' && Math.random() < 0.75) || Math.random() < pBliz) nextDisaster = 'blizzard';
     } else {
-      if (prevDisaster === 'plague' || Math.random() < (streak >= 2 ? 0.88 : 0.56)) nextDisaster = 'plague';
+      const pPlag = (streak >= 2 ? 0.66 : 0.38) * disScale;
+      if ((prevDisaster === 'plague' && Math.random() < 0.70) || Math.random() < pPlag) nextDisaster = 'plague';
     }
   }
   state.disaster = nextDisaster;
@@ -589,14 +628,21 @@ LGZ.getWeatherEffect = function(state) {
   res.disaster = dis;
   res.disasterName = disMeta ? disMeta.name : null;
   res.disasterShort = disMeta ? disMeta.short : null;
+  res.popAttritionRate = 0;
   if (dis === 'locust') {
     res.grainMul = Math.max(0.50, res.grainMul * 0.78);
     res.desc = `${disMeta.name}：${disMeta.desc}`;
   } else if (dis === 'wildfire') {
+    res.grainMul = Math.max(0.55, res.grainMul * 0.88);
+    res.marchMul = Math.min(res.marchMul, 0.90);
+    res.foreignUpkeepMul = Math.max(res.foreignUpkeepMul, 1.12);
+    res.popAttritionRate = 0.014;
     res.desc = `${disMeta.name}：${disMeta.desc}`;
   } else if (dis === 'plague') {
-    res.popRateMul = Math.min(res.popRateMul, 0.45);
+    res.grainMul = Math.max(0.55, res.grainMul * 0.85);
+    res.popRateMul = Math.min(res.popRateMul, 0.35);
     res.marchMul = Math.min(res.marchMul, 0.76);
+    res.popAttritionRate = 0.022;
     res.desc = `${disMeta.name}：${disMeta.desc}`;
   } else if (dis === 'blizzard') {
     res.marchMul = Math.min(res.marchMul, 0.68);

@@ -3,18 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="1.4.0">
+<meta name="app-version" content="1.5.0">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="列國輿圖">
-<meta name="theme-color" content="#f5efe2">
+<meta name="theme-color" content="#e9e4d9">
 <title>列國輿圖</title>
-<link rel="manifest" href="manifest.webmanifest?v=1.4.0">
-<link rel="icon" href="favicon.ico?v=1.4.0" sizes="32x32">
-<link rel="icon" href="assets/favicon.svg?v=1.4.0" type="image/svg+xml">
-<link rel="apple-touch-icon" href="assets/icon-180.png?v=1.4.0">
-<link rel="stylesheet" href="css/tokens.css?v=1.4.0">
-<link rel="stylesheet" href="css/main.css?v=1.4.0">
+<link rel="manifest" href="manifest.webmanifest?v=1.5.0">
+<link rel="icon" href="favicon.ico?v=1.5.0" sizes="32x32">
+<link rel="icon" href="assets/favicon.svg?v=1.5.0" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png?v=1.5.0">
+<link rel="stylesheet" href="css/tokens.css?v=1.5.0">
+<link rel="stylesheet" href="css/main.css?v=1.5.0">
+<link rel="stylesheet" href="css/mobile.css?v=1.5.0">
 </head>
 <body>
 
@@ -26,7 +28,7 @@
   <div id="launch-hero">
     <div class="hero-seal">列國<br>輿圖</div>
     <h1 class="hero-title">列 國 輿 圖</h1>
-    <div class="hero-en">禮法之治 <span class="hero-ver">v1.4.0</span></div>
+    <div class="hero-en">禮法之治 <span class="hero-ver">v1.5.0</span></div>
     <p class="hero-tagline">禮樂興替，列國爭衡——於水墨輿圖間運籌天下大勢</p>
     <div class="hero-actions">
       <button class="hero-btn primary" id="btn-hero-new">展開新局</button>
@@ -43,7 +45,7 @@
         <div class="seal-mark">列國<br>輿圖</div>
         <div class="brand-title">
           <h1>列 國 輿 圖</h1>
-          <p>禮法之治 · v1.4.0</p>
+          <p>禮法之治 · v1.5.0</p>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -59,12 +61,13 @@
             <span class="setup-hint" id="scenario-desc">各國公平起跑</span>
           </div>
           <div class="pill-row" id="opt-scenario" style="flex-wrap:wrap;">
-            <button class="opt-btn" data-val="prosperous_feudal">盛世分封</button>
-            <button class="opt-btn active" data-val="standard">群雄割據</button>
-            <button class="opt-btn" data-val="bipolar">兩極世界</button>
-            <button class="opt-btn" data-val="tripartite">三國鼎立</button>
-            <button class="opt-btn" data-val="hegemon">大國壓境</button>
-            <button class="opt-btn" data-val="chaos_horde">禮崩胡塵</button>
+            <button class="opt-btn" data-val="prosperous_feudal">宗周盛世<span class="scen-diff easy">易</span></button>
+            <button class="opt-btn active" data-val="standard">列國並立<span class="scen-diff mid">中</span></button>
+            <button class="opt-btn" data-val="varied">百邦參差<span class="scen-diff mid">中</span></button>
+            <button class="opt-btn" data-val="bipolar">南北爭衡<span class="scen-diff mid">中</span></button>
+            <button class="opt-btn" data-val="tripartite">鼎足而立<span class="scen-diff mid">中</span></button>
+            <button class="opt-btn" data-val="hegemon">霸主臨疆<span class="scen-diff easy">易</span></button>
+            <button class="opt-btn" data-val="chaos_horde">禮崩胡塵<span class="scen-diff hard">難</span></button>
           </div>
         </div>
 
@@ -79,23 +82,20 @@
 
         <div class="setup-group">
           <div class="setup-label"><span class="setup-title">列國數目</span><span class="setup-hint" id="nations-hint">2～8 國</span></div>
-          <div class="pill-row" id="opt-nations">
-            <button class="opt-btn" data-val="2">2 國</button>
-            <button class="opt-btn" data-val="3">3 國</button>
-            <button class="opt-btn" data-val="4">4 國</button>
-            <button class="opt-btn" data-val="5">5 國</button>
-            <button class="opt-btn" data-val="6">6 國</button>
-            <button class="opt-btn" data-val="7">7 國</button>
-            <button class="opt-btn active" data-val="8">8 國</button>
+          <div class="nations-slider-wrap">
+            <input type="range" id="opt-nations-slider" class="nations-slider" min="2" max="8" step="1" value="8">
+            <span class="nations-val-badge" id="nations-val-badge">8 國</span>
           </div>
         </div>
 
         <div class="setup-group">
-          <div class="setup-label"><span class="setup-title">起始封邑</span><span class="setup-hint" id="start-city-hint">依輿圖規模調整</span></div>
+          <div class="setup-label"><span class="setup-title">玩家起始封邑</span><span class="setup-hint" id="start-city-hint">依輿圖規模調整</span></div>
           <div class="pill-row" id="opt-start-cities">
-            <button class="opt-btn active" data-val="1">城邦（1 城）</button>
-            <button class="opt-btn" data-val="3">小國（3 城）</button>
-            <button class="opt-btn" data-val="5">強權（5 城）</button>
+            <button class="opt-btn active" data-val="1">男·1城</button>
+            <button class="opt-btn" data-val="2">子·2城</button>
+            <button class="opt-btn" data-val="3">伯·3城</button>
+            <button class="opt-btn" data-val="4">侯·4城</button>
+            <button class="opt-btn" data-val="5">公·5城</button>
           </div>
         </div>
 
@@ -109,8 +109,24 @@
         </div>
 
         <div class="setup-group">
-          <div class="setup-label"><span class="setup-title">我方國號</span><span class="setup-hint">限填 1 字，留空則隨機</span></div>
-          <input type="text" id="custom-nation-input" class="nation-input" maxlength="1" placeholder="秦、楚、齊…">
+          <div class="setup-label"><span class="setup-title">我方國號與旗色</span><span class="setup-hint">可直改 1 字，或點換號／換色</span></div>
+          <div class="nation-identity-row">
+            <input type="text" id="custom-nation-input" class="nation-input" maxlength="1" placeholder="秦" style="width:52px;text-align:center;flex:0 0 auto;">
+            <button type="button" class="opt-btn" id="btn-reroll-nation" style="flex:0 0 auto;padding:6px 10px;">換號</button>
+            <button type="button" class="color-cycle-btn" id="btn-cycle-color" title="點擊依序切換旗色">
+              <span class="color-cycle-dot" id="cycle-color-dot"></span>
+              <span id="cycle-color-name">旗色</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="setup-group">
+          <div class="setup-label"><span class="setup-title">禮運流變</span><span class="setup-hint" id="ritual-pace-hint">禮法下降 1.0×（標準）</span></div>
+          <div class="pill-row" id="opt-ritual-pace">
+            <button class="opt-btn" data-val="slow">宗法未替</button>
+            <button class="opt-btn active" data-val="standard">春秋常數</button>
+            <button class="opt-btn" data-val="fast">禮崩急遽</button>
+          </div>
         </div>
 
         <div class="setup-group">
@@ -231,9 +247,10 @@
           <button class="gov-nav-btn" data-gov-tab="talents" id="gnav-talents" type="button">士</button>
         </div>
 
-        <button class="roster-trigger glass-panel hidden" id="btn-summit-entry" style="border-color:rgba(181,128,36,0.65);color:#7a5210;" title="進入王庭朝饗">
-          <span style="display:inline-flex;align-items:center;gap:4px;"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 1.5l1.9 4.3 4.6.4-3.5 3 1.1 4.5L8 11.3 3.9 13.7 5 9.2 1.5 6.2l4.6-.4z"/></svg>朝饗</span>
+        <button class="roster-trigger glass-panel hidden" id="btn-summit-entry" style="border-color:rgba(181,128,36,0.72);color:#6e470c;" title="前往王庭天子朝饗">
+          <span style="display:inline-flex;align-items:center;gap:5px;"><span class="royal-seal-emblem" id="summit-royal-seal">王</span><span style="font-weight:700;letter-spacing:0.6px;">天子朝饗</span></span>
         </button>
+        <div id="pending-badges"></div>
       </div>
 
       <!-- LEFT-ANCHORED FIXED-HEIGHT GOVERNANCE DRAWER (Unified with 君/城/軍/使/士 nav bar) -->
@@ -311,22 +328,27 @@
     <!-- TOP-CENTER MARCH MODE PILL (1-Tap iPad/Desktop March Targeting) -->
     <div id="march-mode-pill" class="glass-panel hidden"></div>
 
-    <!-- BOTTOM-RIGHT: 6-LENS SWITCHER + LEGEND BAR + COMPACT ZOOM & CAPITAL LOCATOR -->
+    <!-- BOTTOM-RIGHT: UNIFIED COLLAPSED LENS & ZOOM CONTROL CLUSTER -->
     <div id="lens-legend" class="glass-panel hidden"></div>
-    <div id="lens-bar" class="glass-panel">
-      <button class="lens-btn active" data-lens="terrain">山川</button>
-      <button class="lens-btn" data-lens="faction">疆域</button>
-      <button class="lens-btn" data-lens="agri">農桑</button>
-      <button class="lens-btn" data-lens="trade">商貿</button>
-      <button class="lens-btn" data-lens="pop">戶口</button>
-      <button class="lens-btn" data-lens="mil">軍防</button>
-    </div>
-
-    <!-- BOTTOM-RIGHT: COMPACT ZOOM + CAPITAL LOCATOR -->
-    <div class="map-zoom-ctrls">
-      <button class="zoom-btn glass-panel" id="btn-center" title="定位至國都" aria-label="定位至國都"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="4.2"/><path d="M8 1.5v2.2M8 12.3v2.2M1.5 8h2.2M12.3 8h2.2"/><circle cx="8" cy="8" r="1.1" fill="currentColor" stroke="none"/></svg></button>
-      <button class="zoom-btn glass-panel" id="btn-zoom-in" title="放大">＋</button>
-      <button class="zoom-btn glass-panel" id="btn-zoom-out" title="縮小">－</button>
+    <div id="map-ctrl-cluster">
+      <div id="lens-wrap">
+        <div id="lens-popover" class="glass-panel hidden">
+          <button class="lens-btn active" data-lens="terrain">山川</button>
+          <button class="lens-btn" data-lens="faction">疆域</button>
+          <button class="lens-btn" data-lens="agri">農桑</button>
+          <button class="lens-btn" data-lens="trade">商貿</button>
+          <button class="lens-btn" data-lens="pop">戶口</button>
+          <button class="lens-btn" data-lens="mil">軍防</button>
+        </div>
+        <button id="btn-lens-toggle" type="button" title="切換輿圖視角">
+          <span>◈</span><span id="lens-current-lbl">山川</span><span class="lens-caret">▴</span>
+        </button>
+      </div>
+      <div class="map-zoom-ctrls">
+        <button class="zoom-btn glass-panel" id="btn-center" title="定位至國都" aria-label="定位至國都"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="4.2"/><path d="M8 1.5v2.2M8 12.3v2.2M1.5 8h2.2M12.3 8h2.2"/><circle cx="8" cy="8" r="1.1" fill="currentColor" stroke="none"/></svg></button>
+        <button class="zoom-btn glass-panel" id="btn-zoom-in" title="放大">＋</button>
+        <button class="zoom-btn glass-panel" id="btn-zoom-out" title="縮小">－</button>
+      </div>
     </div>
 
     <div id="map-tooltip" class="glass-panel"></div>
@@ -359,7 +381,7 @@
 </div>
 
 <!-- UNIFIED CHARACTER BIOGRAPHY MODAL (人物志：點擊頭像開啟) -->
-<div class="modal-backdrop" id="bio-modal">
+<div class="modal-backdrop" id="bio-modal" style="z-index:65;">
   <div class="modal-card glass-panel" style="width:min(490px,95vw);max-height:84vh;display:flex;flex-direction:column;">
     <div class="modal-head">
       <h3 id="bio-modal-title">人物志</h3>
@@ -418,6 +440,38 @@
       <button class="icon-btn" id="btn-summit-close">關閉</button>
     </div>
     <div id="summit-body" style="overflow-y:auto;display:flex;flex-direction:column;gap:10px;"></div>
+  </div>
+</div>
+
+<!-- YEAR-END GRAND COURT MODAL (歲末大朝 · 三幕儀典) -->
+<div class="modal-backdrop" id="year-end-court-modal">
+  <div class="modal-card glass-panel" style="width:min(680px,95vw);max-height:88vh;display:flex;flex-direction:column;">
+    <div class="modal-head">
+      <h3 id="yec-title">歲末大朝</h3>
+      <button class="icon-btn" id="btn-yec-close">稍後再議</button>
+    </div>
+    <div id="yec-body" style="overflow-y:auto;display:flex;flex-direction:column;gap:10px;"></div>
+  </div>
+</div>
+
+<!-- 2-CHOICE TALENT DISMISSAL MODAL (罷免處置) -->
+<div class="modal-backdrop" id="dismiss-modal">
+  <div class="modal-card glass-panel" style="width:min(450px,94vw);">
+    <div class="modal-head">
+      <h3 id="dismiss-title">罷免朝臣</h3>
+      <button class="icon-btn" id="btn-dismiss-close">取消</button>
+    </div>
+    <div id="dismiss-body" style="display:flex;flex-direction:column;gap:10px;"></div>
+  </div>
+</div>
+
+<!-- PLAYER MONARCH SUCCESSION MODAL (嗣君繼位) -->
+<div class="modal-backdrop" id="succession-modal">
+  <div class="modal-card glass-panel" style="width:min(540px,95vw);max-height:86vh;display:flex;flex-direction:column;">
+    <div class="modal-head">
+      <h3 id="succession-title">大行賓天 · 遴選嗣君</h3>
+    </div>
+    <div id="succession-body" style="overflow-y:auto;display:flex;flex-direction:column;gap:10px;"></div>
   </div>
 </div>
 
@@ -490,43 +544,98 @@
 
 <!-- QUICK-START GUIDE MODAL (輿圖要覽) -->
 <div class="modal-backdrop" id="guide-modal" style="z-index:75;">
-  <div class="modal-card glass-panel" style="width:min(680px,95vw);max-height:86vh;display:flex;flex-direction:column;">
+  <div class="modal-card glass-panel" style="width:min(640px,95vw);max-height:86vh;display:flex;flex-direction:column;">
     <div class="modal-head">
-      <h3>輿圖要覽 · 新君入門</h3>
+      <h3>輿圖要覽 · 治世之道</h3>
       <button class="icon-btn" id="btn-guide-close">關閉</button>
     </div>
-    <div class="guide-grid" style="overflow-y:auto;padding-right:3px;">
-      <div class="guide-card">
-        <div class="gc-hd">一、輿圖操控與行軍</div>
-        <ul>
-          <li><strong>移動與縮放</strong>：拖曳輿圖、雙指或滾輪縮放、<code>空白鍵</code> 隨時暫停／續跑；觸控長按按鈕可看說明。</li>
-          <li><strong>兩段式軍團操作</strong>：單擊軍旗開啟精簡浮卡，點選「行軍／聯軍行軍」進入選點態，<strong>單擊目標城邑</strong>即拔營會師（桌機亦可直接右鍵行軍）。</li>
-          <li><strong>城邑政務</strong>：單擊城邑檢視政務與建築，駐軍徽章與軍旗可互相快速切換。</li>
-        </ul>
+    <div class="guide-tabs" id="guide-tabs">
+      <button class="guide-tab-btn active" data-gtab="world">天下大勢</button>
+      <button class="guide-tab-btn" data-gtab="gov">治國養士</button>
+      <button class="guide-tab-btn" data-gtab="dip">外交縱橫</button>
+      <button class="guide-tab-btn" data-gtab="mil">兵制征伐</button>
+      <button class="guide-tab-btn" data-gtab="start">劇本與操控</button>
+    </div>
+    <div class="guide-body" style="overflow-y:auto;padding-right:3px;">
+      <div class="guide-pane active" data-gpane="world">
+        <div class="guide-card">
+          <div class="gc-hd">一、立國之志：霸業與一統</div>
+          <ul>
+            <li><strong>最終目標</strong>：於列國並立的先秦輿圖中，由一隅邦國經略內政、延攬賢才、縱橫諸侯，終成<strong>一統天下</strong>或<strong>尊王稱霸</strong>之業。</li>
+            <li><strong>公室五等爵</strong>：隨領邑拓廣，公室自動晉升 <strong>男 → 子 → 伯 → 侯 → 公</strong>，國君稱謂、威望與朝政格局隨之遞進。</li>
+          </ul>
+        </div>
+        <div class="guide-card">
+          <div class="gc-hd">二、天下禮法：秩序與亂世的晴雨表</div>
+          <ul>
+            <li><strong>禮樂盛世（80+）／王綱尚存（60–79）</strong>：天子威信尚在，王使會介入制止諸侯私戰、極端天災較少，適合穩健耕戰與赴朝爭譽。</li>
+            <li><strong>禮崩樂壞（&lt;40）</strong>：王廷式微、私戰無忌，四方蠻族頻繁叩關，唯有強兵與合縱方能自立於亂世。</li>
+          </ul>
+        </div>
       </div>
-      <div class="guide-card">
-        <div class="gc-hd">二、糧政、營造與公室</div>
-        <ul>
-          <li><strong>兵民口糧</strong>：百姓與軍隊日夜耗糧（步 3×、弓 4×、輜械 6×、戰車 7×、銳士 5×），營造設施須備金糧並徵發民夫。</li>
-          <li><strong>頂欄儀表</strong>：滑鼠移過糧草、金錢、軍團可看大分類收支；<strong>點擊</strong>展開全國細帳，點任一列即飛往該處。</li>
-          <li><strong>公室五等爵</strong>：隨領邑拓廣自動晉升 <strong>男→子→伯→侯→公</strong> 五等爵位，國君稱謂、公室常費與朝饗威望隨之遞進（點左上國君徽章可覽）。</li>
-        </ul>
+      <div class="guide-pane" data-gpane="gov">
+        <div class="guide-card">
+          <div class="gc-hd">一、糧養民、金養士、人盡其才</div>
+          <ul>
+            <li><strong>四路營造</strong>：農田保糧、市集生金、學宮招賢、城防與軍營固本；點開頂欄糧金儀表可隨時檢視全國細帳。</li>
+            <li><strong>賢士對位與心態</strong>：城主、主將、使節各有所長，詞條須擺對職位方能生效；<strong>雅好</strong>能帶來額外加成，而心態（<strong>歸心／微怨／深怨</strong>）會直接放大或折損才幹發揮。</li>
+          </ul>
+        </div>
+        <div class="guide-card">
+          <div class="gc-hd">二、歲末大朝與世代傳承</div>
+          <ul>
+            <li><strong>歲末大朝</strong>：每年歲末舉行宗廟歲祭、朝議決策與<strong>論功封賞</strong>，功成名望達標的臣子將統一於大朝晉爵或厚賞，久懸未賞則生怨懟。</li>
+            <li><strong>君臣生老</strong>：無論天子、國君或賢士皆會隨歲月老去致仕，及早培育儲才與名臣，方保社稷綿延。</li>
+          </ul>
+        </div>
       </div>
-      <div class="guide-card">
-        <div class="gc-hd">三、城防攻堅與軍團整訓</div>
-        <ul>
-          <li><strong>城垣與反擊</strong>：城邑依等級具基礎城垣耐久；興建「戍樓」可增厚城防並主動矢石反擊，強攻須備輜械；建「武庫」可解鎖戰車（Lv.1）與銳士（Lv.2）。</li>
-          <li><strong>軍營整訓</strong>：安全友城建有「軍營」方可召募新軍、擴編（上限 2000）或裁軍縮編（下限 500，兵員歸還全國）。</li>
-          <li><strong>主將與晉階</strong>：成軍須授印主將，百戰積功晉階時會彈窗暫停，供你擇定軍團專精技藝。</li>
-        </ul>
+      <div class="guide-pane" data-gpane="dip">
+        <div class="guide-card">
+          <div class="gc-hd">一、使節縱橫與合縱連橫</div>
+          <ul>
+            <li><strong>常駐使節</strong>：派駐列國可開展通商、諜報（洞悉敵軍虛實）、締盟、請和與贈糧救荒，讓強敵化干戈為玉帛，或聯弱抗強。</li>
+            <li><strong>聲譽與名義</strong>：禮法尚存時，高聲譽與王廷好感能讓議約更省力，並避免遭諸侯群起伐之。</li>
+          </ul>
+        </div>
+        <div class="guide-card">
+          <div class="gc-hd">二、天子朝饗</div>
+          <ul>
+            <li><strong>文會爭鋒</strong>：天子定期召開列國朝饗，遴選才辯之士赴宴對答，拔得頭籌可大振國威、贏得聲譽與豐厚賞賜。</li>
+          </ul>
+        </div>
       </div>
-      <div class="guide-card">
-        <div class="gc-hd">四、天下禮法、外交與蠻族</div>
-        <ul>
-          <li><strong>禮法四境</strong>：禮法 <code>80+</code> 禮樂極盛、<code>40–59</code> 禮崩暗流、<code>&lt;40</code> 天下大亂，動態雅樂亦隨之變調急促。</li>
-          <li><strong>王室與蠻族</strong>：禮法 ≥40 時私戰將遭天子王使勒令停戰；討滅塞外胡騎可大振天下禮法與聲譽。</li>
-          <li><strong>使節縱橫</strong>：派駐使節可通商、諜報（Lv.2+ 洞悉敵軍虛實）、殿前議約、赴王庭朝饗，或致贈金幣／贈糧救荒。</li>
-        </ul>
+      <div class="guide-pane" data-gpane="mil">
+        <div class="guide-card">
+          <div class="gc-hd">一、兵馬未動，糧草先行</div>
+          <ul>
+            <li><strong>後勤與編制</strong>：常備軍日夜耗糧，擴軍前先顧儲糧；強攻高牆大城宜備<strong>輜械</strong>，1 級武庫解鎖戰車、2 級武庫解鎖銳士。</li>
+            <li><strong>主將與晉階</strong>：成軍須授印主將；軍團百戰積功晉階時，可為其擇定專精技藝。</li>
+          </ul>
+        </div>
+        <div class="guide-card">
+          <div class="gc-hd">二、四方蠻族叩關</div>
+          <ul>
+            <li><strong>北狄、西戎、南蠻、東夷</strong>：各具獨特兵種與戰法；亂世時會自邊陲叩關，主動討平胡塵可大振天下禮法與聲譽。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="guide-pane" data-gpane="start">
+        <div class="guide-card">
+          <div class="gc-hd">一、開局劇本難度速覽</div>
+          <ul>
+            <li><strong>【易】宗周盛世／霸主臨疆</strong>：前者禮樂高漲適合種田朝饗；後者起手霸主多城三軍，體驗強權經略。</li>
+            <li><strong>【中】列國並立（預設）／百邦參差／南北爭衡／鼎足而立</strong>：經典春秋列國節奏；「百邦參差」讓各國開局城池隨機 1～5 城、強弱錯落。</li>
+            <li><strong>【難】禮崩胡塵</strong>：開局禮崩樂壞且兩部蠻族立即叩關，內憂外患接踵而至。</li>
+          </ul>
+        </div>
+        <div class="guide-card">
+          <div class="gc-hd">二、極簡操控與快捷鍵</div>
+          <ul>
+            <li><strong>輿圖瀏覽</strong>：拖曳移動、滾輪／雙指縮放；<code>空白鍵</code> 隨時暫停或續跑。</li>
+            <li><strong>城政與行軍</strong>：點城看政務，點軍旗選「行軍」再點目標（桌機亦可直接<strong>右鍵行軍</strong>）；多支重疊部隊點一下即可在浮卡上方切換。</li>
+            <li><strong>說明提示</strong>：按鈕停駐滑鼠或觸控長按皆可檢視說明。</li>
+          </ul>
+        </div>
       </div>
     </div>
   </div>
@@ -545,6 +654,7 @@
         <button class="icon-btn" id="btn-battle-close">關閉</button>
       </div>
     </div>
+    <div class="battle-cmd-banner" id="battle-cmd-banner"></div>
     <div class="battle-viz-wrap">
       <canvas id="battle-viz-canvas" width="580" height="196"></canvas>
       <div class="battle-summary-strip" id="battle-summary-strip"></div>
@@ -559,41 +669,42 @@
 
 <!-- SYSTEM & SAVE/LOAD MODAL -->
 <div class="modal-backdrop" id="sys-modal">
-  <div class="modal-card glass-panel">
+  <div class="modal-card glass-panel sys-modal-card">
     <div class="modal-head">
       <h3 id="sys-modal-title">系統與存檔</h3>
       <button class="icon-btn" id="btn-sys-close">關閉</button>
     </div>
-    <div class="sys-pref-row" style="font-size:11px;color:var(--ink-secondary);line-height:1.6;display:flex;justify-content:space-between;align-items:center;gap:8px;">
-      <span><strong>操作</strong>：點城看政務 · 點軍旗選「行軍」再點目標（桌機可右鍵行軍）· 觸控長按看說明</span>
-      <button class="icon-btn" id="btn-sys-guide" style="flex-shrink:0;">輿圖要覽</button>
+    <div id="sys-pref-sec" class="sys-section">
+      <div class="sys-sec-lbl">偏好設定</div>
+      <div id="sys-pref-row" class="sys-pref-row">
+        <label class="toggle-lbl">
+          <input type="checkbox" id="chk-autopause" checked>
+          <span>關鍵事件自動暫停（開戰、破城、開荒築城）</span>
+        </label>
+      </div>
     </div>
-    <div id="sys-pref-row" class="sys-pref-row">
-      <label class="toggle-lbl">
-        <input type="checkbox" id="chk-autopause" checked>
-        <span>關鍵事件自動暫停（開戰、破城、開荒築城）</span>
-      </label>
+    <div class="sys-section">
+      <div class="sys-sec-lbl">存檔卷宗</div>
+      <div class="slot-list" id="save-slot-list"></div>
     </div>
-    <div class="slot-list" id="save-slot-list"></div>
-    <div class="modal-actions" id="sys-modal-actions">
-      <button class="icon-btn" id="btn-abandon-restart" style="color:var(--cinnabar);border-color:rgba(168,56,46,0.35);">重開本局</button>
+    <div class="modal-actions" id="sys-modal-actions" style="justify-content:flex-end;">
       <button class="icon-btn" id="btn-back-setup">返回開局</button>
     </div>
   </div>
 </div>
 
-<script src="js/tokens.js?v=1.4.0"></script>
-<script src="js/names.js?v=1.4.0"></script>
-<script src="js/portraits.js?v=1.4.0"></script>
-<script src="js/talents.js?v=1.4.0"></script>
-<script src="js/summit_texts.js?v=1.4.0"></script>
-<script src="js/audio.js?v=1.4.0"></script>
-<script src="js/terrain.js?v=1.4.0"></script>
-<script src="js/economy.js?v=1.4.0"></script>
-<script src="js/diplomacy.js?v=1.4.0"></script>
-<script src="js/military.js?v=1.4.0"></script>
-<script src="js/renderer.js?v=1.4.0"></script>
-<script src="js/main.js?v=1.4.0"></script>
+<script src="js/tokens.js?v=1.5.0"></script>
+<script src="js/names.js?v=1.5.0"></script>
+<script src="js/portraits.js?v=1.5.0"></script>
+<script src="js/talents.js?v=1.5.0"></script>
+<script src="js/summit_texts.js?v=1.5.0"></script>
+<script src="js/audio.js?v=1.5.0"></script>
+<script src="js/terrain.js?v=1.5.0"></script>
+<script src="js/economy.js?v=1.5.0"></script>
+<script src="js/diplomacy.js?v=1.5.0"></script>
+<script src="js/military.js?v=1.5.0"></script>
+<script src="js/renderer.js?v=1.5.0"></script>
+<script src="js/main.js?v=1.5.0"></script>
 <script>
 (function () {
   if (!/^https?:/.test(location.protocol)) return;
