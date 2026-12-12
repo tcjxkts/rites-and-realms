@@ -6396,12 +6396,14 @@ window.LGZ = window.LGZ || {};
 
         const empThrone = document.createElement('div');
         empThrone.className = 'emperor-throne';
+        const atmosTag = atmos.tag || atmos.label || '朝堂議政';
+        const atmosNote = atmos.note || atmos.desc || '';
         empThrone.innerHTML = `
-          <span class="throne-tag">${atmos.tag} · 出席 ${sm.arrivedIds.length}/${sm.invitedIds.length} 國</span>
+          <span class="throne-tag">${atmosTag} · 出席 ${sm.arrivedIds.length}/${sm.invitedIds.length} 國</span>
           ${suzTal ? renderPortraitBtn(suzTal, 'suzerain', '#8a5a18', 70) : LGZ.Portraits.renderSvg(suzM.seed, 'suzerain', '#8a5a18', 70)}
           <div class="throne-name">${suzM.title} · ${suzM.name}${suzPers ? ` <span class="throne-seal" title="${suzPers.desc}">${suzPers.name}</span>` : ''}</div>
           <div class="throne-decree">「${sm.themeDecree || '諸侯既至，各陳其志，以昭天下禮樂。'}」</div>
-          ${atmos.note ? `<div style="font-size:11px;color:var(--ink-secondary);margin-top:2px;">${atmos.note}</div>` : ''}
+          ${atmosNote ? `<div style="font-size:11px;color:var(--ink-secondary);margin-top:2px;">${atmosNote}</div>` : ''}
         `;
         body.appendChild(empThrone);
 
@@ -8775,13 +8777,36 @@ window.LGZ = window.LGZ || {};
         musicPop.classList.add('hidden');
       }
     });
+    const syncSysMusicUi = () => {
+      const mBtn = document.getElementById('btn-music-master');
+      const smBtn = document.getElementById('btn-sys-music-master');
+      if (mBtn && smBtn) { smBtn.textContent = mBtn.textContent; smBtn.classList.toggle('active', mBtn.classList.contains('active')); }
+      const aBtn = document.getElementById('btn-music-ambient');
+      const saBtn = document.getElementById('btn-sys-music-ambient');
+      if (aBtn && saBtn) { saBtn.textContent = aBtn.textContent; saBtn.classList.toggle('active', aBtn.classList.contains('active')); }
+      const vS = document.getElementById('music-vol-slider');
+      const svS = document.getElementById('sys-music-vol-slider');
+      if (vS && svS) svS.value = vS.value;
+    };
     document.getElementById('btn-music-master').addEventListener('click', () => {
       const on = Sound.toggleMusic();
       const mBtn = document.getElementById('btn-music-master');
       mBtn.textContent = on ? '音樂：開' : '音樂：關';
       mBtn.classList.toggle('active', on);
       document.getElementById('btn-music-toggle').style.opacity = on ? '1' : '0.45';
+      syncSysMusicUi();
       Sound.click();
+    });
+    const sysMusicMaster = document.getElementById('btn-sys-music-master');
+    if (sysMusicMaster) sysMusicMaster.addEventListener('click', () => { document.getElementById('btn-music-master').click(); });
+    const sysMusicAmb = document.getElementById('btn-sys-music-ambient');
+    if (sysMusicAmb) sysMusicAmb.addEventListener('click', () => { document.getElementById('btn-music-ambient').click(); setTimeout(syncSysMusicUi, 0); });
+    const sysMusicNext = document.getElementById('btn-sys-music-next');
+    if (sysMusicNext) sysMusicNext.addEventListener('click', () => { document.getElementById('btn-music-next').click(); });
+    const sysMusicVol = document.getElementById('sys-music-vol-slider');
+    if (sysMusicVol) sysMusicVol.addEventListener('input', (e) => {
+      const vS = document.getElementById('music-vol-slider');
+      if (vS) { vS.value = e.target.value; vS.dispatchEvent(new Event('input')); }
     });
     const btnAmb = document.getElementById('btn-music-ambient');
     if (btnAmb) {

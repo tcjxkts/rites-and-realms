@@ -508,7 +508,7 @@ html, body {
 .ev-dismiss:hover { background: rgba(120, 106, 86, 0.14); color: var(--ink-primary); }
 
 #event-history-panel {
-  pointer-events: auto; width: 100%; max-height: 300px; border-radius: 13px;
+  pointer-events: auto; width: 100%; max-height: min(62vh, 460px); border-radius: 13px;
   display: flex; flex-direction: column; overflow: hidden;
 }
 #event-history-panel.hidden { display: none; }
@@ -1652,11 +1652,13 @@ html, body {
 .dyn-char.chaos {
   color: var(--cinnabar);
 }
-#event-history-panel .roster-item-top {
+#event-history-panel .roster-item-top,
+#event-history-panel .roster-item-top > span:first-child {
   white-space: normal;
   overflow: visible;
   text-overflow: clip;
-  line-height: 1.45;
+  word-break: break-word;
+  line-height: 1.5;
 }
 .thc-detail-btn {
   display: block; width: 100%; margin-top: 7px; padding: 5px 8px;
@@ -2210,49 +2212,70 @@ html, body {
 #summit-modal .modal-card.summit-royal .modal-head h3 { color: #7a4e0c; letter-spacing: 2px; }
 
 #summit-modal .modal-card.summit-eerie {
-  background: radial-gradient(circle at 50% 0%, rgba(28, 52, 46, 0.96), rgba(16, 24, 24, 0.98));
+  --ink-primary: #e8f3ee;
+  --ink-secondary: #b4d4c8;
+  --ink-muted: #8bb0a4;
+  background: radial-gradient(circle at 50% 0%, rgba(26, 48, 42, 0.97), rgba(14, 22, 22, 0.99));
   border: 1.5px solid rgba(114, 184, 158, 0.52);
-  color: #dcebe3;
+  color: #e8f3ee;
   box-shadow: 0 22px 58px rgba(4, 12, 10, 0.72), inset 0 0 32px rgba(84, 156, 130, 0.14);
 }
 #summit-modal .modal-card.summit-eerie .modal-head h3 { color: #9ce0c4; letter-spacing: 2px; }
+#summit-modal .modal-card.summit-eerie .ctx-sec-lbl { color: #a6d9c4 !important; }
+#summit-modal .modal-card.summit-eerie .throne-name { color: #f0d799 !important; }
+#summit-modal .modal-card.summit-eerie .throne-decree { color: #e8f4ee !important; line-height: 1.7; }
+#summit-modal .modal-card.summit-eerie .throne-seal {
+  color: #f4aca2 !important;
+  background: rgba(140, 28, 22, 0.28) !important;
+  border-color: rgba(242, 139, 130, 0.48) !important;
+}
+#summit-modal .modal-card.summit-eerie .ctx-badge {
+  color: #d0f2e3 !important;
+  background: rgba(94, 168, 140, 0.22) !important;
+  border-color: rgba(114, 184, 158, 0.42) !important;
+}
 #summit-modal .modal-card.summit-eerie .summit-step {
   background: rgba(114, 184, 158, 0.08);
-  color: rgba(206, 232, 220, 0.56);
-  border-color: rgba(114, 184, 158, 0.22);
+  color: rgba(206, 232, 220, 0.62);
+  border-color: rgba(114, 184, 158, 0.24);
 }
 #summit-modal .modal-card.summit-eerie .summit-step.active {
-  background: rgba(94, 168, 140, 0.24);
-  color: #c4f5e0;
-  border-color: rgba(132, 212, 180, 0.65);
+  background: rgba(94, 168, 140, 0.26);
+  color: #cff7e6;
+  border-color: rgba(132, 212, 180, 0.68);
 }
 #summit-modal .modal-card.summit-eerie .dip-card,
 #summit-modal .modal-card.summit-eerie .emperor-throne,
 #summit-modal .modal-card.summit-eerie .sacrificial-box,
-#summit-modal .modal-card.summit-eerie .banquet-card {
-  background: rgba(18, 34, 30, 0.78);
-  border-color: rgba(114, 184, 158, 0.34);
-  color: #dcebe3;
+#summit-modal .modal-card.summit-eerie .banquet-card,
+#summit-modal .modal-card.summit-eerie .speech-row {
+  background: rgba(18, 34, 30, 0.84) !important;
+  border-color: rgba(114, 184, 158, 0.34) !important;
+  color: #e8f3ee;
+}
+#summit-modal .modal-card.summit-eerie .dip-card div,
+#summit-modal .modal-card.summit-eerie .dip-card p {
+  color: #d6eae1;
 }
 #summit-modal .modal-card.summit-eerie .poem-btn,
 #summit-modal .modal-card.summit-eerie .tribute-card,
 #summit-modal .modal-card.summit-eerie .banquet-choice-btn,
 #summit-modal .modal-card.summit-eerie .speech-bubble {
-  background: rgba(18, 34, 30, 0.82);
-  border-color: rgba(114, 184, 158, 0.34);
-  color: #dcebe3;
+  background: rgba(14, 28, 25, 0.88) !important;
+  border-color: rgba(114, 184, 158, 0.32) !important;
+  color: #e8f3ee;
 }
 #summit-modal .modal-card.summit-eerie .banquet-choice-btn strong,
 #summit-modal .modal-card.summit-eerie .speech-who {
-  color: #c8f0df !important;
+  color: #c8f2e0 !important;
 }
 #summit-modal .modal-card.summit-eerie .banquet-choice-btn span {
-  color: rgba(210, 235, 224, 0.82) !important;
+  color: rgba(216, 238, 228, 0.86) !important;
 }
 #summit-modal .modal-card.summit-eerie .poem-btn:hover,
 #summit-modal .modal-card.summit-eerie .banquet-choice-btn:not(:disabled):hover {
-  background: rgba(44, 82, 70, 0.88);
-  border-color: #9ce0c4;
+  background: rgba(44, 82, 70, 0.88) !important;
+  border-color: #9ce0c4 !important;
 }
 
 .summit-champ-badge {

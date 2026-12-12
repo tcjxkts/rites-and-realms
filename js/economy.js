@@ -1409,7 +1409,7 @@ window.LGZ = window.LGZ || {};
     const yearText = `${dynChar}${absYear}年 ${LGZ.SEASONS[totalMonths % 12]}`;
     const cleanName = typeof customName === 'string' ? customName.trim().slice(0, 24) : '';
     const payload = {
-      v: '1.5.3',
+      v: '1.5.4',
       repScaleV2: true,
       saveName: cleanName,
       savedTs: Date.now(),

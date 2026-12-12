@@ -1,12 +1,13 @@
 /* ==========================================================================
-   《列國輿圖》v1.5.3 Mobile, iPad & iOS PWA Adaptation
-   - Fixes iPhone top-bar dead space (removes obsolete 46px notch-guard offset)
-   - Aligns fused 2-row top card on a unified 3-column Grid (1fr / 1.55fr / 1fr)
-   - Converts 紀事/史記 into a clean full-width modal below the top bar on phone
-   - Removes redundant #pause-pill on phone & merges bottom-left/right controls
-     into one centered 34px glass pill [⏸ | 1× | ♫ │ ◈ 山 | ◎] above the Dock
-   - Resolves all phone overlay collisions (#march-mode-pill, #monarch-toast,
-     #music-popover, #lens-popover, #topbar-hover-card, #event-feed)
+   《列國輿圖》v1.5.4 Mobile, iPad & iOS PWA Adaptation
+   - Top HUD Scheme 2: full-width status-bar header (#island-ritual) blended
+     into iOS safe-top + standalone floating rice-paper resource pill (#island-res)
+   - Live event feed (#event-feed) redesigned as centered wide iOS notification
+     banner directly beneath the resource pill (max 2 cards)
+   - Summit / pending badges moved to bottom-center above Dock (z-index: 39,
+     strictly below drawers/popovers/modals; .map-overlay-tl z-index: auto)
+   - Moves phone music controls into ☰ System Modal; adopts Option B layout:
+     bottom-left [⏸ | 1×] + right-edge vertical [山] / [◎] (without ◈ glyph)
    ========================================================================== */
 
 :root {
@@ -34,6 +35,7 @@ html, body {
 .mobile-gov-seal,
 .mobile-gov-menu-btn,
 .mobile-gov-menu-sep,
+.sys-music-sec,
 #lens-short-lbl {
   display: none;
 }
@@ -194,49 +196,53 @@ html, body {
 
 /* ==================== PHONE (PORTRAIT <= 768px & COMPACT LANDSCAPE) ==================== */
 @media (max-width: 768px), (max-height: 500px) and (pointer: coarse) {
-  /* 1. Flush Top-Center Fused 2-Row Card (Unified 3-Column Grid: 1fr / 1.55fr / 1fr) */
+  /* 1. Scheme 2 Top HUD: Full-Width Status Header + Standalone Floating Resource Pill */
   #top-bar {
     position: absolute;
-    top: calc(var(--safe-top) + 4px);
-    left: max(8px, var(--safe-left));
-    right: max(8px, var(--safe-right));
+    top: var(--safe-top);
+    left: 0;
+    right: 0;
     z-index: 35;
     padding: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0;
+    gap: 6px;
     overflow: visible;
     background: none;
     pointer-events: none;
   }
 
-  #island-ritual,
-  #island-res {
-    width: min(374px, calc(100vw - 16px));
+  #top-bar #island-ritual,
+  #top-bar #island-res {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 1fr);
     align-items: center;
     padding: 0;
     gap: 0;
-    min-height: 28px;
-    height: 28px;
     pointer-events: auto;
   }
-  #island-ritual {
+  #top-bar #island-ritual {
     order: 1;
-    border-radius: 13px 13px 0 0;
-    border: 1px solid rgba(120, 106, 86, 0.22);
-    border-bottom: 1px solid rgba(120, 106, 86, 0.14);
-    box-shadow: 0 3px 12px rgba(42, 36, 28, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+    width: 100%;
+    min-height: 28px;
+    height: 28px;
+    border-radius: 0;
+    border: none;
+    border-bottom: 1px solid rgba(120, 106, 86, 0.18);
+    background: rgba(233, 228, 217, 0.94);
+    box-shadow: none;
   }
-  #island-res {
+  #top-bar #island-res {
     order: 2;
-    margin-top: -1px;
-    border-radius: 0 0 13px 13px;
+    width: min(344px, calc(100vw - 24px));
+    min-height: 30px;
+    height: 30px;
+    margin-top: 0;
+    border-radius: 999px;
     border: 1px solid rgba(120, 106, 86, 0.22);
-    border-top: none;
-    box-shadow: 0 6px 16px rgba(42, 36, 28, 0.11);
+    background: rgba(253, 250, 245, 0.94);
+    box-shadow: 0 4px 14px rgba(42, 36, 28, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.88);
   }
 
   /* Hide flex dividers and draw pixel-aligned vertical dividers on columns 1 & 3 */
@@ -286,28 +292,39 @@ html, body {
     display: none !important;
   }
 
-  /* 2. Top-Center Below Top Card: Summit / Pending Event Chips (朝饗／大朝／勤王) */
+  /* Show mobile music controls inside ☰ System Modal */
+  .sys-music-sec {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  /* 2. Bottom-Center Above Dock: Summit / Pending Event Chips (no transform & z-index: auto preserves fixed drawer/dock!) */
   .map-overlay-tl {
-    top: var(--hud-top-offset, calc(var(--safe-top) + 66px));
-    left: max(8px, var(--safe-left));
-    right: max(8px, var(--safe-right));
-    max-width: calc(100vw - 16px);
-    z-index: 36;
+    top: auto;
+    bottom: calc(max(8px, var(--safe-bottom)) + 54px);
+    left: calc(max(8px, var(--safe-left)) + 72px);
+    right: calc(max(8px, var(--safe-right)) + 44px);
+    max-width: none;
+    z-index: auto;
     pointer-events: none;
   }
   .map-overlay-tl .tl-row {
     justify-content: center;
+    align-items: center;
     flex-wrap: wrap;
     gap: 6px;
   }
   #btn-summit-entry,
   #pending-badges {
+    position: relative;
+    z-index: 39;
     pointer-events: auto;
   }
   #btn-summit-entry {
-    min-height: 30px;
-    padding: 3px 11px;
-    border-radius: 10px;
+    min-height: 34px;
+    padding: 4px 12px;
+    border-radius: 11px;
     font-size: 11.5px;
     box-shadow: 0 4px 14px rgba(42, 36, 28, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.85);
   }
@@ -319,36 +336,37 @@ html, body {
   }
   #pending-badges .pending-chip,
   #pending-badges .roster-trigger {
-    min-height: 30px;
+    min-height: 32px;
     padding: 3px 10px;
     border-radius: 10px;
     font-size: 11.5px;
   }
 
-  /* 3. Bottom Row 2: Unified Centered Single Glass Pill [ ⏸ | 1× | ♫ │ ◈ 山 | ◎ ] */
+  /* 3A. Option B Left: Compact 2-button Time Pill [ ⏸ | 1× ] aligned with Dock left edge */
   #island-ctrl {
     position: fixed;
-    left: auto;
-    right: calc(50% - 10px);
+    left: max(8px, var(--safe-left));
+    right: auto;
     bottom: calc(max(8px, var(--safe-bottom)) + 54px);
     z-index: 40;
     width: auto;
     min-height: 34px;
     height: 34px;
-    padding: 2px 5px 2px 6px;
+    padding: 2px 5px;
     gap: 2px;
-    border-radius: 12px 0 0 12px;
+    border-radius: 11px;
     border: 1px solid rgba(120, 106, 86, 0.24);
-    border-right: none;
     background: rgba(252, 249, 243, 0.94);
     backdrop-filter: blur(12px) saturate(135%);
     -webkit-backdrop-filter: blur(12px) saturate(135%);
-    box-shadow: -3px 4px 14px rgba(42, 36, 28, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+    box-shadow: 0 4px 14px rgba(42, 36, 28, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.88);
     pointer-events: auto;
   }
   #island-ctrl #player-seal,
   #island-ctrl #btn-auto-gov-all,
+  #island-ctrl #btn-music-toggle,
   #island-ctrl #btn-sys-menu,
+  #island-ctrl .island-sep,
   #island-ctrl .ctrl-seal-sep,
   #island-ctrl .spd-btn[data-spd="1"],
   #island-ctrl .spd-btn[data-spd="2"],
@@ -381,38 +399,26 @@ html, body {
     padding: 0 4px;
     border-radius: 8px;
   }
-  #island-ctrl .icon-btn {
-    min-width: 28px;
-    min-height: 28px;
-    height: 28px;
-    padding: 0 6px;
-    font-size: 12px;
-    border: none;
-    background: transparent;
-    box-shadow: none;
-    border-radius: 8px;
-  }
 
+  /* 3B. Option B Right Edge: Vertical Floating Stack [ 山 ] / [ ◎ ] */
   #map-ctrl-cluster {
     position: fixed;
-    right: auto;
-    left: calc(50% + 10px);
-    bottom: calc(max(8px, var(--safe-bottom)) + 54px);
+    left: auto;
+    right: max(8px, var(--safe-right));
+    bottom: calc(max(8px, var(--safe-bottom)) + 56px);
     z-index: 40;
-    display: inline-flex;
-    flex-direction: row;
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 2px;
-    min-height: 34px;
-    height: 34px;
-    padding: 2px 6px 2px 5px;
-    border-radius: 0 12px 12px 0;
-    border: 1px solid rgba(120, 106, 86, 0.24);
-    border-left: 1px solid rgba(120, 106, 86, 0.16);
-    background: rgba(252, 249, 243, 0.94);
-    backdrop-filter: blur(12px) saturate(135%);
-    -webkit-backdrop-filter: blur(12px) saturate(135%);
-    box-shadow: 3px 4px 14px rgba(42, 36, 28, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+    gap: 6px;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
     pointer-events: auto;
   }
   #btn-zoom-in,
@@ -420,10 +426,10 @@ html, body {
     display: none !important;
   }
   #map-ctrl-cluster .map-zoom-ctrls {
-    display: inline-flex;
-    flex-direction: row;
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 2px;
+    gap: 6px;
     background: transparent;
     border: none;
     box-shadow: none;
@@ -431,28 +437,29 @@ html, body {
   }
   #map-ctrl-cluster .zoom-btn,
   #map-ctrl-cluster #btn-lens-toggle {
-    min-width: 30px;
-    min-height: 28px;
-    height: 28px;
-    padding: 0 7px;
-    border-radius: 8px;
-    border: none;
-    background: transparent;
-    box-shadow: none;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    border-radius: 11px;
+    border: 1px solid rgba(120, 106, 86, 0.24);
+    background: rgba(252, 249, 243, 0.94);
+    backdrop-filter: blur(12px) saturate(135%);
+    -webkit-backdrop-filter: blur(12px) saturate(135%);
+    box-shadow: 0 4px 14px rgba(42, 36, 28, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
-  #map-ctrl-cluster #btn-lens-toggle {
-    border-right: 1px solid rgba(120, 106, 86, 0.16);
-    border-radius: 8px 0 0 8px;
-    padding-right: 8px;
-    margin-right: 1px;
-  }
+  #btn-lens-toggle > span:first-child,
   #lens-current-lbl,
   #btn-lens-toggle .lens-caret {
     display: none;
   }
   #lens-short-lbl {
     display: inline;
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 700;
   }
 
@@ -588,12 +595,12 @@ html, body {
   #lens-popover {
     position: fixed !important;
     top: auto !important;
-    right: auto !important;
-    left: 50% !important;
-    bottom: calc(max(8px, var(--safe-bottom)) + 96px) !important;
-    transform: translateX(-50%) !important;
+    left: auto !important;
+    right: calc(max(8px, var(--safe-right)) + 44px) !important;
+    bottom: calc(max(8px, var(--safe-bottom)) + 56px) !important;
+    transform: none !important;
     z-index: 52 !important;
-    box-shadow: 0 -8px 26px rgba(28, 22, 16, 0.22);
+    box-shadow: 0 6px 24px rgba(28, 22, 16, 0.22);
   }
 
   /* Lens legend -> top-right below top card */
@@ -627,12 +634,28 @@ html, body {
     box-shadow: 0 12px 34px rgba(28, 22, 16, 0.26);
   }
 
-  /* Compact live event feed (max 2 cards on phone so map stays clear) */
+  /* Centered wide iOS-style notification banner directly beneath resource pill (max 2 cards) */
   .map-overlay-tr {
-    top: calc(var(--hud-top-offset, calc(var(--safe-top) + 66px)) + 34px);
-    right: max(8px, var(--safe-right));
-    max-width: min(215px, 56vw);
-    z-index: 33;
+    top: calc(var(--hud-top-offset, calc(var(--safe-top) + 68px)) + 2px);
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(358px, calc(100vw - 16px));
+    max-width: calc(100vw - 16px);
+    z-index: 38;
+  }
+  #event-feed {
+    width: 100%;
+    align-items: stretch;
+    gap: 5px;
+  }
+  #event-feed .ev-card {
+    width: 100%;
+    max-width: none;
+    padding: 6px 10px;
+    border-radius: 11px;
+    font-size: 11.5px;
+    line-height: 1.38;
   }
   #event-feed > .ev-card:nth-child(n+3) {
     display: none;

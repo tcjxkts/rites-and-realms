@@ -2301,7 +2301,7 @@ window.LGZ = window.LGZ || {};
       sm.themeId = eq.id;
       sm.themeName = eq.title;
       sm.themeDecree = eq.decree;
-      sm.act2Atmos = { label: '燭影搖紅 · 殿氣陰森', desc: '殿內銅燈忽明忽暗，青煙自藻井垂落，丹墀之上天子面色如玉而無息，百官屏息不敢仰視。' };
+      sm.act2Atmos = { tag: '燭影搖紅 · 殿氣陰森', note: '殿內銅燈忽明忽暗，青煙自藻井垂落，丹墀之上天子面色如玉而無息，百官屏息不敢仰視。', label: '燭影搖紅 · 殿氣陰森', desc: '殿內銅燈忽明忽暗，青煙自藻井垂落，丹墀之上天子面色如玉而無息，百官屏息不敢仰視。' };
       const pEv = state.envoys.find(e => e.nationId === pid && e.mission === 'summit');
       const pEvTal = (pEv && pEv.talentId && LGZ.Talents) ? LGZ.Talents.getTalentById(state, pEv.talentId) : null;
       sm.poemOptions = LGZ.SummitTexts.drawEerieOptionsForTalent(eq, pEvTal);

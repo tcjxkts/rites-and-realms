@@ -3,20 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="1.5.3">
+<meta name="app-version" content="1.5.4">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="列國輿圖">
 <meta name="theme-color" content="#e9e4d9">
 <title>列國輿圖</title>
-<link rel="manifest" href="manifest.webmanifest?v=1.5.3">
-<link rel="icon" href="favicon.ico?v=1.5.3" sizes="32x32">
-<link rel="icon" href="assets/favicon.svg?v=1.5.3" type="image/svg+xml">
-<link rel="apple-touch-icon" href="assets/icon-180.png?v=1.5.3">
-<link rel="stylesheet" href="css/tokens.css?v=1.5.3">
-<link rel="stylesheet" href="css/main.css?v=1.5.3">
-<link rel="stylesheet" href="css/mobile.css?v=1.5.3">
+<link rel="manifest" href="manifest.webmanifest?v=1.5.4">
+<link rel="icon" href="favicon.ico?v=1.5.4" sizes="32x32">
+<link rel="icon" href="assets/favicon.svg?v=1.5.4" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png?v=1.5.4">
+<link rel="stylesheet" href="css/tokens.css?v=1.5.4">
+<link rel="stylesheet" href="css/main.css?v=1.5.4">
+<link rel="stylesheet" href="css/mobile.css?v=1.5.4">
 </head>
 <body>
 
@@ -28,7 +28,7 @@
   <div id="launch-hero">
     <div class="hero-seal">列國<br>輿圖</div>
     <h1 class="hero-title">列 國 輿 圖</h1>
-    <div class="hero-en">禮法之治 <span class="hero-ver">v1.5.3</span></div>
+    <div class="hero-en">禮法之治 <span class="hero-ver">v1.5.4</span></div>
     <p class="hero-tagline">禮樂興替，列國爭衡——於水墨輿圖間運籌天下大勢</p>
     <div class="hero-actions">
       <button class="hero-btn primary" id="btn-hero-new">展開新局</button>
@@ -45,7 +45,7 @@
         <div class="seal-mark">列國<br>輿圖</div>
         <div class="brand-title">
           <h1>列 國 輿 圖</h1>
-          <p>禮法之治 · v1.5.3</p>
+          <p>禮法之治 · v1.5.4</p>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -687,6 +687,18 @@
         </label>
       </div>
     </div>
+    <div class="sys-section sys-music-sec">
+      <div class="sys-sec-lbl">雅樂與環境音</div>
+      <div class="ctx-btn-row">
+        <button class="preset-btn active" id="btn-sys-music-master" type="button">音樂：開</button>
+        <button class="preset-btn active" id="btn-sys-music-ambient" type="button">環境音：開</button>
+        <button class="preset-btn" id="btn-sys-music-next" type="button">換曲</button>
+      </div>
+      <div class="music-vol-row">
+        <span style="font-size:11px;color:var(--ink-muted);">總音量</span>
+        <input type="range" id="sys-music-vol-slider" min="0" max="100" value="75">
+      </div>
+    </div>
     <div class="sys-section">
       <div class="sys-sec-lbl">存檔卷宗</div>
       <div class="slot-list" id="save-slot-list"></div>
@@ -697,18 +709,18 @@
   </div>
 </div>
 
-<script src="js/tokens.js?v=1.5.3"></script>
-<script src="js/names.js?v=1.5.3"></script>
-<script src="js/portraits.js?v=1.5.3"></script>
-<script src="js/talents.js?v=1.5.3"></script>
-<script src="js/summit_texts.js?v=1.5.3"></script>
-<script src="js/audio.js?v=1.5.3"></script>
-<script src="js/terrain.js?v=1.5.3"></script>
-<script src="js/economy.js?v=1.5.3"></script>
-<script src="js/diplomacy.js?v=1.5.3"></script>
-<script src="js/military.js?v=1.5.3"></script>
-<script src="js/renderer.js?v=1.5.3"></script>
-<script src="js/main.js?v=1.5.3"></script>
+<script src="js/tokens.js?v=1.5.4"></script>
+<script src="js/names.js?v=1.5.4"></script>
+<script src="js/portraits.js?v=1.5.4"></script>
+<script src="js/talents.js?v=1.5.4"></script>
+<script src="js/summit_texts.js?v=1.5.4"></script>
+<script src="js/audio.js?v=1.5.4"></script>
+<script src="js/terrain.js?v=1.5.4"></script>
+<script src="js/economy.js?v=1.5.4"></script>
+<script src="js/diplomacy.js?v=1.5.4"></script>
+<script src="js/military.js?v=1.5.4"></script>
+<script src="js/renderer.js?v=1.5.4"></script>
+<script src="js/main.js?v=1.5.4"></script>
 <script>
 (function () {
   if (!/^https?:/.test(location.protocol)) return;
