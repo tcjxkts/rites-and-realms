@@ -3,20 +3,32 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="1.5.5">
+<meta name="app-version" content="1.5.6">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="列國輿圖">
 <meta name="theme-color" content="#e9e4d9">
 <title>列國輿圖</title>
-<link rel="manifest" href="manifest.webmanifest?v=1.5.5">
-<link rel="icon" href="favicon.ico?v=1.5.5" sizes="32x32">
-<link rel="icon" href="assets/favicon.svg?v=1.5.5" type="image/svg+xml">
-<link rel="apple-touch-icon" href="assets/icon-180.png?v=1.5.5">
-<link rel="stylesheet" href="css/tokens.css?v=1.5.5">
-<link rel="stylesheet" href="css/main.css?v=1.5.5">
-<link rel="stylesheet" href="css/mobile.css?v=1.5.5">
+<meta name="description" content="禮樂興替，列國爭衡——於水墨輿圖間運籌天下大勢。融合動態雅樂、禮法四境、糧政兵棋與縱橫外交的先秦大戰略網頁遊戲。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="列國輿圖 · 禮法之治">
+<meta property="og:description" content="禮樂興替，列國爭衡——於水墨輿圖間運籌天下大勢。融合動態雅樂、禮法四境、糧政兵棋與縱橫外交的先秦大戰略網頁遊戲。">
+<meta property="og:image" content="assets/og-cover.png?v=1.5.6">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="zh_TW">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="列國輿圖 · 禮法之治">
+<meta name="twitter:description" content="禮樂興替，列國爭衡——於水墨輿圖間運籌天下大勢。">
+<meta name="twitter:image" content="assets/og-cover.png?v=1.5.6">
+<link rel="manifest" href="manifest.webmanifest?v=1.5.6">
+<link rel="icon" href="favicon.ico?v=1.5.6" sizes="32x32">
+<link rel="icon" href="assets/favicon.svg?v=1.5.6" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png?v=1.5.6">
+<link rel="stylesheet" href="css/tokens.css?v=1.5.6">
+<link rel="stylesheet" href="css/main.css?v=1.5.6">
+<link rel="stylesheet" href="css/mobile.css?v=1.5.6">
 </head>
 <body>
 
@@ -28,7 +40,7 @@
   <div id="launch-hero">
     <div class="hero-seal">列國<br>輿圖</div>
     <h1 class="hero-title">列 國 輿 圖</h1>
-    <div class="hero-en">禮法之治 <span class="hero-ver">v1.5.5</span></div>
+    <div class="hero-en">禮法之治 <span class="hero-ver">v1.5.6</span></div>
     <p class="hero-tagline">禮樂興替，列國爭衡——於水墨輿圖間運籌天下大勢</p>
     <div class="hero-actions">
       <button class="hero-btn primary" id="btn-hero-new">展開新局</button>
@@ -45,7 +57,7 @@
         <div class="seal-mark">列國<br>輿圖</div>
         <div class="brand-title">
           <h1>列 國 輿 圖</h1>
-          <p>禮法之治 · v1.5.5</p>
+          <p>禮法之治 · v1.5.6</p>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -551,97 +563,93 @@
 
 <!-- QUICK-START GUIDE MODAL (輿圖要覽) -->
 <div class="modal-backdrop" id="guide-modal" style="z-index:75;">
-  <div class="modal-card glass-panel" style="width:min(640px,95vw);max-height:86vh;display:flex;flex-direction:column;">
+  <div class="modal-card glass-panel" style="width:min(680px,95vw);max-height:86vh;display:flex;flex-direction:column;">
     <div class="modal-head">
       <h3>輿圖要覽 · 治世之道</h3>
       <button class="icon-btn" id="btn-guide-close">關閉</button>
     </div>
     <div class="guide-tabs" id="guide-tabs">
-      <button class="guide-tab-btn active" data-gtab="world">天下大勢</button>
-      <button class="guide-tab-btn" data-gtab="gov">治國養士</button>
-      <button class="guide-tab-btn" data-gtab="dip">外交縱橫</button>
-      <button class="guide-tab-btn" data-gtab="mil">兵制征伐</button>
-      <button class="guide-tab-btn" data-gtab="start">劇本與操控</button>
+      <button class="guide-tab-btn active" data-gtab="overview">輿圖要覽</button>
+      <button class="guide-tab-btn" data-gtab="changelog">更新誌</button>
+      <button class="guide-tab-btn" data-gtab="about">關於本作</button>
     </div>
     <div class="guide-body" style="overflow-y:auto;padding-right:3px;">
-      <div class="guide-pane active" data-gpane="world">
-        <div class="guide-card">
-          <div class="gc-hd">一、立國之志：霸業與一統</div>
-          <ul>
-            <li><strong>最終目標</strong>：於列國並立的先秦輿圖中，由一隅邦國經略內政、延攬賢才、縱橫諸侯，終成<strong>一統天下</strong>或<strong>尊王稱霸</strong>之業。</li>
-            <li><strong>公室五等爵</strong>：隨領邑拓廣，公室自動晉升 <strong>男 → 子 → 伯 → 侯 → 公</strong>，國君稱謂、威望與朝政格局隨之遞進。</li>
-          </ul>
+      <!-- TAB 1: 輿圖要覽 -->
+      <div class="guide-pane active" data-gpane="overview">
+        <div class="guide-hero-card">
+          <div class="gc-hd">新君開局五步（前三年這樣玩）</div>
+          <ol class="guide-steps">
+            <li><strong>先按暫停，看懂局勢</strong>：進局先按 <code>空白鍵</code> 或暫停鍵，切到「疆域」視圖看清鄰邦與可拓荒之地。</li>
+            <li><strong>農市先行，穩住糧金</strong>：優先在主城與沃野興建農田、市集，先讓存糧與庫金穩健正成長。</li>
+            <li><strong>量才授職，賢士歸位</strong>：查看朝中閒置賢士，依專長派任城主、主將或使節，莫讓名臣空領俸祿。</li>
+            <li><strong>量糧募兵，拓土守關</strong>：確認月糧有餘再組建軍團，及早派兵收復鄰近荒野故墟或扼守要道。</li>
+            <li><strong>縱橫列國，順勢圖霸</strong>：派駐使節通商結盟或刺探軍情；禮法尚存時赴朝饗爭譽，根基穩固再圖大業。</li>
+          </ol>
+          <div class="guide-tips-row">
+            <span class="guide-tip-pill">隨時暫停思考</span>
+            <span class="guide-tip-pill">點頂欄看細帳</span>
+            <span class="guide-tip-pill">募兵先看存糧</span>
+          </div>
         </div>
-        <div class="guide-card">
-          <div class="gc-hd">二、天下禮法：秩序與亂世的晴雨表</div>
-          <ul>
-            <li><strong>禮樂盛世（80+）／王綱尚存（60–79）</strong>：天子威信尚在，王使會介入制止諸侯私戰、極端天災較少，適合穩健耕戰與赴朝爭譽。</li>
-            <li><strong>禮崩樂壞（&lt;40）</strong>：王廷式微、私戰無忌，四方蠻族頻繁叩關，唯有強兵與合縱方能自立於亂世。</li>
-          </ul>
-        </div>
-      </div>
-      <div class="guide-pane" data-gpane="gov">
-        <div class="guide-card">
-          <div class="gc-hd">一、糧養民、金養士、人盡其才</div>
-          <ul>
-            <li><strong>四路營造</strong>：農田保糧、市集生金、學宮招賢、城防與軍營固本；點開頂欄糧金儀表可隨時檢視全國細帳。</li>
-            <li><strong>賢士對位與心態</strong>：城主、主將、使節各有所長，詞條須擺對職位方能生效；<strong>雅好</strong>能帶來額外加成，而心態（<strong>歸心／微怨／深怨</strong>）會直接放大或折損才幹發揮。</li>
-          </ul>
-        </div>
-        <div class="guide-card">
-          <div class="gc-hd">二、歲末大朝與世代傳承</div>
-          <ul>
-            <li><strong>歲末大朝</strong>：每年歲末舉行宗廟歲祭、朝議決策與<strong>論功封賞</strong>，功成名望達標的臣子將統一於大朝晉爵或厚賞，久懸未賞則生怨懟。</li>
-            <li><strong>君臣生老</strong>：無論天子、國君或賢士皆會隨歲月老去致仕，及早培育儲才與名臣，方保社稷綿延。</li>
-          </ul>
-        </div>
-      </div>
-      <div class="guide-pane" data-gpane="dip">
-        <div class="guide-card">
-          <div class="gc-hd">一、使節縱橫與合縱連橫</div>
-          <ul>
-            <li><strong>常駐使節</strong>：派駐列國可開展通商、諜報（洞悉敵軍虛實）、締盟、請和與贈糧救荒，讓強敵化干戈為玉帛，或聯弱抗強。</li>
-            <li><strong>聲譽與名義</strong>：禮法尚存時，高聲譽與王廷好感能讓議約更省力，並避免遭諸侯群起伐之。</li>
-          </ul>
-        </div>
-        <div class="guide-card">
-          <div class="gc-hd">二、天子朝饗</div>
-          <ul>
-            <li><strong>文會爭鋒</strong>：天子定期召開列國朝饗，遴選才辯之士赴宴對答，拔得頭籌可大振國威、贏得聲譽與豐厚賞賜。</li>
-          </ul>
-        </div>
-      </div>
-      <div class="guide-pane" data-gpane="mil">
-        <div class="guide-card">
-          <div class="gc-hd">一、兵馬未動，糧草先行</div>
-          <ul>
-            <li><strong>後勤與編制</strong>：常備軍日夜耗糧，擴軍前先顧儲糧；強攻高牆大城宜備<strong>輜械</strong>，1 級武庫解鎖戰車、2 級武庫解鎖銳士。</li>
-            <li><strong>主將與晉階</strong>：成軍須授印主將；軍團百戰積功晉階時，可為其擇定專精技藝。</li>
-          </ul>
-        </div>
-        <div class="guide-card">
-          <div class="gc-hd">二、四方蠻族叩關</div>
-          <ul>
-            <li><strong>北狄、西戎、南蠻、東夷</strong>：各具獨特兵種與戰法；亂世時會自邊陲叩關，主動討平胡塵可大振天下禮法與聲譽。</li>
-          </ul>
+        <div class="guide-grid">
+          <div class="guide-card">
+            <div class="gc-hd">一、輿圖操作與視角</div>
+            <ul>
+              <li><strong>移動與行軍</strong>：拖曳捲動、滾輪／雙指縮放；點城治政，點軍旗選「行軍」再點目標（桌機可<strong>右鍵直達</strong>）。</li>
+              <li><strong>切換與視圖</strong>：同城多軍可於浮卡上方切換；六種輿圖視圖快速檢視地形、疆域、農商、民力與軍備，系統選單支援存讀檔。</li>
+            </ul>
+          </div>
+          <div class="guide-card">
+            <div class="gc-hd">二、內政、天時與賢士</div>
+            <ul>
+              <li><strong>營造與天時</strong>：農田養民、市集生金、學宮招賢；四季旱澇霜雪影響收成與行軍，名城故墟暗藏地利。</li>
+              <li><strong>賢士與爵位</strong>：職位相符且心態歸心方能盡展才幹；公室五等爵（<strong>男→子→伯→侯→公</strong>）隨領邑晉升且只升不降，歲末大朝論功封賞。</li>
+            </ul>
+          </div>
+          <div class="guide-card">
+            <div class="gc-hd">三、禮法、朝饗與外交</div>
+            <ul>
+              <li><strong>禮法與王廷</strong>：禮樂盛時王使會干預諸侯私戰，禮崩則強權並起；赴天子朝饗爭奪頭籌可揚威獲賞，勢盛亦可<strong>僭號稱王</strong>。</li>
+              <li><strong>使節與蠻族</strong>：常駐使節可通商、贈糧、諜報與合縱；主動討平四方叩關蠻族可大振天下禮法與聲譽。</li>
+            </ul>
+          </div>
+          <div class="guide-card">
+            <div class="gc-hd">四、軍事、關隘與攻防</div>
+            <ul>
+              <li><strong>成軍與專精</strong>：建軍營並授印主將即可成軍，百戰晉階後可擇定軍團專精；武庫解鎖戰車與銳士，攻堅宜備輜械。</li>
+              <li><strong>關隘與補給</strong>：一級城池可轉建<strong>關隘</strong>，配戍樓固守要衝；出征仰賴補給與存糧，戰局不利可於戰報視窗「鳴金撤軍」。</li>
+            </ul>
+          </div>
         </div>
       </div>
-      <div class="guide-pane" data-gpane="start">
-        <div class="guide-card">
-          <div class="gc-hd">一、開局劇本難度速覽</div>
-          <ul>
-            <li><strong>【易】宗周盛世／霸主臨疆</strong>：前者禮樂高漲適合種田朝饗；後者起手霸主多城三軍，體驗強權經略。</li>
-            <li><strong>【中】列國並立（預設）／百邦參差／南北爭衡／鼎足而立</strong>：經典春秋列國節奏；「百邦參差」讓各國開局城池隨機 1～5 城、強弱錯落。</li>
-            <li><strong>【難】禮崩胡塵</strong>：開局禮崩樂壞且兩部蠻族立即叩關，內憂外患接踵而至。</li>
-          </ul>
+      <!-- TAB 2: 更新誌 -->
+      <div class="guide-pane" data-gpane="changelog">
+        <div class="changelog-list">
+          <div class="changelog-entry">
+            <div class="cl-head">
+              <span class="cl-badge">穩定版籌備中</span>
+              <span class="cl-date">預留欄位</span>
+            </div>
+            <div class="cl-title">版本更新紀錄</div>
+            <p class="cl-desc">待下一個穩定里程碑定版後，將在此按版本收錄核心玩法擴充、輿圖視覺演進與平衡性調整摘要。</p>
+          </div>
         </div>
+      </div>
+      <!-- TAB 3: 關於本作 -->
+      <div class="guide-pane" data-gpane="about">
         <div class="guide-card">
-          <div class="gc-hd">二、極簡操控與快捷鍵</div>
-          <ul>
-            <li><strong>輿圖瀏覽</strong>：拖曳移動、滾輪／雙指縮放；<code>空白鍵</code> 隨時暫停或續跑。</li>
-            <li><strong>城政與行軍</strong>：點城看政務，點軍旗選「行軍」再點目標（桌機亦可直接<strong>右鍵行軍</strong>）；多支重疊部隊點一下即可在浮卡上方切換。</li>
-            <li><strong>說明提示</strong>：按鈕停駐滑鼠或觸控長按皆可檢視說明。</li>
-          </ul>
+          <div class="gc-hd">卷首題記</div>
+          <div class="about-meta-grid">
+            <div class="about-meta-item"><span class="am-lbl">作者</span><strong class="am-val">CJ Tseng</strong></div>
+            <div class="about-meta-item"><span class="am-lbl">啟卷時間</span><strong class="am-val">2026 年 12 月 7 日</strong></div>
+            <div class="about-meta-item"><span class="am-lbl">目前版本</span><strong class="am-val" id="about-version">v1.5.6</strong></div>
+            <div class="about-meta-item"><span class="am-lbl">最後更新</span><strong class="am-val" id="about-updated">2026-12-12</strong></div>
+          </div>
+        </div>
+        <div class="guide-card about-colophon">
+          <div class="gc-hd">製作方式與緣起</div>
+          <p>《列國輿圖》是一款純靜態網頁運行的先秦題材大戰略遊戲，完全基於 <strong>HTML5 Canvas 2D</strong> 即時繪製水墨輿圖與建築景觀，並以 <strong>Web Audio API</strong> 程式合成古琴、簫笛、編鐘與鼓樂，不依賴外部遊戲引擎或預錄音檔。</p>
+          <p>本作由作者主導世界觀、玩法機制、視覺美學與節奏調校，並與 AI 協作反覆迭代實作而成，期盼在輕量流暢的瀏覽器體驗中，重現春秋列國禮樂興替、合縱連橫的歷史意境。</p>
         </div>
       </div>
     </div>
@@ -712,18 +720,18 @@
   </div>
 </div>
 
-<script src="js/tokens.js?v=1.5.5"></script>
-<script src="js/names.js?v=1.5.5"></script>
-<script src="js/portraits.js?v=1.5.5"></script>
-<script src="js/talents.js?v=1.5.5"></script>
-<script src="js/summit_texts.js?v=1.5.5"></script>
-<script src="js/audio.js?v=1.5.5"></script>
-<script src="js/terrain.js?v=1.5.5"></script>
-<script src="js/economy.js?v=1.5.5"></script>
-<script src="js/diplomacy.js?v=1.5.5"></script>
-<script src="js/military.js?v=1.5.5"></script>
-<script src="js/renderer.js?v=1.5.5"></script>
-<script src="js/main.js?v=1.5.5"></script>
+<script src="js/tokens.js?v=1.5.6"></script>
+<script src="js/names.js?v=1.5.6"></script>
+<script src="js/portraits.js?v=1.5.6"></script>
+<script src="js/talents.js?v=1.5.6"></script>
+<script src="js/summit_texts.js?v=1.5.6"></script>
+<script src="js/audio.js?v=1.5.6"></script>
+<script src="js/terrain.js?v=1.5.6"></script>
+<script src="js/economy.js?v=1.5.6"></script>
+<script src="js/diplomacy.js?v=1.5.6"></script>
+<script src="js/military.js?v=1.5.6"></script>
+<script src="js/renderer.js?v=1.5.6"></script>
+<script src="js/main.js?v=1.5.6"></script>
 <script>
 (function () {
   if (!/^https?:/.test(location.protocol)) return;

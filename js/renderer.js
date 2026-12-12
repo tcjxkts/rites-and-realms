@@ -459,6 +459,54 @@ window.LGZ = window.LGZ || {};
         ctx.fill();
       }
     };
+    const drawInkJungleCanopy = (cx, cy, spreadX, heightY, seed) => {
+      const deepCol = snowAmt > 0.32 ? 'rgba(66, 86, 78, 0.56)' : (autAmt > 0.4 ? 'rgba(92, 86, 52, 0.52)' : 'rgba(54, 88, 66, 0.54)');
+      const midCol  = snowAmt > 0.32 ? 'rgba(92, 114, 102, 0.52)' : (autAmt > 0.4 ? 'rgba(136, 104, 56, 0.48)' : 'rgba(78, 120, 86, 0.50)');
+      const litCol  = snowAmt > 0.32 ? 'rgba(138, 156, 146, 0.42)' : (autAmt > 0.4 ? 'rgba(174, 134, 68, 0.44)' : 'rgba(108, 150, 104, 0.42)');
+      const puffs = [
+        [-0.78, 0.08, 0.58, 0.50], [-0.34, -0.28, 0.66, 0.58], [0.22, -0.34, 0.68, 0.58],
+        [0.74, 0.02, 0.56, 0.48], [-0.52, 0.16, 0.52, 0.42], [0.02, 0.06, 0.62, 0.48], [0.48, 0.18, 0.50, 0.40]
+      ];
+      ctx.fillStyle = deepCol;
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const [ox, oy, rx, ry] = puffs[i];
+        const jit = Math.sin(seed * 1.7 + i * 2.1) * 0.08;
+        ctx.moveTo(cx + (ox + jit) * spreadX + rx * spreadX * 0.65, cy + oy * heightY);
+        ctx.ellipse(cx + (ox + jit) * spreadX, cy + oy * heightY, rx * spreadX * 0.65, ry * heightY * 0.72, 0, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      ctx.fillStyle = midCol;
+      ctx.beginPath();
+      for (let i = 2; i < puffs.length; i++) {
+        const [ox, oy, rx, ry] = puffs[i];
+        const jit = Math.cos(seed * 1.3 + i * 1.9) * 0.07;
+        ctx.moveTo(cx + (ox + jit) * spreadX + rx * spreadX * 0.55, cy + (oy + 0.12) * heightY);
+        ctx.ellipse(cx + (ox + jit) * spreadX, cy + (oy + 0.12) * heightY, rx * spreadX * 0.55, ry * heightY * 0.62, 0, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      ctx.fillStyle = litCol;
+      for (let i = 0; i < 3; i++) {
+        const ox = (-0.42 + i * 0.42) * spreadX;
+        const oy = (-0.20 - (i === 1 ? 0.14 : 0)) * heightY;
+        ctx.beginPath();
+        ctx.ellipse(cx + ox, cy + oy, spreadX * 0.28, heightY * 0.26, 0, 0, Math.PI * 2);
+        ctx.fill();
+        if (snowAmt > 0.35) {
+          ctx.fillStyle = `rgba(246, 249, 252, ${Math.min(0.62, snowAmt * 0.68).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.ellipse(cx + ox, cy + oy - heightY * 0.10, spreadX * 0.20, heightY * 0.11, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = litCol;
+        }
+      }
+      const mistG = ctx.createLinearGradient(cx - spreadX, cy + heightY * 0.35, cx + spreadX, cy + heightY * 0.35);
+      mistG.addColorStop(0, 'rgba(242, 238, 228, 0)');
+      mistG.addColorStop(0.5, 'rgba(242, 238, 228, 0.26)');
+      mistG.addColorStop(1, 'rgba(242, 238, 228, 0)');
+      ctx.fillStyle = mistG;
+      ctx.fillRect(cx - spreadX * 0.95, cy + heightY * 0.18, spreadX * 1.9, heightY * 0.28);
+    };
 
     ctx.save();
     if (n.isPass) {
@@ -497,11 +545,9 @@ window.LGZ = window.LGZ || {};
         ctx.fillRect(15.2, -7.8, 3.0, 5.0);
         ctx.strokeRect(15.2, -7.8, 3.0, 5.0);
       } else if (bKey === 'jungle') {
-        // 林間險塞：兩翼蒼松密林與木樁鹿砦
-        drawMiniTree(-18.5, 6.2, 4.0, true);
-        drawMiniTree(-14.0, 6.6, 3.2, false);
-        drawMiniTree(18.5, 6.2, 4.1, true);
-        drawMiniTree(14.2, 6.6, 3.1, false);
+        // 林間險塞：兩翼水墨層疊密林與木樁鹿砦
+        drawInkJungleCanopy(-17.0, 2.2, 8.8, 7.2, n.id + 1);
+        drawInkJungleCanopy(17.0, 2.0, 8.8, 7.2, n.id + 7);
         ctx.strokeStyle = 'rgba(92, 68, 44, 0.62)';
         ctx.lineWidth = 1.0;
         [-16.5, -14.2, 14.2, 16.5].forEach(sx => {
@@ -570,11 +616,10 @@ window.LGZ = window.LGZ || {};
         ctx.fillRect(-rw - 2.5, 1.5, 6.5, 4.0);
         ctx.fillRect(rw - 4.0, 0.5, 6.5, 4.0);
       } else if (bKey === 'jungle') {
-        // 密林叢林：城後與兩側蒼翠林冠
-        drawMiniTree(-rw * 0.88, 2.2, 3.8, false);
-        drawMiniTree(-rw * 0.62, -2.8, 3.4, true);
-        drawMiniTree(rw * 0.86, 2.4, 3.9, false);
-        drawMiniTree(rw * 0.58, -3.0, 3.3, true);
+        // 密林叢林：城後與兩側層疊水墨林冠
+        drawInkJungleCanopy(0, -6.2, rw * 0.92, 7.8, n.id + 3);
+        drawInkJungleCanopy(-rw * 0.82, 0.6, rw * 0.52, 6.4, n.id + 11);
+        drawInkJungleCanopy(rw * 0.82, 0.8, rw * 0.52, 6.4, n.id + 19);
       } else if (bKey === 'desert') {
         // 荒漠戈壁：沙丘弧線與微型綠洲
         ctx.fillStyle = 'rgba(198, 162, 108, 0.34)';
@@ -1212,13 +1257,13 @@ window.LGZ = window.LGZ || {};
     const gKey = gen.gender || 'M';
     const eKey = gen.easterEgg || '';
     const rKey = gen.rankIdx || 0;
-    const oldKey = (gen.age || 0) >= 55 ? '1' : '0';
+    const oldKey = (gen.age || 0) >= 58 ? '2' : ((gen.age || 0) >= 45 ? '1' : '0');
     const key = `${gen.id}_${gen.seed}_${role}_${hKey}_${gKey}_${eKey}_${rKey}_${oldKey}_${colorHex}`;
     let entry = portraitImgCache.get(key);
     if (!entry) {
       const svg = LGZ.Portraits.renderTalentSvg
         ? LGZ.Portraits.renderTalentSvg(gen, colorHex, 44, role)
-        : LGZ.Portraits.renderSvg(gen.seed, role, colorHex, 44, gen.culture, gen.hobby, gen.rankIdx, (gen.age || 0) >= 55, { gender: gen.gender, easterEgg: gen.easterEgg });
+        : LGZ.Portraits.renderSvg(gen.seed, role, colorHex, 44, gen.culture, gen.hobby, gen.rankIdx, (gen.age || 0) >= 58, { gender: gen.gender, easterEgg: gen.easterEgg, age: gen.age });
       const img = new Image();
       entry = { img, loaded: false };
       img.onload = () => { entry.loaded = true; };
@@ -1490,50 +1535,96 @@ window.LGZ = window.LGZ || {};
     const sig = state.nodes.map(n => `${n.ownerId}:${n.level > 0 ? 1 : 0}:${visMap[n.id] === 'shroud' ? 0 : 1}`).join('|');
     if (state.factionOverlay && state.factionOverlaySig === sig) return state.factionOverlay;
 
-    const scale = 14;
+    const scale = 8;
     const gw = Math.ceil(W / scale), gh = Math.ceil(H / scale);
     const gridCanvas = document.createElement('canvas');
     gridCanvas.width = gw; gridCanvas.height = gh;
     const gctx = gridCanvas.getContext('2d');
     if (!gctx || !gctx.createImageData) return null;
 
+    const hGrid = state.heightGrid, sGw = state.gridW, sGh = state.gridH, sSc = state.gridScale;
+    const sampleElev = (wx, wy) => {
+      if (!hGrid || !sGw || !sSc) return 0.45;
+      const hx = Math.max(0, Math.min(sGw - 1, Math.floor(wx / sSc)));
+      const hy = Math.max(0, Math.min(sGh - 1, Math.floor(wy / sSc)));
+      return hGrid[hy * sGw + hx];
+    };
+
     const seeds = [];
-    const centroids = new Map();
     for (const n of state.nodes) {
       if (n.level <= 0 || n.ownerId === -1 || visMap[n.id] === 'shroud') continue;
       const rgb = n.ownerId >= 0 && state.nations[n.ownerId] ? parseHexRGB(state.nations[n.ownerId].color.fill) : [126, 134, 138];
-      seeds.push({ x: n.x, y: n.y, ownerId: n.ownerId, rgb, maxR: n.level >= 3 ? 280 : (n.level === 2 ? 245 : 210) });
-      if (n.ownerId >= 0) {
-        const c = centroids.get(n.ownerId) || { sx: 0, sy: 0, cnt: 0 };
-        c.sx += n.x; c.sy += n.y; c.cnt++;
-        centroids.set(n.ownerId, c);
-      }
+      seeds.push({
+        id: n.id, x: n.x, y: n.y, ownerId: n.ownerId, rgb,
+        elev: sampleElev(n.x, n.y),
+        maxR: n.level >= 3 ? 285 : (n.level === 2 ? 250 : 215)
+      });
     }
 
-    const ownerGrid = new Int16Array(gw * gh).fill(-99);
-    const alphaGrid = new Float32Array(gw * gh);
-    const hGrid = state.heightGrid, sGw = state.gridW, sSc = state.gridScale;
+    const totalCells = gw * gh;
+    const ownerGrid = new Int16Array(totalCells).fill(-99);
+    const alphaGrid = new Float32Array(totalCells);
 
+    // 2-octave smooth domain warping + subtle terrain ridge resistance for organic ink-wash borders
     for (let gy = 0; gy < gh; gy++) {
       const wy = (gy + 0.5) * scale;
       for (let gx = 0; gx < gw; gx++) {
         const wx = (gx + 0.5) * scale;
-        if (hGrid && sGw) {
-          const hx = Math.min(sGw - 1, Math.floor(wx / sSc));
-          const hy = Math.min(state.gridH - 1, Math.floor(wy / sSc));
-          if (hGrid[hy * sGw + hx] < T.seaLevel) continue;
-        }
-        let bestD = Infinity, bestSeed = null;
+        const elev = sampleElev(wx, wy);
+        if (hGrid && elev < T.seaLevel) continue;
+
+        const warpX = Math.sin(wy * 0.011 + wx * 0.004) * 15 + Math.cos(wy * 0.026 - wx * 0.019) * 7;
+        const warpY = Math.cos(wx * 0.011 - wy * 0.004) * 15 + Math.sin(wx * 0.025 + wy * 0.018) * 7;
+        const qx = wx + warpX;
+        const qy = wy + warpY;
+
+        let bestCost = Infinity, bestRawD = Infinity, bestSeed = null;
         for (const s of seeds) {
-          const d = Math.hypot(wx - s.x, wy - s.y);
-          if (d < s.maxR && d < bestD) { bestD = d; bestSeed = s; }
+          const dx = qx - s.x, dy = qy - s.y;
+          const d = Math.hypot(dx, dy);
+          if (d >= s.maxR) continue;
+          const elevDiff = Math.abs(elev - s.elev);
+          const ridgePenalty = elevDiff * 82 + (elev > 0.62 ? (elev - 0.62) * 55 : 0);
+          const cost = d + ridgePenalty;
+          if (cost < bestCost) { bestCost = cost; bestRawD = d; bestSeed = s; }
         }
         if (bestSeed) {
           const idx = gy * gw + gx;
           ownerGrid[idx] = bestSeed.ownerId;
-          const edgeFade = 1 - Math.max(0, (bestD - bestSeed.maxR * 0.62) / (bestSeed.maxR * 0.38));
-          alphaGrid[idx] = (bestSeed.ownerId === -2 ? 0.19 : 0.31) * Math.max(0, Math.min(1, edgeFade));
+          const edgeFade = 1 - Math.max(0, (bestRawD - bestSeed.maxR * 0.66) / (bestSeed.maxR * 0.34));
+          alphaGrid[idx] = (bestSeed.ownerId === -2 ? 0.22 : 0.34) * Math.max(0.25, Math.min(1, edgeFade));
         }
+      }
+    }
+
+    // Compute Manhattan distance-to-border (for watercolor inner glow & Pole of Inaccessibility)
+    const distGrid = new Uint16Array(totalCells);
+    const INF_D = 60000;
+    for (let gy = 0; gy < gh; gy++) {
+      for (let gx = 0; gx < gw; gx++) {
+        const idx = gy * gw + gx;
+        const oid = ownerGrid[idx];
+        if (oid === -99) continue;
+        const touchEdge = gx === 0 || gx === gw - 1 || gy === 0 || gy === gh - 1
+          || ownerGrid[idx - 1] !== oid || ownerGrid[idx + 1] !== oid
+          || ownerGrid[idx - gw] !== oid || ownerGrid[idx + gw] !== oid;
+        if (touchEdge) {
+          distGrid[idx] = 1;
+        } else {
+          const up = distGrid[idx - gw] || INF_D;
+          const lt = distGrid[idx - 1] || INF_D;
+          distGrid[idx] = Math.min(INF_D, Math.min(up, lt) + 1);
+        }
+      }
+    }
+    for (let gy = gh - 1; gy >= 0; gy--) {
+      for (let gx = gw - 1; gx >= 0; gx--) {
+        const idx = gy * gw + gx;
+        if (ownerGrid[idx] === -99 || distGrid[idx] <= 1) continue;
+        const dn = gy < gh - 1 ? (distGrid[idx + gw] || INF_D) : 0;
+        const rt = gx < gw - 1 ? (distGrid[idx + 1] || INF_D) : 0;
+        const best = Math.min(dn, rt) + 1;
+        if (best < distGrid[idx]) distGrid[idx] = best;
       }
     }
 
@@ -1548,24 +1639,82 @@ window.LGZ = window.LGZ || {};
         const oid = ownerGrid[idx];
         if (oid === -99) continue;
         const rgb = rgbByOwner.get(oid) || [126, 134, 138];
-        let isBorder = false;
-        if (gx > 0 && ownerGrid[idx - 1] !== oid && ownerGrid[idx - 1] !== -99) isBorder = true;
-        else if (gx < gw - 1 && ownerGrid[idx + 1] !== oid && ownerGrid[idx + 1] !== -99) isBorder = true;
-        else if (gy > 0 && ownerGrid[idx - gw] !== oid && ownerGrid[idx - gw] !== -99) isBorder = true;
-        else if (gy < gh - 1 && ownerGrid[idx + gw] !== oid && ownerGrid[idx + gw] !== -99) isBorder = true;
+        const dB = distGrid[idx];
         const p = idx * 4;
-        if (isBorder) {
-          data[p] = Math.round(rgb[0] * 0.62);
-          data[p + 1] = Math.round(rgb[1] * 0.62);
-          data[p + 2] = Math.round(rgb[2] * 0.62);
-          data[p + 3] = Math.round(Math.min(0.75, alphaGrid[idx] * 2.2) * 255);
+        if (dB === 1) {
+          data[p] = Math.round(rgb[0] * 0.54);
+          data[p + 1] = Math.round(rgb[1] * 0.54);
+          data[p + 2] = Math.round(rgb[2] * 0.54);
+          data[p + 3] = Math.round(Math.min(0.84, alphaGrid[idx] * 2.45) * 255);
+        } else if (dB === 2) {
+          data[p] = Math.round(rgb[0] * 0.84);
+          data[p + 1] = Math.round(rgb[1] * 0.84);
+          data[p + 2] = Math.round(rgb[2] * 0.84);
+          data[p + 3] = Math.round(Math.min(0.48, alphaGrid[idx] * 1.42) * 255);
+        } else if (dB === 3) {
+          data[p] = Math.round(rgb[0] * 0.94);
+          data[p + 1] = Math.round(rgb[1] * 0.94);
+          data[p + 2] = Math.round(rgb[2] * 0.94);
+          data[p + 3] = Math.round(Math.min(0.38, alphaGrid[idx] * 1.15) * 255);
         } else {
           data[p] = rgb[0]; data[p + 1] = rgb[1]; data[p + 2] = rgb[2];
-          data[p + 3] = Math.round(alphaGrid[idx] * 255);
+          data[p + 3] = Math.round(alphaGrid[idx] * 0.82 * 255);
         }
       }
     }
     gctx.putImageData(img, 0, 0);
+
+    // BFS Connected-Component Labeling per Nation for Mainland + Exclave Name Placement
+    const compIdGrid = new Int32Array(totalCells).fill(-1);
+    const compsByNation = new Map();
+    const queue = new Int32Array(totalCells);
+    let nextComp = 0;
+    for (let i = 0; i < totalCells; i++) {
+      const oid = ownerGrid[i];
+      if (oid < 0 || compIdGrid[i] !== -1) continue;
+      const cid = nextComp++;
+      let head = 0, tail = 0;
+      queue[tail++] = i;
+      compIdGrid[i] = cid;
+      let cellCount = 0, maxD = 0;
+      const compCells = [];
+      while (head < tail) {
+        const cur = queue[head++];
+        cellCount++;
+        const dVal = distGrid[cur];
+        if (dVal > maxD) maxD = dVal;
+        compCells.push(cur);
+        const cx = cur % gw, cy = (cur / gw) | 0;
+        if (cx > 0) { const nb = cur - 1; if (ownerGrid[nb] === oid && compIdGrid[nb] === -1) { compIdGrid[nb] = cid; queue[tail++] = nb; } }
+        if (cx < gw - 1) { const nb = cur + 1; if (ownerGrid[nb] === oid && compIdGrid[nb] === -1) { compIdGrid[nb] = cid; queue[tail++] = nb; } }
+        if (cy > 0) { const nb = cur - gw; if (ownerGrid[nb] === oid && compIdGrid[nb] === -1) { compIdGrid[nb] = cid; queue[tail++] = nb; } }
+        if (cy < gh - 1) { const nb = cur + gw; if (ownerGrid[nb] === oid && compIdGrid[nb] === -1) { compIdGrid[nb] = cid; queue[tail++] = nb; } }
+      }
+      const thresh = Math.max(1, maxD - 1);
+      let sx = 0, sy = 0, scnt = 0;
+      for (let k = 0; k < compCells.length; k++) {
+        const cIdx = compCells[k];
+        if (distGrid[cIdx] >= thresh) {
+          sx += ((cIdx % gw) + 0.5) * scale;
+          sy += (((cIdx / gw) | 0) + 0.5) * scale;
+          scnt++;
+        }
+      }
+      const comp = { cid, ownerId: oid, cellCount, cityCount: 0, maxD, ax: scnt ? sx / scnt : 0, ay: scnt ? sy / scnt : 0 };
+      const arr = compsByNation.get(oid) || [];
+      arr.push(comp);
+      compsByNation.set(oid, arr);
+    }
+    const compLookup = new Map();
+    for (const arr of compsByNation.values()) for (const c of arr) compLookup.set(c.cid, c);
+    for (const s of seeds) {
+      if (s.ownerId < 0) continue;
+      const gx = Math.max(0, Math.min(gw - 1, Math.floor(s.x / scale)));
+      const gy = Math.max(0, Math.min(gh - 1, Math.floor(s.y / scale)));
+      const cid = compIdGrid[gy * gw + gx];
+      const comp = compLookup.get(cid);
+      if (comp && comp.ownerId === s.ownerId) comp.cityCount++;
+    }
 
     const off = document.createElement('canvas');
     off.width = W; off.height = H;
@@ -1573,22 +1722,160 @@ window.LGZ = window.LGZ || {};
     if (octx) {
       octx.imageSmoothingEnabled = true;
       octx.drawImage(gridCanvas, 0, 0, W, H);
-      for (const [nid, c] of centroids.entries()) {
+      for (const [nid, comps] of compsByNation.entries()) {
         const nat = state.nations[nid];
-        if (!nat || c.cnt <= 0) continue;
-        const cx = c.sx / c.cnt, cy = c.sy / c.cnt;
-        octx.save();
-        octx.font = `700 ${Math.min(64, 30 + c.cnt * 5)}px "Noto Serif TC", serif`;
-        octx.textAlign = 'center'; octx.textBaseline = 'middle';
-        octx.fillStyle = nat.color.fill;
-        octx.globalAlpha = 0.24;
-        octx.fillText(nat.name, cx, cy - 28);
-        octx.restore();
+        if (!nat || !comps.length) continue;
+        comps.sort((a, b) => (b.cityCount * 1000 + b.cellCount) - (a.cityCount * 1000 + a.cellCount));
+        const mainSize = Math.min(62, Math.max(28, Math.round(24 + Math.sqrt(comps[0].cellCount) * 1.15)));
+        comps.forEach((comp, idx) => {
+          const isMain = idx === 0;
+          if (!isMain && comp.cityCount < 2 && comp.cellCount < 220) return;
+          const fSize = isMain ? mainSize : Math.max(18, Math.round(mainSize * 0.65));
+          octx.save();
+          octx.font = `700 ${fSize}px "Noto Serif TC", serif`;
+          octx.textAlign = 'center';
+          octx.textBaseline = 'middle';
+          octx.lineJoin = 'round';
+          octx.strokeStyle = 'rgba(246, 241, 230, 0.84)';
+          octx.lineWidth = Math.max(3, fSize * 0.13);
+          octx.globalAlpha = isMain ? 0.68 : 0.56;
+          octx.strokeText(nat.name, comp.ax, comp.ay);
+          octx.fillStyle = nat.color.fill;
+          octx.fillText(nat.name, comp.ax, comp.ay);
+          octx.restore();
+        });
       }
     }
     state.factionOverlay = off;
     state.factionOverlaySig = sig;
     return off;
+  }
+
+  function strokeSmoothCurve(ctx, pts, startIdx, endIdx) {
+    if (!pts || endIdx - startIdx < 1) return;
+    ctx.beginPath();
+    ctx.moveTo(pts[startIdx].x, pts[startIdx].y);
+    if (endIdx - startIdx === 1) {
+      ctx.lineTo(pts[endIdx].x, pts[endIdx].y);
+      return;
+    }
+    for (let i = startIdx + 1; i < endIdx; i++) {
+      const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+      const my = (pts[i].y + pts[i + 1].y) * 0.5;
+      ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+    }
+    ctx.lineTo(pts[endIdx].x, pts[endIdx].y);
+  }
+
+  function ensureLakeWeatherOverlays(state) {
+    if (!state.lakeBasins || !state.lakeBasins.length || !state.heightGrid || !state.gridW || !state.gridH || !state.gridScale) return null;
+    const W = state.worldW || 2400, H = state.worldH || 1600;
+    const sig = `${state.seed}_${W}_${H}_${state.lakeBasins.length}`;
+    if (state._lakeWeatherCache && state._lakeWeatherCache.sig === sig) return state._lakeWeatherCache;
+
+    const gw = state.gridW, gh = state.gridH, sc = state.gridScale;
+    const hGrid = state.heightGrid, dGrid = state.detailGrid;
+    const sea = T.seaLevel || 0.34;
+    const basins = state.lakeBasins.map(lb => {
+      const ang = -(lb.rot || 0);
+      return {
+        lx: lb.nx * W,
+        ly: lb.ny * H,
+        rx: Math.max(12, lb.rx * W * 0.62),
+        ry: Math.max(12, lb.ry * H * 0.62),
+        ca: Math.cos(ang),
+        sa: Math.sin(ang)
+      };
+    });
+
+    const makeLayer = () => {
+      const c = document.createElement('canvas');
+      c.width = gw; c.height = gh;
+      const gctx = c.getContext('2d');
+      if (!gctx || !gctx.createImageData) return null;
+      return { c, gctx, img: gctx.createImageData(gw, gh) };
+    };
+    const floodL = makeLayer(), plagueL = makeLayer(), droughtL = makeLayer(), iceL = makeLayer();
+    if (!floodL || !plagueL || !droughtL || !iceL) return null;
+
+    const fd = floodL.img.data, pd = plagueL.img.data, dd = droughtL.img.data, id = iceL.img.data;
+    for (let gy = 0; gy < gh; gy++) {
+      const wy = (gy + 0.5) * sc;
+      for (let gx = 0; gx < gw; gx++) {
+        const wx = (gx + 0.5) * sc;
+        let minD = 99;
+        for (let b = 0; b < basins.length; b++) {
+          const bs = basins[b];
+          const dx = wx - bs.lx, dy = wy - bs.ly;
+          const ux = (dx * bs.ca - dy * bs.sa) / bs.rx;
+          const uy = (dx * bs.sa + dy * bs.ca) / bs.ry;
+          const d = Math.hypot(ux, uy);
+          if (d < minD) minD = d;
+        }
+        if (minD >= 2.05) continue;
+        const envFade = minD < 1.55 ? 1 : Math.max(0, (2.05 - minD) / 0.50);
+        const idx = gy * gw + gx;
+        const h = hGrid[idx];
+        const det = dGrid ? dGrid[idx] : 0.5;
+        const p = idx * 4;
+
+        // 1) Organic lowland flooding & swollen lake water (hugs true terrain contours)
+        const floodThresh = sea + 0.044 + (det - 0.5) * 0.022;
+        if (h < floodThresh) {
+          if (h < sea) {
+            const a = (0.34 + Math.min(0.14, (sea - h) * 1.4)) * envFade;
+            const aByte = Math.round(Math.min(1, a) * 255);
+            fd[p] = 42; fd[p + 1] = 92; fd[p + 2] = 122; fd[p + 3] = aByte;
+            pd[p] = 44; pd[p + 1] = 92; pd[p + 2] = 98; pd[p + 3] = aByte;
+          } else {
+            const t = 1 - (h - sea) / Math.max(0.001, floodThresh - sea);
+            const a = t * t * 0.28 * envFade;
+            const aByte = Math.round(Math.min(1, a) * 255);
+            fd[p] = 58; fd[p + 1] = 108; fd[p + 2] = 132; fd[p + 3] = aByte;
+            pd[p] = 52; pd[p + 1] = 100; pd[p + 2] = 104; pd[p + 3] = aByte;
+          }
+        }
+
+        // 2) Organic drought exposed sandbank rim along true shoreline
+        const drLow = sea - 0.024, drHigh = sea + 0.016 + (det - 0.5) * 0.008;
+        if (h >= drLow && h <= drHigh) {
+          const mid = (drLow + drHigh) * 0.5;
+          const half = Math.max(0.001, (drHigh - drLow) * 0.5);
+          const t = Math.max(0, 1 - Math.abs(h - mid) / half);
+          const a = t * 0.52 * envFade;
+          dd[p] = 206; dd[p + 1] = 178; dd[p + 2] = 126; dd[p + 3] = Math.round(Math.min(1, a) * 255);
+        }
+
+        // 3) Organic winter lake ice sheen strictly within true lake surface
+        const iceHigh = sea + 0.004;
+        if (h < iceHigh) {
+          const edge = Math.min(1, (iceHigh - h) / 0.016);
+          const a = (0.34 + edge * 0.16) * envFade;
+          id[p] = 228; id[p + 1] = 242; id[p + 2] = 252; id[p + 3] = Math.round(Math.min(1, a) * 255);
+        }
+      }
+    }
+
+    const bakeUp = (layer) => {
+      layer.gctx.putImageData(layer.img, 0, 0);
+      const out = document.createElement('canvas');
+      out.width = W; out.height = H;
+      const octx = out.getContext('2d');
+      if (octx) {
+        octx.imageSmoothingEnabled = true;
+        octx.drawImage(layer.c, 0, 0, W, H);
+      }
+      return out;
+    };
+
+    state._lakeWeatherCache = {
+      sig,
+      flood: bakeUp(floodL),
+      floodPlague: bakeUp(plagueL),
+      drought: bakeUp(droughtL),
+      ice: bakeUp(iceL)
+    };
+    return state._lakeWeatherCache;
   }
 
   function renderMap(ctx, wrap, state, cfg, getNodeVisibility, tSec) {
@@ -1667,34 +1954,52 @@ window.LGZ = window.LGZ || {};
       ctx.restore();
     }
 
-    // 0b) Dynamic River & Lake Terrain Visuals (Drought Sandbanks / Floodplain Overflow / Winter Ice Sheen)
+    // 0b) Dynamic River & Lake Terrain Visuals (Organic Terrain-Hugging Drought / Floodplain / Winter Ice)
     const freezeMix = Math.max(0, Math.min(1, (wv.snowCover - 0.35) * 1.45 + wv.blizzardAlpha * 0.55));
     const floodSurge = Math.min(1.25, wv.floodMix + wv.plagueAlpha * 0.35);
     if ((wv.droughtMix > 0.08 || floodSurge > 0.08 || freezeMix > 0.08) && (state.rivers || state.lakeBasins)) {
       ctx.save();
+      if (state.lakeBasins && state.lakeBasins.length) {
+        const lakeOv = ensureLakeWeatherOverlays(state);
+        if (lakeOv) {
+          if (wv.droughtMix > 0.08 && freezeMix < 0.25 && lakeOv.drought) {
+            ctx.globalAlpha = Math.min(1, wv.droughtMix);
+            ctx.drawImage(lakeOv.drought, 0, 0);
+          } else if (floodSurge > 0.08 && freezeMix < 0.25) {
+            const ovImg = wv.plagueAlpha > 0.2 ? lakeOv.floodPlague : lakeOv.flood;
+            if (ovImg) {
+              ctx.globalAlpha = Math.min(1, floodSurge * 0.92);
+              ctx.drawImage(ovImg, 0, 0);
+            }
+          }
+          if (freezeMix > 0.08 && lakeOv.ice) {
+            ctx.globalAlpha = Math.min(1, freezeMix);
+            ctx.drawImage(lakeOv.ice, 0, 0);
+          }
+          ctx.globalAlpha = 1;
+        }
+      }
       if (state.rivers && state.rivers.length) {
         ctx.lineCap = 'round'; ctx.lineJoin = 'round';
         for (const rv of state.rivers) {
           const pts = rv.pts || rv;
           if (!Array.isArray(pts) || pts.length < 3) continue;
-          ctx.beginPath();
-          ctx.moveTo(pts[0].x, pts[0].y);
-          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+          strokeSmoothCurve(ctx, pts, 0, pts.length - 1);
           if (wv.droughtMix > 0.08 && freezeMix < 0.25) {
-            ctx.strokeStyle = `rgba(206, 178, 122, ${(0.52 * wv.droughtMix).toFixed(3)})`;
-            ctx.lineWidth = 9.5;
+            ctx.strokeStyle = `rgba(206, 178, 122, ${(0.50 * wv.droughtMix).toFixed(3)})`;
+            ctx.lineWidth = 8.2;
             ctx.stroke();
           } else if (floodSurge > 0.08 && freezeMix < 0.25) {
             const f = Math.min(1.15, floodSurge);
-            // Wide muddy-cyan floodplain overflow halo
+            // Organic floodplain overflow halo
             ctx.strokeStyle = wv.plagueAlpha > 0.2
-              ? `rgba(54, 102, 108, ${(0.28 * f).toFixed(3)})`
-              : `rgba(68, 114, 134, ${(0.26 * f).toFixed(3)})`;
-            ctx.lineWidth = 22 + f * 12;
+              ? `rgba(54, 102, 108, ${(0.25 * f).toFixed(3)})`
+              : `rgba(68, 114, 134, ${(0.24 * f).toFixed(3)})`;
+            ctx.lineWidth = 15 + f * 8;
             ctx.stroke();
             // Swollen inner river surge
-            ctx.strokeStyle = `rgba(40, 88, 120, ${(0.46 * f).toFixed(3)})`;
-            ctx.lineWidth = 11.5 + f * 5.5;
+            ctx.strokeStyle = `rgba(40, 88, 120, ${(0.44 * f).toFixed(3)})`;
+            ctx.lineWidth = 8.5 + f * 4.0;
             ctx.stroke();
             // Animated surging current whitecaps when storming/flooding
             if (f > 0.55) {
@@ -1702,50 +2007,90 @@ window.LGZ = window.LGZ || {};
               ctx.setLineDash([7, 16]);
               ctx.lineDashOffset = -(tSec * 28);
               ctx.strokeStyle = `rgba(218, 236, 246, ${(0.34 * (f - 0.35)).toFixed(3)})`;
-              ctx.lineWidth = 2.0;
+              ctx.lineWidth = 1.9;
               ctx.stroke();
               ctx.restore();
             }
           }
           if (freezeMix > 0.08) {
             ctx.strokeStyle = `rgba(226, 240, 250, ${(0.62 * freezeMix).toFixed(3)})`;
-            ctx.lineWidth = 6.2;
+            ctx.lineWidth = 5.8;
             ctx.stroke();
           }
         }
       }
-      if (state.lakeBasins && state.lakeBasins.length) {
-        const W = state.worldW || 2400, H = state.worldH || 1600;
-        for (const lb of state.lakeBasins) {
-          const lx = lb.nx * W, ly = lb.ny * H, rx = lb.rx * W * 0.62, ry = lb.ry * H * 0.62;
-          ctx.save();
-          ctx.translate(lx, ly); ctx.rotate(lb.rot || 0);
-          if (wv.droughtMix > 0.08 && freezeMix < 0.25) {
-            ctx.strokeStyle = `rgba(206, 178, 126, ${(0.52 * wv.droughtMix).toFixed(3)})`;
-            ctx.lineWidth = 10.5;
-            ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
-          } else if (floodSurge > 0.08 && freezeMix < 0.25) {
-            const f = Math.min(1.15, floodSurge);
-            // Outer flooded marshland halo
-            ctx.fillStyle = wv.plagueAlpha > 0.2
-              ? `rgba(54, 102, 106, ${(0.24 * f).toFixed(3)})`
-              : `rgba(60, 108, 134, ${(0.23 * f).toFixed(3)})`;
-            ctx.beginPath(); ctx.ellipse(0, 0, rx * 1.38, ry * 1.38, 0, 0, Math.PI * 2); ctx.fill();
-            // Swollen inner lake body
-            ctx.fillStyle = `rgba(42, 92, 122, ${(0.36 * f).toFixed(3)})`;
-            ctx.beginPath(); ctx.ellipse(0, 0, rx * 1.18, ry * 1.18, 0, 0, Math.PI * 2); ctx.fill();
-            // Expanding flood wave ring
-            const ringP = (tSec * 0.42 + (lb.nx || 0) * 5) % 1;
-            ctx.strokeStyle = `rgba(210, 234, 246, ${((1 - ringP) * 0.34 * f).toFixed(3)})`;
-            ctx.lineWidth = 1.6;
-            ctx.beginPath(); ctx.ellipse(0, 0, rx * (0.85 + ringP * 0.52), ry * (0.85 + ringP * 0.52), 0, 0, Math.PI * 2); ctx.stroke();
-          }
-          if (freezeMix > 0.08) {
-            ctx.fillStyle = `rgba(228, 242, 252, ${(0.48 * freezeMix).toFixed(3)})`;
-            ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.98, ry * 0.98, 0, 0, Math.PI * 2); ctx.fill();
-          }
-          ctx.restore();
+      ctx.restore();
+    }
+
+    // 0c) Clear-Day Gentle River Shimmer (晴天河面順流微光)
+    const clearRiverMix = Math.max(0, 1 - Math.max(wv.droughtMix, floodSurge, freezeMix) * 2.2);
+    if (clearRiverMix > 0.06 && state.rivers && state.rivers.length) {
+      ctx.save();
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.setLineDash([5, 22]);
+      ctx.lineDashOffset = -(tSec * 9.5);
+      ctx.strokeStyle = `rgba(244, 250, 252, ${(0.30 * clearRiverMix).toFixed(3)})`;
+      ctx.lineWidth = 1.25;
+      for (const rv of state.rivers) {
+        const pts = rv.pts || rv;
+        if (!Array.isArray(pts) || pts.length < 4) continue;
+        strokeSmoothCurve(ctx, pts, 1, pts.length - 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 0d) Coastal Gentle Breathing Waves (海灣緩慢呼吸波紋)
+    if (state.coastalWaves && state.coastalWaves.length && freezeMix < 0.85) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      const wVis = 1 - freezeMix * 0.75;
+      for (const cw of state.coastalWaves) {
+        const cycle = (Math.sin(tSec * (Math.PI * 2 / cw.period) + cw.phase) + 1) * 0.5;
+        const a = Math.sin(cycle * Math.PI) * 0.34 * wVis;
+        if (a < 0.02) continue;
+        const shift = (cycle - 0.5) * 2.4;
+        const nLen = Math.hypot(cw.gx || 0, cw.gy || 0) || 1;
+        const wx = cw.x + ((cw.gx || 0) / nLen) * shift;
+        const wy = cw.y + ((cw.gy || 0) / nLen) * shift;
+        ctx.save();
+        ctx.translate(wx, wy);
+        ctx.rotate(cw.ang);
+        ctx.strokeStyle = `rgba(246, 251, 250, ${a.toFixed(3)})`;
+        ctx.lineWidth = 0.95;
+        ctx.beginPath();
+        ctx.moveTo(-cw.len * 0.5, 0);
+        ctx.quadraticCurveTo(0, -2.2, cw.len * 0.5, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // 0e) Sea & Inland Lake Fish Schools (海上與湖泊水墨魚群)
+    if (state.fishSchools && state.fishSchools.length) {
+      ctx.save();
+      for (const fs of state.fishSchools) {
+        const fAlpha = fs.isLake ? Math.max(0, 1 - freezeMix * 1.25) : Math.max(0.25, 1 - freezeMix * 0.45);
+        if (fAlpha < 0.05) continue;
+        ctx.save();
+        ctx.translate(fs.x, fs.y);
+        ctx.rotate(fs.ang);
+        ctx.fillStyle = `rgba(42, 84, 96, ${(0.34 * fAlpha).toFixed(3)})`;
+        for (const mb of fs.members) {
+          const tailWag = Math.sin(tSec * 5.8 + mb.phase) * 0.95;
+          const s = mb.size;
+          ctx.beginPath();
+          ctx.moveTo(mb.ox + s * 1.4, mb.oy);
+          ctx.quadraticCurveTo(mb.ox + s * 0.2, mb.oy - s * 0.65, mb.ox - s * 1.1, mb.oy + tailWag * 0.35);
+          ctx.lineTo(mb.ox - s * 1.9, mb.oy - s * 0.55 + tailWag);
+          ctx.lineTo(mb.ox - s * 1.9, mb.oy + s * 0.55 + tailWag);
+          ctx.lineTo(mb.ox - s * 1.1, mb.oy + tailWag * 0.35);
+          ctx.quadraticCurveTo(mb.ox + s * 0.2, mb.oy + s * 0.65, mb.ox + s * 1.4, mb.oy);
+          ctx.closePath();
+          ctx.fill();
         }
+        ctx.restore();
       }
       ctx.restore();
     }
@@ -1756,19 +2101,18 @@ window.LGZ = window.LGZ || {};
       const swayY = Math.cos(tSec * 0.72 + c.phase) * 0.8;
       const latBias = 1 - (c.ny || 0.5);
       if (c.pine) {
-        ctx.fillStyle = wv.winterMix > 0.2 ? 'rgba(72, 102, 86, 0.38)' : 'rgba(84, 120, 90, 0.34)';
+        ctx.fillStyle = wv.winterMix > 0.2 ? 'rgba(72, 102, 86, 0.34)' : 'rgba(84, 120, 90, 0.30)';
         ctx.beginPath();
-        ctx.moveTo(c.x + swayX, c.y - c.r * 1.4 + swayY);
-        ctx.lineTo(c.x - c.r * 0.85, c.y + c.r * 0.6);
-        ctx.lineTo(c.x + c.r * 0.85, c.y + c.r * 0.6);
-        ctx.closePath(); ctx.fill();
+        ctx.ellipse(c.x + swayX * 0.4, c.y + c.r * 0.36 + swayY * 0.3, c.r * 0.72, c.r * 0.32, 0, 0, Math.PI * 2);
+        ctx.ellipse(c.x + swayX * 0.75, c.y - c.r * 0.16 + swayY * 0.6, c.r * 0.56, c.r * 0.29, 0, 0, Math.PI * 2);
+        ctx.ellipse(c.x + swayX, c.y - c.r * 0.64 + swayY, c.r * 0.36, c.r * 0.27, 0, 0, Math.PI * 2);
+        ctx.fill();
         if (wv.snowCover > 0.22 && ((c.h || 0.5) > 0.55 || latBias > 0.45)) {
-          ctx.fillStyle = `rgba(248, 250, 253, ${(wv.snowCover * 0.62).toFixed(2)})`;
+          ctx.fillStyle = `rgba(248, 250, 253, ${(wv.snowCover * 0.58).toFixed(2)})`;
           ctx.beginPath();
-          ctx.moveTo(c.x + swayX, c.y - c.r * 1.42 + swayY);
-          ctx.lineTo(c.x - c.r * 0.46, c.y - c.r * 0.48 + swayY * 0.4);
-          ctx.lineTo(c.x + c.r * 0.46, c.y - c.r * 0.48 + swayY * 0.4);
-          ctx.closePath(); ctx.fill();
+          ctx.ellipse(c.x + swayX, c.y - c.r * 0.72 + swayY, c.r * 0.30, c.r * 0.18, 0, 0, Math.PI * 2);
+          ctx.ellipse(c.x + swayX * 0.75, c.y - c.r * 0.24 + swayY * 0.6, c.r * 0.44, c.r * 0.16, 0, 0, Math.PI * 2);
+          ctx.fill();
         }
       } else {
         let rCol = 118, gCol = 160, bCol = 118, aCol = 0.28;
@@ -1812,16 +2156,50 @@ window.LGZ = window.LGZ || {};
       }
     }
 
-    // 2) Subtle Wildlife Herds
+    // 2) Subtle Wildlife Herds & Mountain-Hugging Slow Mist Wisps (below roads/nodes so labels stay crisp)
     ctx.fillStyle = 'rgba(118, 96, 68, 0.50)';
     for (const h of state.herds) {
       for (const mb of h.members) { ctx.beginPath(); ctx.arc(h.x + mb.ox, h.y + mb.oy, 1.8, 0, Math.PI * 2); ctx.fill(); }
     }
+    if (state.mountainMists && state.mountainMists.length) {
+      for (const mm of state.mountainMists) {
+        const driftX = Math.sin(tSec * mm.speed + mm.phase) * 26;
+        const driftY = Math.cos(tSec * mm.speed * 0.7 + mm.phase) * 9;
+        const baseA = Math.min(0.30, mm.alpha * (0.78 + Math.sin(tSec * 0.35 + mm.phase) * 0.22) * (1 + wv.rainAlpha * 0.25));
+        ctx.save();
+        ctx.translate(mm.homeX + driftX, mm.homeY + driftY);
+        ctx.rotate(mm.rot);
+        const puffs = [
+          [0, 0, mm.rx, mm.ry, baseA],
+          [mm.rx * 0.34, mm.ry * 0.22, mm.rx * 0.62, mm.ry * 0.68, baseA * 0.68],
+          [-mm.rx * 0.28, -mm.ry * 0.16, mm.rx * 0.52, mm.ry * 0.58, baseA * 0.55]
+        ];
+        for (const [ox, oy, prx, pry, pa] of puffs) {
+          ctx.save();
+          ctx.translate(ox, oy);
+          ctx.scale(1, pry / prx);
+          const mg = ctx.createRadialGradient(0, 0, prx * 0.08, 0, 0, prx);
+          mg.addColorStop(0, `rgba(248, 246, 240, ${pa.toFixed(3)})`);
+          mg.addColorStop(0.56, `rgba(248, 246, 240, ${(pa * 0.40).toFixed(3)})`);
+          mg.addColorStop(1, 'rgba(248, 246, 240, 0)');
+          ctx.fillStyle = mg;
+          ctx.beginPath(); ctx.arc(0, 0, prx, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+    }
 
     const visMap = state.nodes.map(n => getNodeVisibility(n));
 
-    // 3) Soft Territory Halo (or Faction Lens Watercolor Voronoi Wash)
+    // 3) Soft Rice-Paper Wash on Non-Terrain Lenses + Territory / Thematic Overlay
     const lens = state.mapLens || 'terrain';
+    if (lens !== 'terrain') {
+      ctx.save();
+      ctx.fillStyle = 'rgba(244, 238, 224, 0.42)';
+      ctx.fillRect(0, 0, state.worldW, state.worldH);
+      ctx.restore();
+    }
     if (lens === 'faction') {
       const fOv = ensureFactionOverlay(state, visMap);
       if (fOv) ctx.drawImage(fOv, 0, 0);
@@ -1833,7 +2211,7 @@ window.LGZ = window.LGZ || {};
         const grad = ctx.createRadialGradient(n.x, n.y, 12, n.x, n.y, rad);
         if (lens === 'agri' && n.level > 0 && visMap[n.id] === 'clear') {
           const fLvl = (n.buildings.find(b => b.type === 'farm') || { level: 0 }).level;
-          const aAlpha = (0.12 + fLvl * 0.08 + (n.isFamous && n.famousType === 'agri' ? 0.14 : 0)).toFixed(2);
+          const aAlpha = (0.16 + fLvl * 0.09 + (n.isFamous && n.famousType === 'agri' ? 0.14 : 0)).toFixed(2);
           grad.addColorStop(0, fLvl >= 2 || n.famousType === 'agri' ? `rgba(212, 168, 56, ${aAlpha})` : `rgba(88, 152, 84, ${aAlpha})`);
           grad.addColorStop(1, 'rgba(0,0,0,0)');
         } else {
@@ -1844,7 +2222,7 @@ window.LGZ = window.LGZ || {};
       }
     }
 
-    // 3b) Military Lens: Pass Supply-Line Links (關隘糧道連線)
+    // 3b) Military Lens: Pass Supply-Line Links (關隘糧道連線 — 貼合真實蜿蜒官道)
     if (lens === 'mil') {
       for (const n of state.nodes) {
         if (!n.isPass || visMap[n.id] !== 'clear') continue;
@@ -1852,12 +2230,7 @@ window.LGZ = window.LGZ || {};
           const nb = state.nodes[nbId];
           if (!nb || nb.level <= 0 || state.battles[nb.id]) continue;
           if (nb.ownerId === n.ownerId || nb.ownerId === -2) {
-            ctx.save();
-            ctx.strokeStyle = 'rgba(43, 124, 133, 0.72)';
-            ctx.lineWidth = 2.6;
-            ctx.setLineDash([6, 4]);
-            ctx.beginPath(); ctx.moveTo(n.x, n.y); ctx.lineTo(nb.x, nb.y); ctx.stroke();
-            ctx.restore();
+            drawPolylinePath(ctx, state, [n.id, nb.id], 'rgba(43, 124, 133, 0.84)', 3.4, [7, 4]);
           }
         }
       }
@@ -1876,13 +2249,14 @@ window.LGZ = window.LGZ || {};
 
       const p0 = pts[startIdx], p1 = pts[endIdx];
       const grad = ctx.createLinearGradient(p0.x, p0.y, p1.x, p1.y);
+      const isTradeRoad = e.style !== 'sea' && lens === 'trade' && a.level > 0 && b.level > 0 && ((visMap[a.id] === 'clear' && a.buildings.some(x => x.type === 'market')) || (visMap[b.id] === 'clear' && b.buildings.some(x => x.type === 'market')));
       if (e.style === 'sea') {
         const col = isSel ? 'rgba(186, 134, 52,' : 'rgba(66, 112, 132,';
         grad.addColorStop(0, col + '0)'); grad.addColorStop(0.15, col + (isSel ? '0.82)' : '0.48)'));
         grad.addColorStop(0.85, col + (isSel ? '0.82)' : '0.48)')); grad.addColorStop(1, col + '0)');
-      } else if (lens === 'trade' && a.level > 0 && b.level > 0 && ((visMap[a.id] === 'clear' && a.buildings.some(x => x.type === 'market')) || (visMap[b.id] === 'clear' && b.buildings.some(x => x.type === 'market')))) {
-        grad.addColorStop(0, 'rgba(196, 142, 42, 0)'); grad.addColorStop(0.15, 'rgba(196, 142, 42, 0.78)');
-        grad.addColorStop(0.85, 'rgba(196, 142, 42, 0.78)'); grad.addColorStop(1, 'rgba(196, 142, 42, 0)');
+      } else if (isTradeRoad) {
+        grad.addColorStop(0, 'rgba(196, 142, 42, 0)'); grad.addColorStop(0.15, 'rgba(196, 142, 42, 0.88)');
+        grad.addColorStop(0.85, 'rgba(196, 142, 42, 0.88)'); grad.addColorStop(1, 'rgba(196, 142, 42, 0)');
       } else if (isSel) {
         grad.addColorStop(0, 'rgba(176, 62, 48, 0)'); grad.addColorStop(0.14, 'rgba(176, 62, 48, 0.78)');
         grad.addColorStop(0.86, 'rgba(176, 62, 48, 0.78)'); grad.addColorStop(1, 'rgba(176, 62, 48, 0)');
@@ -1899,7 +2273,8 @@ window.LGZ = window.LGZ || {};
       ctx.moveTo(pts[startIdx].x, pts[startIdx].y);
       for (let i = startIdx + 1; i <= endIdx; i++) ctx.lineTo(pts[i].x, pts[i].y);
       ctx.strokeStyle = grad; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      if (e.style === 'sea') { ctx.lineWidth = isSel ? 2.1 : 1.5; ctx.setLineDash([4, 7]); }
+      if (isTradeRoad) { ctx.lineWidth = 3.1; ctx.setLineDash([]); }
+      else if (e.style === 'sea') { ctx.lineWidth = isSel ? 2.1 : 1.5; ctx.setLineDash([4, 7]); }
       else if (e.style === 'trail') { ctx.lineWidth = isSel ? 1.9 : 1.25; ctx.setLineDash([3, 6]); }
       else if (e.style === 'mountain') { ctx.lineWidth = isSel ? 2.2 : 1.5; ctx.setLineDash([6, 4]); }
       else { ctx.lineWidth = isSel ? 2.4 : 1.75; ctx.setLineDash([12, 5]); }
@@ -2008,32 +2383,83 @@ window.LGZ = window.LGZ || {};
         }
       } else {
         drawArchitecturalCity(ctx, state, n, alpha, tSec);
-        if (vis === 'clear') {
-          if (lens === 'pop') {
+        if (vis === 'clear' && n.level > 0) {
+          const drawLensPill = (txt, fg, bd, bg) => {
+            ctx.save();
+            ctx.font = '700 9.5px "Noto Serif TC", serif';
+            const pw = ctx.measureText(txt).width + 11;
+            const py = n.y - 31;
+            ctx.fillStyle = bg || 'rgba(253, 250, 244, 0.94)';
+            ctx.beginPath(); ctx.roundRect(n.x - pw * 0.5, py - 8, pw, 15, 7.5); ctx.fill();
+            ctx.strokeStyle = bd || 'rgba(120, 106, 86, 0.45)';
+            ctx.lineWidth = 1.1; ctx.stroke();
+            ctx.fillStyle = fg || '#2b241c';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(txt, n.x, py - 0.2);
+            ctx.restore();
+          };
+          if (lens === 'agri') {
+            const fLvl = (n.buildings.find(b => b.type === 'farm') || { level: 0 }).level;
+            const yld = LGZ.Economy.getCityYields ? LGZ.Economy.getCityYields(state, n) : { grainPerMonth: 0 };
+            const netG = Math.round(yld.grainPerMonth || 0);
+            const warn = netG < 0 || (n.famineDays && n.famineDays > 0);
+            drawLensPill(
+              `農${fLvl} · ${netG >= 0 ? '+' : ''}${netG}`,
+              warn ? '#9c241b' : '#2a6b42',
+              warn ? 'rgba(184, 60, 48, 0.72)' : 'rgba(66, 138, 78, 0.58)',
+              warn ? 'rgba(255, 242, 240, 0.95)' : 'rgba(252, 250, 244, 0.94)'
+            );
+          } else if (lens === 'pop') {
             const cap = LGZ.Economy.getCityPopCap(state, n) || 1000;
             const pct = Math.max(0.05, Math.min(1, n.pop / cap));
+            const pctInt = Math.round(pct * 100);
             const lowPop = n.pop <= LGZ.LEGION_RULES.popSafeFloor + 40;
             ctx.save();
-            ctx.strokeStyle = 'rgba(120, 106, 86, 0.18)'; ctx.lineWidth = 3.2;
+            ctx.strokeStyle = 'rgba(120, 106, 86, 0.22)'; ctx.lineWidth = 4.0;
             ctx.beginPath(); ctx.arc(n.x, n.y - 2, 25, 0, Math.PI * 2); ctx.stroke();
-            ctx.strokeStyle = lowPop ? 'rgba(184, 60, 48, 0.88)' : 'rgba(47, 125, 91, 0.85)';
+            ctx.strokeStyle = lowPop ? 'rgba(184, 60, 48, 0.90)' : 'rgba(47, 125, 91, 0.88)';
             ctx.beginPath(); ctx.arc(n.x, n.y - 2, 25, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * pct); ctx.stroke();
             ctx.restore();
+            const popStr = n.pop >= 1000 ? `${(n.pop / 1000).toFixed(1)}k` : `${Math.round(n.pop)}`;
+            drawLensPill(
+              `${popStr} · ${pctInt}%`,
+              lowPop ? '#9c241b' : '#256b50',
+              lowPop ? 'rgba(184, 60, 48, 0.72)' : 'rgba(47, 125, 91, 0.62)',
+              lowPop ? 'rgba(255, 242, 240, 0.95)' : 'rgba(252, 250, 244, 0.94)'
+            );
           } else if (lens === 'trade') {
             const mLvl = (n.buildings.find(b => b.type === 'market') || { level: 0 }).level;
+            const yld = LGZ.Economy.getCityYields ? LGZ.Economy.getCityYields(state, n) : { goldPerMonth: 0 };
+            const gOut = Math.round(yld.goldPerMonth || 0);
             if (mLvl > 0 || (n.isFamous && n.famousType === 'trade')) {
               ctx.save();
-              ctx.strokeStyle = 'rgba(196, 142, 42, 0.72)'; ctx.lineWidth = 2.0;
+              ctx.strokeStyle = 'rgba(196, 142, 42, 0.82)'; ctx.lineWidth = 2.4;
               ctx.beginPath(); ctx.arc(n.x, n.y - 2, 23 + mLvl * 2, 0, Math.PI * 2); ctx.stroke();
               ctx.restore();
             }
+            drawLensPill(
+              `市${mLvl} · +${gOut}`,
+              '#855810',
+              mLvl > 0 ? 'rgba(196, 142, 42, 0.78)' : 'rgba(148, 126, 86, 0.42)',
+              'rgba(254, 250, 240, 0.94)'
+            );
           } else if (lens === 'mil') {
             const dLvl = (n.buildings.find(b => b.type === 'defense') || { level: 0 }).level;
+            const defPow = Math.round(LGZ.Military.getCityGarrisonPower ? LGZ.Military.getCityGarrisonPower(n, state) : 0);
+            const garLegs = state.legions.filter(l => !l.disbanded && l.targetNodeId === null && l.nodeId === n.id);
+            const garTroops = garLegs.reduce((sum, l) => sum + LGZ.Military.totalTroops(l.troops), 0);
+            const trStr = garTroops > 0 ? (garTroops >= 1000 ? `${(garTroops / 1000).toFixed(1)}k兵` : `${garTroops}兵`) : '空城';
             ctx.save();
-            ctx.strokeStyle = n.isPass ? 'rgba(44, 102, 148, 0.88)' : 'rgba(168, 56, 46, 0.55)';
-            ctx.lineWidth = 2.0 + dLvl * 0.5;
+            ctx.strokeStyle = n.isPass ? 'rgba(44, 102, 148, 0.90)' : 'rgba(168, 56, 46, 0.65)';
+            ctx.lineWidth = 2.4 + dLvl * 0.5;
             ctx.beginPath(); ctx.arc(n.x, n.y - 2, 24, 0, Math.PI * 2); ctx.stroke();
             ctx.restore();
+            drawLensPill(
+              `防${defPow} · ${trStr}`,
+              garTroops === 0 ? '#8c3b2e' : (n.isPass ? '#245880' : '#7a251c'),
+              n.isPass ? 'rgba(44, 102, 148, 0.72)' : 'rgba(168, 56, 46, 0.58)',
+              garTroops === 0 ? 'rgba(255, 245, 242, 0.94)' : 'rgba(252, 250, 245, 0.94)'
+            );
           }
         }
       }
@@ -2488,15 +2914,33 @@ window.LGZ = window.LGZ || {};
       pg.addColorStop(1, `rgba(44, 96, 86, ${(0.28 * wv.plagueAlpha).toFixed(3)})`);
       ctx.fillStyle = pg;
       ctx.fillRect(0, 0, vw, vh);
-      for (let i = 0; i < 20; i++) {
-        const mx = ((i * 263 + tSec * (16 + (i % 3) * 6)) % (vw + 220)) - 110;
-        const my = ((i * 179 + Math.sin(tSec * 0.5 + i) * 32) % vh);
-        const mr = 78 + (i % 4) * 28;
-        const mg = ctx.createRadialGradient(mx, my, 10, mx, my, mr);
-        mg.addColorStop(0, `rgba(76, 138, 120, ${(0.19 * wv.plagueAlpha).toFixed(3)})`);
-        mg.addColorStop(1, 'rgba(76, 138, 120, 0)');
-        ctx.fillStyle = mg;
-        ctx.beginPath(); ctx.ellipse(mx, my, mr * 1.55, mr * 0.76, 0, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 16; i++) {
+        const mx = ((i * 263 + tSec * (16 + (i % 3) * 6)) % (vw + 240)) - 120;
+        const my = ((i * 179 + Math.sin(tSec * 0.45 + i * 1.3) * 34) % vh);
+        const mr = 72 + (i % 4) * 26;
+        const tilt = ((i % 5) - 2) * 0.14 + Math.sin(tSec * 0.25 + i) * 0.06;
+        const baseA = 0.16 * wv.plagueAlpha;
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.rotate(tilt);
+        const lobes = [
+          [0, 0, mr * 1.15, mr * 0.62, baseA],
+          [-mr * 0.48, mr * 0.16, mr * 0.78, mr * 0.48, baseA * 0.78],
+          [mr * 0.52, -mr * 0.14, mr * 0.72, mr * 0.46, baseA * 0.72]
+        ];
+        for (const [ox, oy, rx, ry, la] of lobes) {
+          ctx.save();
+          ctx.translate(ox, oy);
+          ctx.scale(1, ry / rx);
+          const mg = ctx.createRadialGradient(0, 0, rx * 0.08, 0, 0, rx);
+          mg.addColorStop(0, `rgba(76, 138, 120, ${la.toFixed(3)})`);
+          mg.addColorStop(0.55, `rgba(76, 138, 120, ${(la * 0.42).toFixed(3)})`);
+          mg.addColorStop(1, 'rgba(76, 138, 120, 0)');
+          ctx.fillStyle = mg;
+          ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
       }
       ctx.restore();
     }

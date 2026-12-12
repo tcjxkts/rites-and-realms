@@ -12,6 +12,11 @@ LGZ.Sound = {
   ambientOn: true,
   volume: 0.75,
   musicTimer: null,
+  loopGen: 0,
+  bgPaused: false,
+  _lastWakeWall: 0,
+  _lastWakeCtxTime: -1,
+  _zombieStrikes: 0,
   wakeBound: false,
   layers: { qin: true, flute: true, bells: true, drums: true },
   mood: 'tense',      // 'peace' | 'tense' | 'chaos' | 'summit'
@@ -80,6 +85,121 @@ LGZ.Sound = {
     bells: [0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0, -1, -1, -1]
   },
 
+  stopMusicLoop() {
+    if (this.musicTimer) {
+      clearTimeout(this.musicTimer);
+      this.musicTimer = null;
+    }
+    this.loopGen++;
+  },
+
+  rebuildContext() {
+    this.stopMusicLoop();
+    if (this.ambientSrc) {
+      try { this.ambientSrc.stop(); } catch (e) {}
+      try { this.ambientSrc.disconnect(); } catch (e) {}
+    }
+    if (this.ctx) {
+      try { this.ctx.onstatechange = null; } catch (e) {}
+      try { if (this.ctx.state !== 'closed') this.ctx.close(); } catch (e) {}
+    }
+    this.ctx = null;
+    this.masterGain = null;
+    this.compressor = null;
+    this.ambientSrc = null;
+    this.ambientFilter = null;
+    this.ambientGain = null;
+    this._lastWakeCtxTime = -1;
+    this._zombieStrikes = 0;
+    return this.ensure();
+  },
+
+  suspendForBackground() {
+    this.bgPaused = true;
+    this.stopMusicLoop();
+    if (this.ctx && this.masterGain) {
+      try {
+        const now = this.ctx.currentTime;
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setTargetAtTime(0, now, 0.03);
+      } catch (e) {}
+    }
+    if (this.ctx && this.ctx.state === 'running') {
+      try { const p = this.ctx.suspend(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+    }
+  },
+
+  resumeFromBackground(isUserGesture) {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    this.bgPaused = false;
+    if (this.muted) return;
+
+    if (this.ctx) {
+      if (this.ctx.state === 'closed') {
+        this.rebuildContext();
+      } else if (isUserGesture && this.ctx.state === 'running') {
+        const nowWall = Date.now();
+        const ct = this.ctx.currentTime;
+        if (this._lastWakeWall > 0 && nowWall - this._lastWakeWall > 450 && Math.abs(ct - this._lastWakeCtxTime) < 0.001) {
+          this._zombieStrikes++;
+        } else {
+          this._zombieStrikes = 0;
+        }
+        this._lastWakeWall = nowWall;
+        this._lastWakeCtxTime = ct;
+        if (this._zombieStrikes >= 2) {
+          this.rebuildContext();
+        }
+      }
+    }
+
+    if (!this.ctx && (this.musicOn || this.ambientOn)) this.ensure();
+    if (!this.ctx) return;
+
+    const finalizeWake = () => {
+      if (this.bgPaused || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+      if (this.ctx && this.masterGain) {
+        try {
+          const now = this.ctx.currentTime;
+          const targetVol = this.muted ? 0 : this.volume;
+          this.masterGain.gain.cancelScheduledValues(now);
+          this.masterGain.gain.setTargetAtTime(targetVol, now, 0.08);
+        } catch (e) {}
+      }
+      this.updateAmbientBed();
+      if (this.musicOn && !this.musicTimer) this.startMusic();
+    };
+
+    if (this.ctx.state !== 'running') {
+      const prevState = this.ctx.state;
+      try {
+        const p = this.ctx.resume();
+        if (p && p.then) {
+          p.then(() => {
+            if (this.ctx && this.ctx.state !== 'running' && isUserGesture && prevState === 'interrupted') {
+              this.rebuildContext();
+            }
+            finalizeWake();
+          }).catch(() => {
+            if (isUserGesture) {
+              this.rebuildContext();
+              finalizeWake();
+            }
+          });
+        } else {
+          finalizeWake();
+        }
+      } catch (e) {
+        if (isUserGesture) {
+          this.rebuildContext();
+          finalizeWake();
+        }
+      }
+    } else {
+      finalizeWake();
+    }
+  },
+
   ensure() {
     if (this.ctx && this.ctx.state === 'closed') {
       this.ctx = null;
@@ -101,11 +221,12 @@ LGZ.Sound = {
         this.compressor.release.value = 0.18;
 
         this.masterGain = this.ctx.createGain();
-        this.masterGain.gain.value = this.muted ? 0 : this.volume;
+        this.masterGain.gain.value = (this.muted || this.bgPaused) ? 0 : this.volume;
         this.masterGain.connect(this.compressor);
         this.compressor.connect(this.ctx.destination);
 
         this.ctx.onstatechange = () => {
+          if (this.bgPaused || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
           if (this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') && !this.muted && (this.musicOn || this.ambientOn)) {
             try { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
           }
@@ -113,32 +234,22 @@ LGZ.Sound = {
         this.initAmbientBed();
       }
     }
-    if (this.ctx && this.ctx.state !== 'running') {
+    if (this.ctx && this.ctx.state !== 'running' && !this.bgPaused) {
       try { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
     }
     if (!this.wakeBound) {
       this.wakeBound = true;
-      const wake = () => {
-        if (this.muted) return;
-        if (this.ctx && this.ctx.state === 'closed') {
-          this.ctx = null;
-          this.masterGain = null;
-          this.compressor = null;
-          this.ambientSrc = null;
-          this.ambientFilter = null;
-          this.ambientGain = null;
-        }
-        if (!this.ctx && (this.musicOn || this.ambientOn)) this.ensure();
-        if (this.ctx && this.ctx.state !== 'running') {
-          try { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
-        }
-      };
-      window.addEventListener('pointerdown', wake, { passive: true });
-      window.addEventListener('touchend', wake, { passive: true });
-      window.addEventListener('keydown', wake, { passive: true });
-      window.addEventListener('focus', wake, { passive: true });
+      const onGesture = () => this.resumeFromBackground(true);
+      const onVisible = () => this.resumeFromBackground(false);
+      window.addEventListener('pointerdown', onGesture, { passive: true });
+      window.addEventListener('touchend', onGesture, { passive: true });
+      window.addEventListener('keydown', onGesture, { passive: true });
+      window.addEventListener('focus', onVisible, { passive: true });
+      window.addEventListener('pageshow', onVisible, { passive: true });
+      window.addEventListener('pagehide', () => this.suspendForBackground(), { passive: true });
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') wake();
+        if (document.visibilityState === 'hidden') this.suspendForBackground();
+        else if (document.visibilityState === 'visible') this.resumeFromBackground(false);
       });
     }
     return this.ctx;
@@ -534,11 +645,11 @@ LGZ.Sound = {
   toggleMusic() {
     this.musicOn = !this.musicOn;
     if (this.musicOn) {
+      this.bgPaused = false;
       this.ensure();
       this.startMusic();
-    } else if (this.musicTimer) {
-      clearTimeout(this.musicTimer);
-      this.musicTimer = null;
+    } else {
+      this.stopMusicLoop();
     }
     this.updateAmbientBed();
     return this.musicOn;
@@ -628,10 +739,10 @@ LGZ.Sound = {
     return sc.map(f => f * sMul * this.transposeMul);
   },
 
-  tickStep() {
-    if (!this.musicOn) { this.musicTimer = null; return; }
+  tickStep(gen) {
+    if (!this.musicOn || this.bgPaused || gen !== this.loopGen) return;
     const nextMs = this.getStepMs();
-    this.musicTimer = setTimeout(() => this.tickStep(), nextMs);
+    this.musicTimer = setTimeout(() => this.tickStep(gen), nextMs);
 
     if (this.muted) return;
     const c = this.ensure();
@@ -735,9 +846,10 @@ LGZ.Sound = {
   },
 
   startMusic() {
+    if (!this.musicOn || this.bgPaused || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
     this.ensure();
     if (!this.activeMotif) this.buildPhraseVariation();
-    if (this.musicTimer) return;
-    this.tickStep();
+    this.stopMusicLoop();
+    this.tickStep(this.loopGen);
   }
 };

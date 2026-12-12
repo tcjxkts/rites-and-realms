@@ -1,5 +1,5 @@
 /* ==========================================================================
-   《列國輿圖》v1.5.5 Mobile, iPad & iOS PWA Adaptation
+   《列國輿圖》v1.5.6 Mobile, iPad & iOS PWA Adaptation
    - Top HUD Scheme 2: full-width status-bar header (#island-ritual) blended
      into iOS safe-top + standalone floating rice-paper resource pill (#island-res)
    - Live event feed (#event-feed) redesigned as centered wide iOS notification
@@ -213,16 +213,13 @@ html, body {
     pointer-events: none;
   }
 
-  #top-bar #island-ritual,
-  #top-bar #island-res {
+  #top-bar #island-ritual {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 1fr);
     align-items: center;
     padding: 0;
     gap: 0;
     pointer-events: auto;
-  }
-  #top-bar #island-ritual {
     order: 1;
     width: 100%;
     min-height: 28px;
@@ -235,23 +232,35 @@ html, body {
   }
   #top-bar #island-res {
     order: 2;
-    width: min(344px, calc(100vw - 24px));
-    min-height: 30px;
-    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: space-evenly;
+    width: min(364px, calc(100vw - 18px));
+    min-height: 32px;
+    height: 32px;
+    padding: 0 6px;
+    gap: 2px;
     margin-top: 0;
     border-radius: 999px;
     border: 1px solid rgba(120, 106, 86, 0.22);
     background: rgba(253, 250, 245, 0.94);
     box-shadow: 0 4px 14px rgba(42, 36, 28, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+    pointer-events: auto;
   }
 
-  /* Hide flex dividers and draw pixel-aligned vertical dividers on columns 1 & 3 */
-  #island-ritual .island-sep,
-  #island-res .island-sep {
+  /* Hide ritual dividers; keep sleek subtle dividers inside flexible resource pill */
+  #island-ritual .island-sep {
     display: none;
   }
-  #island-ritual > div,
-  #island-res > .res-pill {
+  #island-res .island-sep {
+    display: block;
+    width: 1px;
+    height: 14px;
+    margin: 0 1px;
+    background: rgba(120, 106, 86, 0.18);
+    flex-shrink: 0;
+  }
+  #island-ritual > div {
     width: 100%;
     height: 100%;
     padding: 0 4px;
@@ -261,12 +270,20 @@ html, body {
     min-width: 0;
     box-sizing: border-box;
   }
-  #btn-pillar-info,
-  #pill-pop {
+  #island-res > .res-pill {
+    flex: 0 1 auto;
+    height: 100%;
+    padding: 0 5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  #btn-pillar-info {
     border-right: 1px solid rgba(120, 106, 86, 0.16);
   }
-  #pill-rep,
-  #pill-gold {
+  #pill-rep {
     border-left: 1px solid rgba(120, 106, 86, 0.16);
   }
 
@@ -276,7 +293,23 @@ html, body {
     gap: 3px;
     white-space: nowrap;
   }
-  #top-bar .res-pill .sub { display: none; }
+  #top-bar .res-pill .val {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  #top-bar .res-pill .sub {
+    display: inline;
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.2px;
+  }
+  .sacrificial-head,
+  .summit-verdict-head {
+    gap: 4px 6px;
+  }
+  .summit-verdict-badges {
+    gap: 3px;
+  }
   #top-bar .pillar-dormant { gap: 4px; white-space: nowrap; }
   #top-bar .pillar-dormant span { font-size: 10px; }
   #top-bar .pillar-bar { width: 26px; height: 5px; }

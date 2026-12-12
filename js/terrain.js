@@ -123,11 +123,12 @@ window.LGZ = window.LGZ || {};
 
     if (isSeaLane) {
       const side = ((a.id * 17 + b.id * 23) % 2 === 0 ? 1 : -1);
+      const asym = ((a.id * 13 + b.id * 7) % 2 === 0 ? 1 : -1);
       const bow = Math.min(72, dist * 0.22) * side;
       const pts = [];
-      for (let s = 0; s <= 14; s++) {
-        const t = s / 14;
-        const arc = Math.sin(t * Math.PI) * bow;
+      for (let s = 0; s <= 16; s++) {
+        const t = s / 16;
+        const arc = Math.sin(t * Math.PI) * bow + Math.sin(t * Math.PI * 2) * bow * 0.15 * asym;
         pts.push({ x: a.x + dx * t + nx * arc, y: a.y + dy * t + ny * arc });
       }
       return { pts, style: 'sea' };
@@ -201,7 +202,19 @@ window.LGZ = window.LGZ || {};
       const simplified = [raw[0]];
       for (let i = 1; i < raw.length - 1; i += 2) simplified.push(raw[i]);
       simplified.push(raw[raw.length - 1]);
-      const smoothed = smoothPolyline(simplified, 2);
+      // Gentle deterministic lateral sway so flat-plain A* diagonals don't look ruler-straight
+      const rPhase = ((a.id * 41 + b.id * 29) % 31) * 0.21;
+      const perturbed = simplified.map((pt, idx) => {
+        if (idx === 0 || idx === simplified.length - 1) return pt;
+        const t = idx / (simplified.length - 1);
+        const env = Math.sin(t * Math.PI);
+        const sway = (Math.sin(t * Math.PI * 2 + rPhase) * 7.5 + Math.cos(t * Math.PI * 3.4 - rPhase) * 3.5) * env * biasSign;
+        const sx = pt.x + nx * sway, sy = pt.y + ny * sway;
+        const sh = sampleField(state, state.heightGrid, sx, sy);
+        if (sh >= T.seaLevel + 0.012 && sh < T.mountainLevel) return { x: sx, y: sy };
+        return pt;
+      });
+      const smoothed = smoothPolyline(perturbed, 2);
       const midH = sampleField(state, state.heightGrid, smoothed[Math.floor(smoothed.length / 2)].x, smoothed[Math.floor(smoothed.length / 2)].y);
       return { pts: smoothed, style: midH > 0.56 ? 'mountain' : ((a.level < 0 || b.level < 0) ? 'trail' : 'imperial') };
     }
@@ -394,8 +407,9 @@ window.LGZ = window.LGZ || {};
             const key = ny * gw + nx;
             if (visited.has(key)) continue;
             const nh = hGrid[key];
-            // Subtle meander perturbation in gentle lowlands so rivers weave naturally instead of straight diagonals
-            const meanderBias = (bestH < 0.56) ? (rng() - 0.5) * 0.008 : 0;
+            // Continuous organic meander bias across all elevations (stronger on plains, subtle on mountain streams)
+            const flatFactor = Math.max(0.24, Math.min(1.0, (0.88 - bestH) / 0.46));
+            const meanderBias = (rng() - 0.5) * 0.0115 * flatFactor;
             if (nh + meanderBias < bestH) { bestH = nh; bestX = nx; bestY = ny; }
           }
         }
@@ -421,15 +435,20 @@ window.LGZ = window.LGZ || {};
         rawPath.push({ x: nextX, y: nextY, w: nextW, h: bestH });
       }
       if (rawPath.length >= 14) {
-        // Apply gentle perpendicular meander sway on interior lowland nodes before Chaikin smoothing
-        const phase = rng() * Math.PI * 2;
-        const freq = 0.34 + rng() * 0.22;
+        // Multi-frequency organic perpendicular meander across ALL elevations (smoothly scaled by height)
+        const phase1 = rng() * Math.PI * 2;
+        const phase2 = rng() * Math.PI * 2;
+        const freq1 = 0.28 + rng() * 0.18;
+        const freq2 = 0.62 + rng() * 0.26;
         const swayed = rawPath.map((pt, idx) => {
-          if (idx <= 1 || idx >= rawPath.length - 2 || pt.h >= 0.62) return pt;
+          if (idx <= 0 || idx >= rawPath.length - 1) return pt;
           const prev = rawPath[idx - 1], next = rawPath[idx + 1];
           const dx = next.x - prev.x, dy = next.y - prev.y;
           const len = Math.hypot(dx, dy) || 1;
-          const amp = Math.min(12, (0.62 - pt.h) * 34) * Math.sin(idx * freq + phase);
+          const edgeTaper = Math.sin((idx / (rawPath.length - 1)) * Math.PI);
+          const elevScale = Math.min(14.5, 4.6 + Math.max(0, 0.78 - pt.h) * 24);
+          const wave = Math.sin(idx * freq1 + phase1) * 0.72 + Math.sin(idx * freq2 + phase2) * 0.28;
+          const amp = elevScale * (0.35 + 0.65 * edgeTaper) * wave;
           const sx = pt.x + (-dy / len) * amp;
           const sy = pt.y + (dx / len) * amp;
           const sh = sampleField(state, hGrid, sx, sy);
@@ -453,6 +472,50 @@ window.LGZ = window.LGZ || {};
       }
     }
     state.rivers = rivers;
+
+    // Fine Organic Tributaries (1-2 per major river, merging naturally into mid-course)
+    const tributaries = [];
+    for (const rv of rivers) {
+      if (rv.length < 28) continue;
+      const tribGoal = rv.length > 52 ? 2 : 1;
+      let added = 0;
+      for (let attempt = 0; attempt < 16 && added < tribGoal; attempt++) {
+        const tIdx = Math.floor(rv.length * (0.24 + rng() * 0.44));
+        const joinPt = rv[tIdx];
+        if (!joinPt || joinPt.h < T.seaLevel + 0.03) continue;
+        const prev = rv[Math.max(0, tIdx - 2)], next = rv[Math.min(rv.length - 1, tIdx + 2)];
+        const fdx = next.x - prev.x, fdy = next.y - prev.y;
+        const flen = Math.hypot(fdx, fdy) || 1;
+        const side = (attempt % 2 === 0 ? 1 : -1);
+        const ux = (-fdy / flen) * side * 0.85 - (fdx / flen) * 0.52;
+        const uy = (fdx / flen) * side * 0.85 - (fdy / flen) * 0.52;
+        const dist = 75 + rng() * 75;
+        const sx = joinPt.x + ux * dist, sy = joinPt.y + uy * dist;
+        if (sx < 110 || sx > state.worldW - 110 || sy < 110 || sy > state.worldH - 110) continue;
+        const sh = sampleField(state, hGrid, sx, sy);
+        if (sh < joinPt.h + 0.015 || sh < T.seaLevel + 0.05) continue;
+        const steps = 8;
+        const rawTrib = [];
+        const tPhase = rng() * Math.PI * 2;
+        const pnx = -uy, pny = ux;
+        let valid = true;
+        for (let s = 0; s <= steps; s++) {
+          const u = s / steps;
+          const env = Math.sin(u * Math.PI);
+          const sway = Math.sin(u * Math.PI * 2.2 + tPhase) * 11 * env;
+          const px = sx + (joinPt.x - sx) * u + pnx * sway;
+          const py = sy + (joinPt.y - sy) * u + pny * sway;
+          const ph = sampleField(state, hGrid, px, py);
+          if (ph < T.seaLevel + 0.008) { valid = false; break; }
+          rawTrib.push({ x: px, y: py, w: 0.9 + u * Math.min(2.1, joinPt.w * 0.45), h: ph });
+        }
+        if (!valid) continue;
+        const smoothTrib = smoothRiverPath(rawTrib, 2);
+        tributaries.push(smoothTrib);
+        added++;
+      }
+    }
+    state.tributaries = tributaries;
   }
 
   function lerpRGB(c1, c2, t) {
@@ -636,32 +699,100 @@ window.LGZ = window.LGZ || {};
     }
     ctx.restore();
 
-    // 2) Mountain Streams & Rivers (with Coastline Mouth Fade & Ocean Clipping)
-    for (const rv of state.rivers) {
-      if (rv.length < 3) continue;
-      const hasMouth = !!rv[rv.length - 1].isMouth;
+    // 2) Smooth Continuous Mountain Streams, Rivers, Tributaries & Estuary Wetland Wash
+    const strokeSmoothWaterPath = (pts, startIdx, endIdx, lineWidth, strokeStyle) => {
+      if (endIdx <= startIdx) return;
+      ctx.beginPath();
+      ctx.moveTo(pts[startIdx].x, pts[startIdx].y);
+      for (let i = startIdx + 1; i < endIdx; i++) {
+        const xc = (pts[i].x + pts[i + 1].x) * 0.5;
+        const yc = (pts[i].y + pts[i + 1].y) * 0.5;
+        ctx.quadraticCurveTo(pts[i].x, pts[i].y, xc, yc);
+      }
+      ctx.lineTo(pts[endIdx].x, pts[endIdx].y);
+      ctx.strokeStyle = strokeStyle;
+      ctx.lineWidth = lineWidth;
+      ctx.stroke();
+    };
+
+    const drawWaterCourse = (rv, isTrib) => {
+      if (!rv || rv.length < 3) return;
+      const hasMouth = !isTrib && !!rv[rv.length - 1].isMouth;
       ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      for (let i = 0; i < rv.length - 1; i++) {
-        const a = rv[i], b = rv[i + 1];
-        const midH = sampleField(state, hGrid, (a.x + b.x) * 0.5, (a.y + b.y) * 0.5);
-        if (midH < T.seaLevel - 0.004) continue;
-        const distFromEnd = rv.length - 2 - i;
-        const mouthFade = (hasMouth && distFromEnd < 6) ? Math.max(0.18, (distFromEnd + 1) / 6) : 1.0;
-        const mouthFlare = (hasMouth && distFromEnd < 5) ? (1 + (5 - distFromEnd) * 0.09) : 1.0;
-        const w = (a.w + b.w) * 0.42 * mouthFlare;
-        const isStream = a.h >= 0.62;
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
-        ctx.strokeStyle = isStream
-          ? `rgba(225, 244, 248, ${(0.55 * mouthFade).toFixed(3)})`
-          : `rgba(116, 156, 166, ${(0.34 * mouthFade).toFixed(3)})`;
-        ctx.lineWidth = w * 2.1; ctx.stroke();
-        ctx.strokeStyle = isStream
-          ? `rgba(148, 198, 210, ${(0.82 * mouthFade).toFixed(3)})`
-          : `rgba(118, 158, 168, ${(0.72 * mouthFade).toFixed(3)})`;
-        ctx.lineWidth = w; ctx.stroke();
+      if (hasMouth) {
+        const mp = rv[rv.length - 1];
+        const wg = ctx.createRadialGradient(mp.x, mp.y, 2, mp.x, mp.y, 26);
+        wg.addColorStop(0, 'rgba(112, 154, 162, 0.24)');
+        wg.addColorStop(0.55, 'rgba(118, 152, 146, 0.12)');
+        wg.addColorStop(1, 'rgba(118, 152, 146, 0)');
+        ctx.fillStyle = wg;
+        ctx.beginPath(); ctx.arc(mp.x, mp.y, 26, 0, Math.PI * 2); ctx.fill();
+      }
+      const bands = isTrib ? 3 : 6;
+      const maxIdx = rv.length - 1;
+      for (let b = 0; b < bands; b++) {
+        const sIdx = Math.floor((b / bands) * maxIdx);
+        const eIdx = Math.min(maxIdx, Math.ceil(((b + 1) / bands) * maxIdx));
+        if (eIdx <= sIdx) continue;
+        const midPt = rv[Math.floor((sIdx + eIdx) * 0.5)];
+        const fracEnd = (b + 1) / bands;
+        const mouthFade = (hasMouth && b === bands - 1) ? 0.62 : 1.0;
+        const mouthFlare = (hasMouth && b === bands - 1) ? 1.24 : 1.0;
+        const baseW = midPt.w * (isTrib ? 0.68 : 0.84) * mouthFlare;
+        const isStream = midPt.h >= 0.62;
+        const outerAlpha = (isStream ? 0.36 : 0.24) * mouthFade * (isTrib ? 0.78 : 1);
+        const innerAlpha = (isStream ? 0.76 : 0.68) * mouthFade * (isTrib ? 0.82 : 1);
+        strokeSmoothWaterPath(
+          rv, sIdx, eIdx, baseW * 1.95,
+          isStream ? `rgba(220, 240, 246, ${outerAlpha.toFixed(3)})` : `rgba(116, 156, 166, ${outerAlpha.toFixed(3)})`
+        );
+        strokeSmoothWaterPath(
+          rv, sIdx, eIdx, baseW,
+          isStream ? `rgba(146, 196, 208, ${innerAlpha.toFixed(3)})` : `rgba(118, 158, 168, ${innerAlpha.toFixed(3)})`
+        );
+        if (!isTrib && b === 0 && fracEnd < 0.3) {
+          strokeSmoothWaterPath(rv, sIdx, eIdx, Math.max(0.7, baseW * 0.38), 'rgba(242, 250, 252, 0.42)');
+        }
       }
       ctx.restore();
+    };
+
+    if (state.tributaries) {
+      for (const tb of state.tributaries) drawWaterCourse(tb, true);
     }
+    for (const rv of state.rivers) drawWaterCourse(rv, false);
+
+    // 2b) Subtle Mountain Ridge Ink-Wash Texture (水墨山脊皴法)
+    ctx.save();
+    ctx.lineCap = 'round';
+    const ridgeStep = 30;
+    for (let y = 96; y < H - 96; y += ridgeStep) {
+      for (let x = 96; x < W - 96; x += ridgeStep) {
+        const rxP = x + (rng() - 0.5) * 18, ryP = y + (rng() - 0.5) * 18;
+        const h = sampleField(state, hGrid, rxP, ryP);
+        if (h < T.mountainLevel - 0.045) continue;
+        const hL = sampleField(state, hGrid, rxP - 10, ryP);
+        const hR = sampleField(state, hGrid, rxP + 10, ryP);
+        const hU = sampleField(state, hGrid, rxP, ryP - 10);
+        const hD = sampleField(state, hGrid, rxP, ryP + 10);
+        const gx = hR - hL, gy = hD - hU;
+        const slope = Math.hypot(gx, gy);
+        if (slope < 0.012) continue;
+        const ang = Math.atan2(gy, gx) + Math.PI * 0.5 + (rng() - 0.5) * 0.25;
+        const len = 7 + Math.min(11, slope * 130) + rng() * 4;
+        const dx = Math.cos(ang) * len * 0.5, dy = Math.sin(ang) * len * 0.5;
+        const curve = (rng() - 0.5) * 4.2;
+        const nxC = -Math.sin(ang) * curve, nyC = Math.cos(ang) * curve;
+        const inkA = Math.min(0.22, 0.10 + (h - (T.mountainLevel - 0.045)) * 0.45);
+        ctx.strokeStyle = `rgba(74, 70, 62, ${inkA.toFixed(3)})`;
+        ctx.lineWidth = 0.75 + rng() * 0.55;
+        ctx.beginPath();
+        ctx.moveTo(rxP - dx, ryP - dy);
+        ctx.quadraticCurveTo(rxP + nxC, ryP + nyC, rxP + dx, ryP + dy);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
 
     const isNearNodeOrRoad = (x, y, nodePad = 56, roadPad = 18) => {
       for (const n of state.nodes) if (Math.hypot(x - n.x, y - n.y) < nodePad) return true;
@@ -677,7 +808,7 @@ window.LGZ = window.LGZ || {};
       return false;
     };
 
-    // 3) Continuous Hex-Grid Forest Sea
+    // 3) Continuous Hex-Grid Forest Sea (Soft Ink-Wash Pines & Broadleaf Canopies)
     const hexStep = 26, rowStep = hexStep * 0.866;
     for (let y = 90, row = 0; y < H - 90; y += rowStep, row++) {
       const xOff = (row % 2) * (hexStep * 0.5);
@@ -697,12 +828,23 @@ window.LGZ = window.LGZ || {};
         const isPine = isFoothill || (ty < H * 0.42 && rng() < 0.65);
         const r = 6.2 + rng() * 5.2;
         if (isPine) {
-          ctx.fillStyle = 'rgba(66, 98, 76, 0.38)';
-          ctx.beginPath();
-          ctx.moveTo(tx, ty - r * 1.65); ctx.lineTo(tx - r * 0.78, ty + r * 0.45); ctx.lineTo(tx + r * 0.78, ty + r * 0.45);
-          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = 'rgba(54, 82, 64, 0.16)';
+          ctx.beginPath(); ctx.ellipse(tx + 1.5, ty + r * 0.42, r * 0.68, r * 0.28, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(66, 98, 76, 0.34)';
+          const tiers = [
+            [ty + r * 0.15, r * 0.72, r * 0.34],
+            [ty - r * 0.38, r * 0.56, r * 0.30],
+            [ty - r * 0.88, r * 0.36, r * 0.28]
+          ];
+          for (const [cy, rw, rh] of tiers) {
+            ctx.beginPath();
+            ctx.ellipse(tx, cy, rw, rh, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = 'rgba(84, 118, 90, 0.24)';
+          ctx.beginPath(); ctx.arc(tx - r * 0.12, ty - r * 0.62, r * 0.30, 0, Math.PI * 2); ctx.fill();
           if (state.liveCanopies.length < 420 && rng() < 0.14) {
-            state.liveCanopies.push({ x: tx, y: ty - r * 0.4, r: r * 0.85, pine: true, h, ny: ty / H, hueShift: rng(), phase: rng() * 6.28 });
+            state.liveCanopies.push({ x: tx, y: ty - r * 0.35, r: r * 0.85, pine: true, h, ny: ty / H, hueShift: rng(), phase: rng() * 6.28 });
           }
         } else {
           ctx.fillStyle = 'rgba(62, 98, 68, 0.24)';
@@ -805,6 +947,71 @@ window.LGZ = window.LGZ || {};
       else if (bio.key === 'basin') drawReeds(sx, sy);
       else if (bio.key === 'highland' && rng() < 0.45) drawLoessTerrace(sx, sy);
       // Grassland intentionally kept spacious with light breathing room
+    }
+
+    // 4b) Subtle Monochrome Ink-Wash Decorative Villages & Remote Nomad Tents (6-10 total, zero flags/labels, >88px from nodes)
+    const decorSpots = [];
+    const isNearRiver = (x, y, minD, maxD) => {
+      let best = Infinity;
+      for (const rv of state.rivers) {
+        for (let i = 0; i < rv.length; i += 2) {
+          const d = Math.hypot(x - rv[i].x, y - rv[i].y);
+          if (d < best) best = d;
+        }
+      }
+      return best >= minD && best <= maxD;
+    };
+    const drawMonochromeHamlet = (cx, cy) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.fillStyle = 'rgba(78, 70, 58, 0.36)';
+      ctx.strokeStyle = 'rgba(66, 58, 48, 0.40)';
+      ctx.lineWidth = 0.7;
+      const huts = [[-4.5, 1.0, 4.6, 2.8], [2.4, -1.2, 5.2, 3.2], [4.2, 3.2, 3.8, 2.4]];
+      for (const [hx, hy, hw, hh] of huts) {
+        ctx.fillRect(hx - hw * 0.42, hy, hw * 0.84, hh);
+        ctx.beginPath();
+        ctx.moveTo(hx - hw * 0.62, hy + 0.3);
+        ctx.lineTo(hx, hy - hh * 0.85);
+        ctx.lineTo(hx + hw * 0.62, hy + 0.3);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+    const drawMonochromeTents = (cx, cy) => {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.fillStyle = 'rgba(84, 74, 60, 0.34)';
+      ctx.strokeStyle = 'rgba(68, 60, 48, 0.38)';
+      ctx.lineWidth = 0.65;
+      for (const [tx, ty, tr] of [[-3.6, 1.2, 3.4], [3.4, -0.8, 4.0]]) {
+        ctx.beginPath();
+        ctx.arc(tx, ty, tr, Math.PI, Math.PI * 2);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    };
+    let hamletCount = 0, tentCount = 0;
+    for (let triesD = 0; triesD < 650 && (hamletCount < 5 || tentCount < 3); triesD++) {
+      const dx = 150 + rng() * (W - 300), dy = 150 + rng() * (H - 300);
+      const h = sampleField(state, hGrid, dx, dy);
+      if (h < T.seaLevel + 0.025 || h >= 0.58) continue;
+      if (state.nodes.some(n => Math.hypot(dx - n.x, dy - n.y) < 92)) continue;
+      if (decorSpots.some(p => Math.hypot(dx - p.x, dy - p.y) < 190)) continue;
+      const m = sampleField(state, mGrid, dx, dy);
+      const f = sampleField(state, fGrid, dx, dy);
+      const bio = classifyBiome(h, m, f);
+      if (hamletCount < 5 && (bio.key === 'grassland' || bio.key === 'basin') && isNearRiver(dx, dy, 16, 40) && !isNearNodeOrRoad(dx, dy, 92, 16)) {
+        drawMonochromeHamlet(dx, dy);
+        decorSpots.push({ x: dx, y: dy });
+        hamletCount++;
+      } else if (tentCount < 3 && (bio.key === 'desert' || bio.key === 'grassland') && !isNearNodeOrRoad(dx, dy, 96, 30)) {
+        drawMonochromeTents(dx, dy);
+        decorSpots.push({ x: dx, y: dy });
+        tentCount++;
+      }
     }
 
     // 5) Compass Rose

@@ -51,6 +51,9 @@ window.LGZ = window.LGZ || {};
     clouds: [],
     birds: [],
     herds: [],
+    mountainMists: [],
+    coastalWaves: [],
+    fishSchools: [],
     merchants: [],
     playerNationId: 0,
     selectedNodeId: null,
@@ -265,6 +268,87 @@ window.LGZ = window.LGZ || {};
       for (let k = 0; k < cnt; k++) members.push({ ox: (rng() - 0.5) * 18, oy: (rng() - 0.5) * 14 });
       state.herds.push({ x: hx, y: hy, homeX: hx, homeY: hy, ang: rng() * 6.28, speed: 4.5 + rng() * 3, members });
     }
+
+    // Mountain-hugging slow mist wisps
+    state.mountainMists = [];
+    let mTries = 0;
+    while (state.mountainMists.length < 10 && mTries < 420) {
+      mTries++;
+      const mx = 150 + rng() * (W - 300), my = 150 + rng() * (H - 300);
+      const h = Ter.sampleField(state, state.heightGrid, mx, my);
+      if (h < 0.68) continue;
+      if (state.mountainMists.some(mm => Math.hypot(mx - mm.homeX, my - mm.homeY) < 145)) continue;
+      state.mountainMists.push({
+        x: mx, y: my, homeX: mx, homeY: my,
+        rx: 54 + rng() * 52, ry: 15 + rng() * 13,
+        rot: (rng() - 0.5) * 0.55,
+        phase: rng() * 6.28, speed: 0.24 + rng() * 0.20,
+        alpha: 0.16 + rng() * 0.10
+      });
+    }
+
+    // Gentle coastal breathing wave arcs (parallel to local shoreline)
+    state.coastalWaves = [];
+    let wTries = 0;
+    const seaL = LGZ.TOKENS.seaLevel;
+    while (state.coastalWaves.length < 24 && wTries < 900) {
+      wTries++;
+      const wx = 135 + rng() * (W - 270), wy = 135 + rng() * (H - 270);
+      const h = Ter.sampleField(state, state.heightGrid, wx, wy);
+      if (h >= seaL - 0.008 || h < seaL - 0.052) continue;
+      if (state.coastalWaves.some(cw => Math.hypot(wx - cw.x, wy - cw.y) < 76)) continue;
+      const gx = Ter.sampleField(state, state.heightGrid, wx + 12, wy) - Ter.sampleField(state, state.heightGrid, wx - 12, wy);
+      const gy = Ter.sampleField(state, state.heightGrid, wx, wy + 12) - Ter.sampleField(state, state.heightGrid, wx, wy - 12);
+      if (Math.hypot(gx, gy) < 0.004) continue;
+      const shoreAng = Math.atan2(gy, gx) + Math.PI * 0.5;
+      state.coastalWaves.push({
+        x: wx, y: wy, ang: shoreAng, gx, gy,
+        len: 14 + rng() * 14, phase: rng() * 6.28, period: 4.4 + rng() * 2.2
+      });
+    }
+
+    // Sea & Inland Lake Fish Schools
+    state.fishSchools = [];
+    const spawnFishSchool = (fx, fy, isLake) => {
+      const cnt = 4 + Math.floor(rng() * 3);
+      const members = [];
+      for (let k = 0; k < cnt; k++) {
+        members.push({
+          ox: -k * 3.2 + (rng() - 0.5) * 6.5,
+          oy: (rng() - 0.5) * 9.5,
+          size: 2.1 + rng() * 1.25,
+          phase: rng() * 6.28
+        });
+      }
+      state.fishSchools.push({
+        x: fx, y: fy, homeX: fx, homeY: fy,
+        ang: rng() * 6.28,
+        turnRate: (rng() - 0.5) * 0.34,
+        speed: isLake ? (4.8 + rng() * 3.0) : (6.8 + rng() * 4.2),
+        isLake, maxDist: isLake ? 42 : 95, members
+      });
+    };
+    if (state.lakeBasins && state.lakeBasins.length) {
+      for (const lb of state.lakeBasins) {
+        for (let k = 0; k < 2; k++) {
+          const lx = lb.nx * W + (rng() - 0.5) * lb.rx * W * 0.5;
+          const ly = lb.ny * H + (rng() - 0.5) * lb.ry * H * 0.5;
+          if (Ter.sampleField(state, state.heightGrid, lx, ly) < seaL - 0.022) {
+            spawnFishSchool(lx, ly, true);
+          }
+        }
+      }
+    }
+    let fTries = 0;
+    while (state.fishSchools.length < 11 && fTries < 650) {
+      fTries++;
+      const fx = 150 + rng() * (W - 300), fy = 150 + rng() * (H - 300);
+      const h = Ter.sampleField(state, state.heightGrid, fx, fy);
+      if (h >= seaL - 0.032) continue;
+      if (state.fishSchools.some(fs => Math.hypot(fx - fs.homeX, fy - fs.homeY) < 135)) continue;
+      spawnFishSchool(fx, fy, false);
+    }
+
     rebuildMerchants(rng);
   }
 
@@ -1784,12 +1868,15 @@ window.LGZ = window.LGZ || {};
     const valGoldEl = document.getElementById('val-gold');
     valGoldEl.textContent = Math.floor(nat.gold).toLocaleString();
     valGoldEl.classList.toggle('deficit', nat.gold < 0);
+    const isPhoneHud = window.innerWidth <= 768;
     const subGold = document.getElementById('sub-gold');
     if (nat.gold < -100) {
-      subGold.textContent = '欠餉-10%';
+      subGold.textContent = isPhoneHud ? '欠餉' : '欠餉-10%';
       subGold.classList.add('warn');
     } else if (nat.gold < 0) {
-      subGold.textContent = `赤字 ${goldPerMonth >= 0 ? '+' : ''}${goldPerMonth}`;
+      subGold.textContent = isPhoneHud
+        ? `${goldPerMonth >= 0 ? '+' : ''}${goldPerMonth}`
+        : `赤字 ${goldPerMonth >= 0 ? '+' : ''}${goldPerMonth}`;
       subGold.classList.add('warn');
     } else {
       subGold.textContent = `${goldPerMonth >= 0 ? '+' : ''}${goldPerMonth}`;
@@ -6629,18 +6716,18 @@ window.LGZ = window.LGZ || {};
         const sacBox = document.createElement('div');
         sacBox.className = 'sacrificial-box';
         sacBox.innerHTML = `
-          <div style="display:flex;align-items:center;gap:10px;">
+          <div style="display:flex;align-items:flex-start;gap:10px;">
             ${suzTal ? renderPortraitBtn(suzTal, 'suzerain', '#8a5a18', 56) : LGZ.Portraits.renderSvg(suzM.seed, 'suzerain', '#8a5a18', 56)}
             <div style="flex:1;min-width:0;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                <strong style="font-size:14px;color:#7a231b;">賜胙禮成 · ${suzM.title} ${suzM.name}</strong>
-                <span class="ctx-badge">天下禮法 ${sm.ritualDelta >= 0 ? '+' : ''}${sm.ritualDelta}</span>
+              <div class="sacrificial-head">
+                <strong class="sacrificial-title">賜胙禮成 · ${suzM.title} ${suzM.name}</strong>
+                <span class="ctx-badge" style="white-space:nowrap;">天下禮法 ${sm.ritualDelta >= 0 ? '+' : ''}${sm.ritualDelta}</span>
               </div>
-              <div style="font-size:12px;color:var(--ink-primary);line-height:1.6;margin-top:3px;">${fin.line}</div>
+              <div style="font-size:12px;color:var(--ink-primary);line-height:1.6;margin-top:4px;">${fin.line}</div>
             </div>
           </div>
-          <div style="font-size:11.5px;font-weight:700;color:#7a5210;background:rgba(255,255,255,0.65);padding:5px 9px;border-radius:7px;">
-            賜胙恩典：+${fin.blessingGold} 金 · +${fin.blessingGrain} 糧${fin.blessingRep ? ` · 聲譽 +${fin.blessingRep}` : ''} · 使節「${fin.envoyName}」名望 +${fin.envoyRenown}
+          <div style="font-size:11.5px;font-weight:700;color:#7a5210;background:rgba(255,255,255,0.65);padding:5px 9px;border-radius:7px;line-height:1.55;">
+            賜胙恩典：+${fin.blessingGold} 金 · +${fin.blessingGrain} 糧${fin.blessingRep ? ` · <span style="white-space:nowrap;">聲譽 +${fin.blessingRep}</span>` : ''} · 使節「${fin.envoyName}」名望 +${fin.envoyRenown}
           </div>
         `;
         body.appendChild(sacBox);
@@ -6657,18 +6744,24 @@ window.LGZ = window.LGZ || {};
         const isMe = v.nationId === pid;
         row.style.borderColor = isMe ? 'var(--gold)' : '';
         const vNat = state.nations[v.nationId];
-        const champHtml = v.isChampion ? ' <span class="summit-champ-badge">拔得頭籌</span>' : '';
-        const deadHtml = v.diedAtSummit ? ' <span class="summit-death-stamp">卒於殿前</span>' : '';
+        const champHtml = v.isChampion ? '<span class="summit-champ-badge" style="white-space:nowrap;">拔得頭籌</span>' : '';
+        const deadHtml = v.diedAtSummit ? '<span class="summit-death-stamp" style="white-space:nowrap;">卒於殿前</span>' : '';
         row.innerHTML = `
-          <div class="envoy-profile" style="align-items:center;">
+          <div class="envoy-profile" style="align-items:flex-start;">
             ${renderSummitEnvoyPortrait(v.nationId, v.envoyName, v.envoySeed || 101, vNat ? vNat.color.fill : '#777', 42, 'envoy')}
             <div class="envoy-main">
-              <div class="dip-card-head">
-                <strong>${v.nationName} · ${v.envoyName || '使節'}${isMe ? '（我方）' : ''} · ${v.poemTitle}${champHtml}${deadHtml}</strong>
-                <span class="ctx-badge" style="${v.tier === '天子不悅' || v.diedAtSummit ? 'background:var(--cinnabar-soft);color:#8c231a;' : ''}">${v.tier}</span>
+              <div class="summit-verdict-head">
+                <strong class="summit-verdict-title">${v.nationName} · ${v.envoyName || '使節'}${isMe ? '（我方）' : ''} · ${v.poemTitle}</strong>
+                <div class="summit-verdict-badges">
+                  ${champHtml}${deadHtml}
+                  <span class="ctx-badge" style="white-space:nowrap;${v.tier === '天子不悅' || v.diedAtSummit ? 'background:var(--cinnabar-soft);color:#8c231a;' : ''}">${v.tier}</span>
+                </div>
               </div>
-              <div style="font-size:10.5px;color:var(--ink-muted);">獻貢：${v.tributeName || '依禮常貢'} ｜ 議政賜金 +${v.gold} · 賜糧 +${v.grain} · 聲譽 ${v.repDelta >= 0 ? '+' : ''}${v.repDelta}</div>
-              ${v.remark ? `<div style="font-size:11px;color:var(--ink-primary);font-style:italic;">天子評：${v.remark}</div>` : ''}
+              <div class="summit-verdict-meta">
+                <div>獻貢：${v.tributeName || '依禮常貢'}</div>
+                <div>議政賜金 +${v.gold} · 賜糧 +${v.grain} · <span style="white-space:nowrap;">聲譽 ${v.repDelta >= 0 ? '+' : ''}${v.repDelta}</span></div>
+              </div>
+              ${v.remark ? `<div style="font-size:11px;color:var(--ink-primary);font-style:italic;margin-top:3px;line-height:1.5;">天子評：${v.remark}</div>` : ''}
             </div>
           </div>
         `;
@@ -7978,6 +8071,25 @@ window.LGZ = window.LGZ || {};
         h.ang = Math.atan2(h.homeY - h.y, h.homeX - h.x);
       }
     }
+    if (state.fishSchools && state.fishSchools.length) {
+      const seaL = LGZ.TOKENS.seaLevel;
+      for (const fs of state.fishSchools) {
+        fs.ang += (Math.sin(state.visualTime * 0.52 + fs.homeX * 0.02) * 0.42 + fs.turnRate) * simDt;
+        const nx = fs.x + Math.cos(fs.ang) * fs.speed * simDt * 0.55;
+        const ny = fs.y + Math.sin(fs.ang) * fs.speed * simDt * 0.55;
+        const hNext = Ter.sampleField(state, state.heightGrid, nx, ny);
+        const outOfBounds = nx < 125 || nx > W - 125 || ny < 125 || ny > H - 125;
+        if (hNext >= seaL - 0.018 || outOfBounds || Math.hypot(nx - fs.homeX, ny - fs.homeY) > fs.maxDist) {
+          const toHome = Math.atan2(fs.homeY - fs.y, fs.homeX - fs.x);
+          let diff = toHome - fs.ang;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          fs.ang += diff * Math.min(1, simDt * 2.4 + 0.18);
+        } else {
+          fs.x = nx; fs.y = ny;
+        }
+      }
+    }
     for (const m of state.merchants) {
       m.t += m.dir * m.speed * simDt * 0.65;
       if (m.t > 0.87) { m.t = 0.87; m.dir = -1; }
@@ -8289,9 +8401,28 @@ window.LGZ = window.LGZ || {};
       if (newest && loadFromSaveSlot(newest.slot)) return;
       openSysModal(true);
     });
+    let aboutMetaLoaded = false;
+    const syncAboutMeta = () => {
+      const verEl = document.getElementById('about-version');
+      const updEl = document.getElementById('about-updated');
+      const metaVer = document.querySelector('meta[name="app-version"]');
+      if (verEl && metaVer && metaVer.content) verEl.textContent = `v${metaVer.content}`;
+      if (aboutMetaLoaded) return;
+      aboutMetaLoaded = true;
+      fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' })
+        .then(r => (r.ok ? r.json() : null))
+        .then(data => {
+          if (!data) return;
+          if (verEl && data.v) verEl.textContent = `v${data.v}`;
+          if (updEl && data.updated) updEl.textContent = data.updated;
+        })
+        .catch(() => {});
+    };
+    syncAboutMeta();
     const btnHeroGuide = document.getElementById('btn-hero-guide');
     if (btnHeroGuide) btnHeroGuide.addEventListener('click', () => {
       Sound.click();
+      syncAboutMeta();
       document.getElementById('guide-modal').classList.add('open');
     });
     const btnGuideClose = document.getElementById('btn-guide-close');

@@ -3,9 +3,10 @@ window.LGZ = window.LGZ || {};
 (function() {
   'use strict';
 
-  // Weighted skin tone distribution: 82% common warm/ivory, 5% very fair, 8% reddish-brown, 5% deep dark
+  // Weighted skin tone distribution: 82% common warm/ivory, 1.5% very fair, 8.5% wheat/yellow-brown, 5% reddish-copper, 1.5% tan-dark (#7c5038), 1.5% deepest (#593726)
   const SKIN_COMMON = ['#f2e4d2', '#e9d5be', '#dfc5a8', '#eddcc6', '#e4ccb0'];
   const SKIN_FAIR = ['#f8efe6', '#fbf5ee'];
+  const SKIN_WHEAT = ['#d8b68e', '#cfa67a'];
   const SKIN_REDDISH = ['#c68662', '#b36b4c'];
   const SKIN_DARK = ['#7c5038', '#593726'];
   const HAIR_TONES = ['#2a241e', '#453d35', '#7c756c'];
@@ -24,11 +25,13 @@ window.LGZ = window.LGZ || {};
   }
 
   function pickSkinTone(seed) {
-    const r = hash(seed, 1) % 100;
-    if (r < 82) return pick(seed, 11, SKIN_COMMON);
-    if (r < 87) return pick(seed, 12, SKIN_FAIR);
-    if (r < 95) return pick(seed, 13, SKIN_REDDISH);
-    return pick(seed, 14, SKIN_DARK);
+    const r = hash(seed, 1) % 1000;
+    if (r < 820) return pick(seed, 11, SKIN_COMMON);
+    if (r < 835) return pick(seed, 12, SKIN_FAIR);
+    if (r < 920) return pick(seed, 14, SKIN_WHEAT);
+    if (r < 970) return pick(seed, 13, SKIN_REDDISH);
+    if (r < 985) return SKIN_DARK[0];
+    return SKIN_DARK[1];
   }
 
   // Ultra-rare (~3%) uncanny/eerie visage type (-1 = normal, 0..4 = eerie)
@@ -98,9 +101,8 @@ window.LGZ = window.LGZ || {};
     if (!hobby || !hobby.visual) return '';
     const v = hobby.visual;
     const hs = hobby.petSeed || 137;
-    const onRight = (hs % 3 === 0);
-    const tx = onRight ? 43 : 4;
-    const flip = onRight ? `transform="translate(${tx + 17},42) scale(-1,1)"` : `transform="translate(${tx},42)"`;
+    // Always anchor foreground pets on the left so they never collide with right-hand props (swords, tablets, scrolls)
+    const flip = 'transform="translate(3,42)"';
     if (v === 'pet_dog') {
       const coat = ['#c99658', '#3c342e', '#e8dcc8', '#9e623c', '#7a6f64'][hs % 5];
       const spot = (hs % 2 === 0);
@@ -317,14 +319,19 @@ window.LGZ = window.LGZ || {};
     const isFemale = !!(extra && extra.gender === 'F');
     const eg = (extra && extra.easterEgg) || null;
     const eerie = getEerieType(s, extra);
-    const nomadSkins = ['#d6a47c', '#c68662', '#b36b4c', '#c99770', '#8d5d3f'];
+    const age = (extra && extra.age !== undefined && extra.age !== null) ? extra.age : (isElder ? 62 : 30);
+    const isElderStage = !!isElder || age >= 58;
+    const isMatureStage = !isElderStage && age >= 45;
+    const nomadSkins = ['#d6a47c', '#d8b68e', '#b36b4c', '#c99770', '#8d5d3f'];
     const skin = eerie === 2 ? '#d7ddd8' : (isNomad ? pick(s, 15, nomadSkins) : pickSkinTone(s));
-    const hair = isElder ? '#dcd6ca' : pick(s, 2, HAIR_TONES);
+    const hair = isElderStage
+      ? pick(s, 2, ['#9c958b', '#aba49a', '#c2bbb0'])
+      : (isMatureStage ? pick(s, 2, ['#69635b', '#7a7369', '#57514a']) : pick(s, 2, HAIR_TONES));
     const faceType = hash(s, 3) % 4;
     const browType = isNomad ? (hash(s, 4) % 2 ? 1 : 3) : (hash(s, 4) % 5);
     const eyeType = hash(s, 5) % 5;
     let beardType = (eerie >= 0 || isFemale) ? 0 : (isNomad ? (3 + (hash(s, 6) % 3)) : (hash(s, 6) % 6));
-    if (isElder && eerie < 0 && !isFemale && beardType === 0) beardType = 2;
+    if (isElderStage && eerie < 0 && !isFemale && beardType === 0) beardType = 2;
     const hatType = hash(s, 7) % 6;
     const propType = hash(s, 8) % 3;
     const isMonarch = role === 'monarch' || role === 'suzerain';
@@ -340,8 +347,10 @@ window.LGZ = window.LGZ || {};
 
     const isDarkSkin = skin === '#7c5038' || skin === '#593726';
     const inkFeature = isDarkSkin ? '#16110d' : '#2a241e';
+    const browStroke = isElderStage ? (isDarkSkin ? '#2b231d' : '#5c554c') : inkFeature;
     const noseStroke = isDarkSkin ? '#3d2418' : '#8a725a';
     const mouthStroke = isFemale ? '#b5524c' : (isDarkSkin ? '#3a1f16' : '#6b4b3e');
+    const hairOutline = isElderStage ? ' stroke="#6d665d" stroke-width="0.65"' : '';
 
     const robeBase = isGeneral ? '#393f45' : (!isMonarch && rIdx === 0 ? '#695d4f' : (!isMonarch && rIdx === 1 ? '#504a43' : (!isMonarch && rIdx === 4 ? '#2e2420' : '#3a332b')));
     const outerCollar = (!isMonarch && rIdx <= 1) ? '#9c8f7d' : col;
@@ -361,8 +370,8 @@ window.LGZ = window.LGZ || {};
       } else if (isMonarch) {
         const crownCol = isSuzerain ? '#b8861e' : col;
         hatSvg = `
-          <path d="M20,24 C20,14 44,14 44,24 Z" fill="${hair}"/>
-          <ellipse cx="32" cy="14.5" rx="6.5" ry="4" fill="${hair}"/>
+          <path d="M20,24 C20,14 44,14 44,24 Z" fill="${hair}"${hairOutline}/>
+          <ellipse cx="32" cy="14.5" rx="6.5" ry="4" fill="${hair}"${hairOutline}/>
           <line x1="18" y1="15.5" x2="46" y2="15.5" stroke="#d9ae44" stroke-width="1.6" stroke-linecap="round"/>
           <circle cx="32" cy="13.5" r="2.1" fill="${crownCol}" stroke="#f5dc93" stroke-width="0.8"/>
           <circle cx="23" cy="16.5" r="1.2" fill="#f5dc93"/><circle cx="41" cy="16.5" r="1.2" fill="#f5dc93"/>
@@ -376,8 +385,8 @@ window.LGZ = window.LGZ || {};
       } else {
         const pinCol = rIdx >= 3 ? '#d9ae44' : (rIdx >= 2 ? '#e6efe4' : '#a88c68');
         hatSvg = `
-          <path d="M20,25 C20,16 44,16 44,25 C40,21.5 24,21.5 20,25 Z" fill="${hair}"/>
-          <ellipse cx="32" cy="15.5" rx="5.5" ry="3.6" fill="${hair}"/>
+          <path d="M20,25 C20,16 44,16 44,25 C40,21.5 24,21.5 20,25 Z" fill="${hair}"${hairOutline}/>
+          <ellipse cx="32" cy="15.5" rx="5.5" ry="3.6" fill="${hair}"${hairOutline}/>
           <line x1="20" y1="16.2" x2="44" y2="16.2" stroke="${pinCol}" stroke-width="${rIdx >= 3 ? '1.5' : '1.2'}" stroke-linecap="round"/>
           ${rIdx >= 2 ? `<circle cx="32" cy="15.5" r="1.6" fill="${col}" stroke="${pinCol}" stroke-width="0.6"/>` : ''}
         `;
@@ -398,7 +407,7 @@ window.LGZ = window.LGZ || {};
         `;
       } else {
         hatSvg = `
-          <path d="M19,24 C20,15 44,15 44,24 Z" fill="#66503c" stroke="#2c2117" stroke-width="0.9"/>
+          <path d="M19,24 C20,15 44,15 45,24 Z" fill="#66503c" stroke="#2c2117" stroke-width="0.9"/>
           <path d="M18,24 Q32,21 46,24" stroke="#d4c7b0" stroke-width="3" fill="none" stroke-linecap="round"/>
           <path d="M38,16 L43,9" stroke="${col}" stroke-width="1.8" stroke-linecap="round"/>
         `;
@@ -407,8 +416,9 @@ window.LGZ = window.LGZ || {};
       const crownCol = isSuzerain ? '#b8861e' : col;
       const beadCol = isSuzerain ? '#f5dc93' : '#fff5dc';
       hatSvg = `
+        <path d="M21,23.5 Q32,21.5 43,23.5" stroke="#26201a" stroke-width="2.2" fill="none" stroke-linecap="round"/>
         <rect x="17" y="13" width="30" height="3.2" rx="1" fill="#26201a" stroke="${crownCol}" stroke-width="0.9"/>
-        <path d="M23,16 L24,23 L40,23 L41,16 Z" fill="${crownCol}" stroke="#26201a" stroke-width="0.9"/>
+        <path d="M22.5,16 L22,23 L42,23 L41.5,16 Z" fill="${crownCol}" stroke="#26201a" stroke-width="0.9"/>
         <path d="M20,16.2 L20,21 M24,16.2 L24,21.5 M40,16.2 L40,21.5 M44,16.2 L44,21" stroke="${beadCol}" stroke-width="1.1" stroke-linecap="round"/>
       `;
     } else if (isGeneral) {
@@ -420,19 +430,19 @@ window.LGZ = window.LGZ || {};
     } else if (rIdx === 0) {
       hatSvg = `<path d="M21,24 C22,19 42,19 43,24" fill="#5d5246"/><path d="M21,23 Q32,20.5 43,23" stroke="#9c8d7a" stroke-width="2" fill="none"/>`;
     } else if (rIdx === 1) {
-      hatSvg = `<path d="M22,24 C22,17 42,17 42,24 Z" fill="#4b443c"/><circle cx="32" cy="17.5" r="3.2" fill="#352f29"/><line x1="24" y1="22" x2="40" y2="22" stroke="#b8ab98" stroke-width="1.2"/>`;
+      hatSvg = `<path d="M21,24 C21,17 43,17 43,24 Z" fill="#4b443c"/><circle cx="32" cy="17.5" r="3.2" fill="#352f29"/><line x1="23" y1="22" x2="41" y2="22" stroke="#b8ab98" stroke-width="1.2"/>`;
     } else if (rIdx === 4) {
       hatSvg = `<path d="M22,23 L24,11.5 L40,11.5 L42,23 Z" fill="#261f1a" stroke="#d4a644" stroke-width="1.2"/><line x1="23" y1="16.5" x2="41" y2="16.5" stroke="#d4a644" stroke-width="1.5"/><circle cx="32" cy="14" r="1.7" fill="#e8f0e4" stroke="#4b6b54" stroke-width="0.6"/><path d="M19,23 L45,23" stroke="${col}" stroke-width="2.2" stroke-linecap="round"/>`;
     } else if (rIdx === 3) {
       hatSvg = `<path d="M22,23 L24,13 L40,13 L42,23 Z" fill="#2d2721" stroke="#c89d3c" stroke-width="1.1"/><line x1="24" y1="18.5" x2="40" y2="18.5" stroke="#d4a644" stroke-width="1.5"/><line x1="20" y1="22.5" x2="44" y2="22.5" stroke="${col}" stroke-width="1.8" stroke-linecap="round"/>`;
     } else {
       const envoyHats = [
-        `<path d="M23,23 L25,13 L39,13 L41,23 Z" fill="#2d2721" stroke="${col}" stroke-width="1"/><line x1="25" y1="18" x2="39" y2="18" stroke="${col}" stroke-width="1.4"/>`,
-        `<path d="M22,23 C22,16 42,16 42,23 Z" fill="#352e27"/><rect x="26" y="14" width="12" height="5" rx="2" fill="${col}"/>`,
+        `<path d="M21.5,23.2 L24.5,13 L39.5,13 L42.5,23.2 Z" fill="#2d2721" stroke="${col}" stroke-width="1"/><line x1="24" y1="18" x2="40" y2="18" stroke="${col}" stroke-width="1.4"/>`,
+        `<path d="M21,23.2 C21,16 43,16 43,23.2 Z" fill="#352e27"/><rect x="26" y="14" width="12" height="5" rx="2" fill="${col}"/>`,
         `<path d="M21,23 L23,17 L41,17 L43,23 Z" fill="#2d2721"/><line x1="19" y1="20" x2="45" y2="20" stroke="#d8c394" stroke-width="1.3" stroke-linecap="round"/>`,
         `<path d="M22,23 L24,14 L40,14 L42,23 Z" fill="#3b342c" stroke="#241e18" stroke-width="0.9"/><path d="M20,23 L44,23" stroke="${col}" stroke-width="2"/>`,
         `<path d="M21,24 C21,17 43,17 43,24" fill="#443c34"/><path d="M23,21 Q32,18 41,21" stroke="${col}" stroke-width="1.6" fill="none"/>`,
-        `<rect x="22" y="14" width="20" height="9" rx="2" fill="#2e2822" stroke="${col}" stroke-width="1"/>`
+        `<rect x="21" y="14" width="22" height="9.2" rx="2" fill="#2e2822" stroke="${col}" stroke-width="1"/>`
       ];
       hatSvg = envoyHats[hatType];
     }
@@ -478,18 +488,18 @@ window.LGZ = window.LGZ || {};
 
     const brows = isFemale
       ? [
-          `<path d="M25.4,29 Q27.8,27.6 30,28.6 M34,28.6 Q36.2,27.6 38.6,29" stroke="${inkFeature}" stroke-width="1.05" fill="none" stroke-linecap="round"/>`,
-          `<path d="M25.5,28.8 Q27.8,27.8 30,28.8 M34,28.8 Q36.2,27.8 38.5,28.8" stroke="${inkFeature}" stroke-width="1.0" fill="none" stroke-linecap="round"/>`,
-          `<path d="M25.3,29.2 Q27.6,27.8 29.8,28.4 M34.2,28.4 Q36.4,27.8 38.7,29.2" stroke="${inkFeature}" stroke-width="0.95" fill="none" stroke-linecap="round"/>`,
-          `<path d="M25.4,28.6 L30,28.5 M34,28.5 L38.6,28.6" stroke="${inkFeature}" stroke-width="1.05" fill="none" stroke-linecap="round"/>`,
-          `<path d="M25.5,29.3 Q27.8,27.9 30,28.3 M34,28.3 Q36.2,27.9 38.5,29.3" stroke="${inkFeature}" stroke-width="1.0" fill="none" stroke-linecap="round"/>`
+          `<path d="M25.4,29 Q27.8,27.6 30,28.6 M34,28.6 Q36.2,27.6 38.6,29" stroke="${browStroke}" stroke-width="1.05" fill="none" stroke-linecap="round"/>`,
+          `<path d="M25.5,28.8 Q27.8,27.8 30,28.8 M34,28.8 Q36.2,27.8 38.5,28.8" stroke="${browStroke}" stroke-width="1.0" fill="none" stroke-linecap="round"/>`,
+          `<path d="M25.3,29.2 Q27.6,27.8 29.8,28.4 M34.2,28.4 Q36.4,27.8 38.7,29.2" stroke="${browStroke}" stroke-width="0.95" fill="none" stroke-linecap="round"/>`,
+          `<path d="M25.4,28.6 L30,28.5 M34,28.5 L38.6,28.6" stroke="${browStroke}" stroke-width="1.05" fill="none" stroke-linecap="round"/>`,
+          `<path d="M25.5,29.3 Q27.8,27.9 30,28.3 M34,28.3 Q36.2,27.9 38.5,29.3" stroke="${browStroke}" stroke-width="1.0" fill="none" stroke-linecap="round"/>`
         ]
       : [
-          `<path d="M25,29 Q27.5,27.6 30,28.8 M34,28.8 Q36.5,27.6 39,29" stroke="${inkFeature}" stroke-width="1.35" fill="none" stroke-linecap="round"/>`,
-          `<path d="M25,28.2 L30,29.3 M39,28.2 L34,29.3" stroke="${inkFeature}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`,
-          `<path d="M25,29.4 Q27.5,28 30,28.5 M34,28.5 Q36.5,28 39,29.4" stroke="${inkFeature}" stroke-width="1.15" fill="none" stroke-linecap="round"/>`,
-          `<path d="M24.8,28.8 L30.2,28.6 M33.8,28.6 L39.2,28.8" stroke="${inkFeature}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`,
-          `<path d="M25,29.6 L29.8,27.8 M39,29.6 L34.2,27.8" stroke="${inkFeature}" stroke-width="1.35" fill="none" stroke-linecap="round"/>`
+          `<path d="M25,29 Q27.5,27.6 30,28.8 M34,28.8 Q36.5,27.6 39,29" stroke="${browStroke}" stroke-width="1.35" fill="none" stroke-linecap="round"/>`,
+          `<path d="M25,28.2 L30,29.3 M39,28.2 L34,29.3" stroke="${browStroke}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`,
+          `<path d="M25,29.4 Q27.5,28 30,28.5 M34,28.5 Q36.5,28 39,29.4" stroke="${browStroke}" stroke-width="1.15" fill="none" stroke-linecap="round"/>`,
+          `<path d="M24.8,28.8 L30.2,28.6 M33.8,28.6 L39.2,28.8" stroke="${browStroke}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`,
+          `<path d="M25,29.6 L29.8,27.8 M39,29.6 L34.2,27.8" stroke="${browStroke}" stroke-width="1.35" fill="none" stroke-linecap="round"/>`
         ];
 
     const eyes = [
@@ -540,7 +550,21 @@ window.LGZ = window.LGZ || {};
           : `<path d="M21,24 C18,32 18,41 20,48 M43,24 C46,32 46,41 44,48" stroke="${hair}" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-dasharray="3 1.2"/>`)
       : (isFemale
           ? `<path d="M22,23 C19.5,29 20,39 21.5,45 M42,23 C44.5,29 44,39 42.5,45" stroke="${hair}" stroke-width="2.2" fill="none" stroke-linecap="round"/>`
-          : `<path d="M22,23 C20,28 21,35 22,38 M42,23 C44,28 43,35 42,38" stroke="${hair}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`);
+          : `<path d="M21.2,23 C19.6,28 20.4,35 21.4,38 M42.8,23 C44.4,28 43.6,35 42.6,38" stroke="${hair}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`);
+
+    let ageLinesSvg = '';
+    if (eerie < 0) {
+      const creaseCol = isDarkSkin ? '#331d14' : '#8a725a';
+      if (isElderStage) {
+        ageLinesSvg = `
+          <path d="M27.6,37.8 Q26.8,39.6 27.4,41.0 M36.4,37.8 Q37.2,39.6 36.6,41.0" stroke="${creaseCol}" stroke-width="0.72" fill="none" stroke-linecap="round" opacity="0.50"/>
+          <path d="M24.2,32.0 L22.9,31.5 M24.2,32.7 L23.0,33.2 M39.8,32.0 L41.1,31.5 M39.8,32.7 L41.0,33.2" stroke="${creaseCol}" stroke-width="0.58" fill="none" stroke-linecap="round" opacity="0.46"/>
+          <path d="M25.8,34.1 Q27.5,34.7 29.2,34.1 M34.8,34.1 Q36.5,34.7 38.2,34.1" stroke="${creaseCol}" stroke-width="0.55" fill="none" stroke-linecap="round" opacity="0.32"/>
+        `;
+      } else if (isMatureStage) {
+        ageLinesSvg = `<path d="M27.6,37.8 Q26.8,39.6 27.4,41.0 M36.4,37.8 Q37.2,39.6 36.6,41.0" stroke="${creaseCol}" stroke-width="0.65" fill="none" stroke-linecap="round" opacity="0.34"/>`;
+      }
+    }
 
     return `
       <rect x="0" y="0" width="64" height="64" rx="11" fill="${eerie === 2 ? '#eaede8' : '#f6f1e6'}"/>
@@ -553,6 +577,7 @@ window.LGZ = window.LGZ || {};
       ${sideHairSvg}
       ${brows[browType]}
       ${eyeSvg}
+      ${ageLinesSvg}
       <path d="M32,33 L31.5,36.8 L33,37.2" stroke="${noseStroke}" stroke-width="0.95" fill="none" stroke-linecap="round"/>
       ${mouthSvg}
       ${beards[beardType]}
@@ -573,7 +598,7 @@ window.LGZ = window.LGZ || {};
   function renderTalentSvg(t, factionColor, size, roleOverride, extraOverride) {
     if (!t) return renderSvg(101, roleOverride || 'envoy', factionColor, size);
     const role = roleOverride || (t.isSuzerain ? 'suzerain' : (t.isMonarch ? 'monarch' : (t.role || 'envoy')));
-    const extra = Object.assign({ gender: t.gender, easterEgg: t.easterEgg }, extraOverride || {});
+    const extra = Object.assign({ gender: t.gender, easterEgg: t.easterEgg, age: t.age }, extraOverride || {});
     if ((t.isEerie || t.eerie) && !extra.easterEgg && (extra.forceEerie === undefined || extra.forceEerie === null)) {
       extra.forceEerie = ((t.seed !== undefined && t.seed !== null) ? t.seed : 101) % 5;
     }
