@@ -2033,6 +2033,7 @@ window.LGZ = window.LGZ || {};
         <div class="thc-hint">點擊管理在朝群臣與延攬在野賢士</div>
       `;
     }
+    closeOtherMobilePanels('topbar');
     card.classList.remove('hidden');
     const aRect = anchorEl.getBoundingClientRect();
     const left = Math.max(10, Math.min(window.innerWidth - 284, aRect.left));
@@ -2947,7 +2948,30 @@ window.LGZ = window.LGZ || {};
     positionPopover(sp.x, sp.y);
   }
 
+  function closeOtherMobilePanels(except) {
+    if (window.innerWidth > 768) return;
+    if (except !== 'gov') closeGovDrawer();
+    if (except !== 'ctx') hidePopover();
+    if (except !== 'history' && state.historyOpen) {
+      state.historyOpen = false;
+      const hp = document.getElementById('event-history-panel');
+      if (hp) hp.classList.add('hidden');
+    }
+    if (except !== 'music') {
+      const mp = document.getElementById('music-popover');
+      if (mp) mp.classList.add('hidden');
+    }
+    if (except !== 'lens') {
+      const lp = document.getElementById('lens-popover');
+      const lb = document.getElementById('btn-lens-toggle');
+      if (lp) lp.classList.add('hidden');
+      if (lb) lb.classList.remove('open');
+    }
+    if (except !== 'topbar') hideTopbarHover(true);
+  }
+
   function openPopover(spec) {
+    closeOtherMobilePanels('ctx');
     state.ctxPopover = spec;
     renderPopover();
     const pop = document.getElementById('ctx-popover');
@@ -5964,6 +5988,7 @@ window.LGZ = window.LGZ || {};
       closeGovDrawer();
       return;
     }
+    closeOtherMobilePanels('gov');
     state.govTab = target;
     if (state.govTab === 'envoys') state.dipPickerFor = null;
     const titleEl = document.getElementById('gov-drawer-title');
@@ -7879,19 +7904,13 @@ window.LGZ = window.LGZ || {};
 
   /* ==================== MAIN GAME LOOP ==================== */
   function syncHudTopOffset() {
-    // Guard for older cached iOS Home Screen icons where black-translucent reports 0px safe-area-inset-top
-    const isIosStandalone = !!(window.navigator && window.navigator.standalone === true);
-    const isPortraitNotchPhone = isIosStandalone && window.innerHeight > window.innerWidth && Math.max(window.screen.width, window.screen.height) >= 812 && Math.min(window.screen.width, window.screen.height) <= 440;
-    const rootStyle = getComputedStyle(document.documentElement);
-    const safeTopPx = parseFloat(rootStyle.getPropertyValue('--safe-top')) || 0;
-    document.documentElement.classList.toggle('ios-pwa-notch-guard', isPortraitNotchPhone && safeTopPx < 10);
-
+    document.documentElement.classList.remove('ios-pwa-notch-guard');
     const bar = document.getElementById('top-bar');
     const shell = document.getElementById('game-shell');
     if (bar && shell && !shell.classList.contains('hidden')) {
       const rect = bar.getBoundingClientRect();
       if (rect.height > 0) {
-        shell.style.setProperty('--hud-top-offset', `${Math.ceil(rect.bottom + 8)}px`);
+        shell.style.setProperty('--hud-top-offset', `${Math.ceil(rect.bottom + 6)}px`);
       }
     }
   }
@@ -8683,6 +8702,7 @@ window.LGZ = window.LGZ || {};
       lensToggleBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         Sound.click();
+        if (lensPopover.classList.contains('hidden')) closeOtherMobilePanels('lens');
         const isOpen = !lensPopover.classList.contains('hidden');
         lensPopover.classList.toggle('hidden', isOpen);
         lensToggleBtn.classList.toggle('open', !isOpen);
@@ -8743,6 +8763,8 @@ window.LGZ = window.LGZ || {};
     musicBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       Sound.click();
+      const willOpen = musicPop.classList.contains('hidden');
+      if (willOpen) closeOtherMobilePanels('music');
       musicPop.classList.toggle('hidden');
     });
     document.getElementById('btn-music-close').addEventListener('click', () => {
@@ -8800,10 +8822,13 @@ window.LGZ = window.LGZ || {};
     });
     const clkToggle = document.getElementById('clock-display');
     if (clkToggle) {
-      clkToggle.addEventListener('click', () => {
+      clkToggle.addEventListener('click', (e) => {
         if (!state.running || suppressTopbarClick) return;
+        e.stopPropagation();
         Sound.click();
-        state.historyOpen = !state.historyOpen;
+        const nextOpen = !state.historyOpen;
+        if (nextOpen) closeOtherMobilePanels('history');
+        state.historyOpen = nextOpen;
         document.getElementById('event-history-panel').classList.toggle('hidden', !state.historyOpen);
         if (state.historyOpen) renderEventHistory();
       });
@@ -8811,6 +8836,14 @@ window.LGZ = window.LGZ || {};
     document.getElementById('btn-history-close').addEventListener('click', () => {
       state.historyOpen = false;
       document.getElementById('event-history-panel').classList.add('hidden');
+    });
+    document.addEventListener('click', (e) => {
+      if (!state.historyOpen || window.innerWidth > 768) return;
+      if (!e.target.closest('#event-history-panel, #clock-display')) {
+        state.historyOpen = false;
+        const hp = document.getElementById('event-history-panel');
+        if (hp) hp.classList.add('hidden');
+      }
     });
 
     // Zoom & Legend

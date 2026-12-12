@@ -1,10 +1,12 @@
 /* ==========================================================================
-   《列國輿圖》v1.5.2 Mobile, iPad & iOS PWA Adaptation
-   - Restores pointer-events on phone gov dock, drawer, summit & pending chips
-   - Refines iPad (769px - 1180px) top bar & floating HUD to unified 38px / 12px
-   - Redesigns iPhone HUD: fused 2-row top card, centered summit/pending chips,
-     symmetric 34px row-2 pills (left: pause/speed/music, right: unified lens+center),
-     and full-width 44px bottom dock ([國徽] 君|城|軍|使|士 | [☰]).
+   《列國輿圖》v1.5.3 Mobile, iPad & iOS PWA Adaptation
+   - Fixes iPhone top-bar dead space (removes obsolete 46px notch-guard offset)
+   - Aligns fused 2-row top card on a unified 3-column Grid (1fr / 1.55fr / 1fr)
+   - Converts 紀事/史記 into a clean full-width modal below the top bar on phone
+   - Removes redundant #pause-pill on phone & merges bottom-left/right controls
+     into one centered 34px glass pill [⏸ | 1× | ♫ │ ◈ 山 | ◎] above the Dock
+   - Resolves all phone overlay collisions (#march-mode-pill, #monarch-toast,
+     #music-popover, #lens-popover, #topbar-hover-card, #event-feed)
    ========================================================================== */
 
 :root {
@@ -56,11 +58,6 @@ html, body {
   -webkit-backdrop-filter: blur(12px) saturate(135%);
   -webkit-font-smoothing: antialiased;
   transform: translateZ(0);
-}
-
-/* Fallback for older cached Home Screen shortcuts where black-translucent reports 0px inset */
-html.ios-pwa-notch-guard #top-bar {
-  top: 48px;
 }
 
 .map-overlay-tl {
@@ -197,10 +194,10 @@ html.ios-pwa-notch-guard #top-bar {
 
 /* ==================== PHONE (PORTRAIT <= 768px & COMPACT LANDSCAPE) ==================== */
 @media (max-width: 768px), (max-height: 500px) and (pointer: coarse) {
-  /* 1. Top-center: Fused 2-row compact card (Row 1: 禮法/年月/聲譽, Row 2: 人/糧/金) */
+  /* 1. Flush Top-Center Fused 2-Row Card (Unified 3-Column Grid: 1fr / 1.55fr / 1fr) */
   #top-bar {
     position: absolute;
-    top: max(6px, calc(var(--safe-top) + 4px));
+    top: calc(var(--safe-top) + 4px);
     left: max(8px, var(--safe-left));
     right: max(8px, var(--safe-right));
     z-index: 35;
@@ -213,55 +210,85 @@ html.ios-pwa-notch-guard #top-bar {
     background: none;
     pointer-events: none;
   }
-  html.ios-pwa-notch-guard #top-bar {
-    top: 46px;
-  }
 
+  #island-ritual,
+  #island-res {
+    width: min(374px, calc(100vw - 16px));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, 1fr);
+    align-items: center;
+    padding: 0;
+    gap: 0;
+    min-height: 28px;
+    height: 28px;
+    pointer-events: auto;
+  }
   #island-ritual {
     order: 1;
-    width: min(374px, calc(100vw - 16px));
-    justify-content: space-between;
-    min-height: 31px;
-    padding: 3px 10px;
-    gap: 5px;
-    border-radius: 14px 14px 0 0;
+    border-radius: 13px 13px 0 0;
     border: 1px solid rgba(120, 106, 86, 0.22);
     border-bottom: 1px solid rgba(120, 106, 86, 0.14);
-    box-shadow: 0 4px 14px rgba(42, 36, 28, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.86);
-    pointer-events: auto;
+    box-shadow: 0 3px 12px rgba(42, 36, 28, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.88);
   }
   #island-res {
     order: 2;
-    width: min(374px, calc(100vw - 16px));
-    justify-content: space-around;
-    min-height: 30px;
-    padding: 2px 10px 3px;
-    gap: 4px;
     margin-top: -1px;
-    border-radius: 0 0 14px 14px;
+    border-radius: 0 0 13px 13px;
     border: 1px solid rgba(120, 106, 86, 0.22);
     border-top: none;
-    box-shadow: 0 8px 18px rgba(42, 36, 28, 0.12);
-    pointer-events: auto;
+    box-shadow: 0 6px 16px rgba(42, 36, 28, 0.11);
+  }
+
+  /* Hide flex dividers and draw pixel-aligned vertical dividers on columns 1 & 3 */
+  #island-ritual .island-sep,
+  #island-res .island-sep {
+    display: none;
+  }
+  #island-ritual > div,
+  #island-res > .res-pill {
+    width: 100%;
+    height: 100%;
+    padding: 0 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  #btn-pillar-info,
+  #pill-pop {
+    border-right: 1px solid rgba(120, 106, 86, 0.16);
+  }
+  #pill-rep,
+  #pill-gold {
+    border-left: 1px solid rgba(120, 106, 86, 0.16);
   }
 
   #top-bar .res-pill {
-    padding: 1px 4px;
-    font-size: 11.5px;
-    min-height: 24px;
-    display: inline-flex;
-    align-items: center;
+    font-size: 11px;
+    min-height: 0;
     gap: 3px;
+    white-space: nowrap;
   }
   #top-bar .res-pill .sub { display: none; }
-  #top-bar .pillar-dormant { gap: 4px; }
-  #top-bar .pillar-dormant span { font-size: 10.5px; }
-  #top-bar .pillar-bar { width: 28px; height: 5px; }
-  #top-bar .clock-box { font-size: 11px; padding: 1px 4px; white-space: nowrap; }
+  #top-bar .pillar-dormant { gap: 4px; white-space: nowrap; }
+  #top-bar .pillar-dormant span { font-size: 10px; }
+  #top-bar .pillar-bar { width: 26px; height: 5px; }
+  #top-bar .clock-box {
+    font-size: 10.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
-  /* 2. Top-center below fused HUD: Summit / Pending Event Chips (朝饗／大朝／勤王) */
+  /* Remove redundant floating pause pill on phone (bottom pause button + red frame suffice) */
+  #pause-pill {
+    display: none !important;
+  }
+
+  /* 2. Top-Center Below Top Card: Summit / Pending Event Chips (朝饗／大朝／勤王) */
   .map-overlay-tl {
-    top: var(--hud-top-offset, calc(var(--safe-top) + 72px));
+    top: var(--hud-top-offset, calc(var(--safe-top) + 66px));
     left: max(8px, var(--safe-left));
     right: max(8px, var(--safe-right));
     max-width: calc(100vw - 16px);
@@ -278,10 +305,10 @@ html.ios-pwa-notch-guard #top-bar {
     pointer-events: auto;
   }
   #btn-summit-entry {
-    min-height: 32px;
-    padding: 4px 11px;
-    border-radius: 11px;
-    font-size: 12px;
+    min-height: 30px;
+    padding: 3px 11px;
+    border-radius: 10px;
+    font-size: 11.5px;
     box-shadow: 0 4px 14px rgba(42, 36, 28, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.85);
   }
   #pending-badges {
@@ -292,27 +319,31 @@ html.ios-pwa-notch-guard #top-bar {
   }
   #pending-badges .pending-chip,
   #pending-badges .roster-trigger {
-    min-height: 32px;
-    padding: 4px 10px;
-    border-radius: 11px;
+    min-height: 30px;
+    padding: 3px 10px;
+    border-radius: 10px;
     font-size: 11.5px;
   }
 
-  /* 3. Bottom Row 2 Left: Symmetric 34px single-layer glass pill [⏸ | 1× | ♫] */
+  /* 3. Bottom Row 2: Unified Centered Single Glass Pill [ ⏸ | 1× | ♫ │ ◈ 山 | ◎ ] */
   #island-ctrl {
     position: fixed;
-    left: max(8px, var(--safe-left));
-    bottom: calc(max(8px, var(--safe-bottom)) + 56px);
+    left: auto;
+    right: calc(50% - 10px);
+    bottom: calc(max(8px, var(--safe-bottom)) + 54px);
     z-index: 40;
     width: auto;
     min-height: 34px;
     height: 34px;
-    padding: 2px 5px;
+    padding: 2px 5px 2px 6px;
     gap: 2px;
-    border-radius: 12px;
+    border-radius: 12px 0 0 12px;
     border: 1px solid rgba(120, 106, 86, 0.24);
+    border-right: none;
     background: rgba(252, 249, 243, 0.94);
-    box-shadow: 0 4px 14px rgba(42, 36, 28, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+    backdrop-filter: blur(12px) saturate(135%);
+    -webkit-backdrop-filter: blur(12px) saturate(135%);
+    box-shadow: -3px 4px 14px rgba(42, 36, 28, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.88);
     pointer-events: auto;
   }
   #island-ctrl #player-seal,
@@ -362,11 +393,11 @@ html.ios-pwa-notch-guard #top-bar {
     border-radius: 8px;
   }
 
-  /* 4. Bottom Row 2 Right: Unified 34px single-layer glass pill [◆山 | ◎] */
   #map-ctrl-cluster {
     position: fixed;
-    right: max(8px, var(--safe-right));
-    bottom: calc(max(8px, var(--safe-bottom)) + 56px);
+    right: auto;
+    left: calc(50% + 10px);
+    bottom: calc(max(8px, var(--safe-bottom)) + 54px);
     z-index: 40;
     display: inline-flex;
     flex-direction: row;
@@ -374,13 +405,14 @@ html.ios-pwa-notch-guard #top-bar {
     gap: 2px;
     min-height: 34px;
     height: 34px;
-    padding: 2px 5px;
-    border-radius: 12px;
+    padding: 2px 6px 2px 5px;
+    border-radius: 0 12px 12px 0;
     border: 1px solid rgba(120, 106, 86, 0.24);
+    border-left: 1px solid rgba(120, 106, 86, 0.16);
     background: rgba(252, 249, 243, 0.94);
     backdrop-filter: blur(12px) saturate(135%);
     -webkit-backdrop-filter: blur(12px) saturate(135%);
-    box-shadow: 0 4px 14px rgba(42, 36, 28, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+    box-shadow: 3px 4px 14px rgba(42, 36, 28, 0.13), inset 0 1px 0 rgba(255, 255, 255, 0.88);
     pointer-events: auto;
   }
   #btn-zoom-in,
@@ -409,7 +441,7 @@ html.ios-pwa-notch-guard #top-bar {
     box-shadow: none;
   }
   #map-ctrl-cluster #btn-lens-toggle {
-    border-right: 1px solid rgba(120, 106, 86, 0.18);
+    border-right: 1px solid rgba(120, 106, 86, 0.16);
     border-radius: 8px 0 0 8px;
     padding-right: 8px;
     margin-right: 1px;
@@ -423,14 +455,8 @@ html.ios-pwa-notch-guard #top-bar {
     font-size: 11.5px;
     font-weight: 700;
   }
-  #lens-legend {
-    top: calc(var(--hud-top-offset, calc(var(--safe-top) + 72px)) + 40px);
-    bottom: auto;
-    right: max(8px, var(--safe-right));
-    z-index: 34;
-  }
 
-  /* 5. Bottom Row 1 Primary Dock: Full-width 44px [國徽] 君 | 城 | 軍 | 使 | 士 | [☰] */
+  /* 4. Bottom Row 1 Primary Dock: Full-width 44px [國徽] 君 | 城 | 軍 | 使 | 士 | [☰] */
   #gov-nav-bar {
     position: fixed;
     left: 50%;
@@ -488,7 +514,8 @@ html.ios-pwa-notch-guard #top-bar {
     color: var(--ink-soft, #4b4338);
   }
 
-  /* Governance drawer -> rises cleanly ABOVE the bottom dock (covers row-2 pills while open) */
+  /* 5. Collision-Free Floating Overlays, Popovers & Drawers */
+  /* Governance drawer -> rises cleanly ABOVE the bottom dock (covers merged pill while open) */
   #gov-modal.gov-drawer {
     position: fixed;
     left: max(8px, var(--safe-left));
@@ -498,7 +525,7 @@ html.ios-pwa-notch-guard #top-bar {
     width: auto;
     max-width: calc(100vw - 16px);
     height: min(60dvh, 460px);
-    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 134px);
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 128px);
     border-radius: 16px;
     padding-bottom: 10px;
     z-index: 48;
@@ -524,15 +551,91 @@ html.ios-pwa-notch-guard #top-bar {
     box-shadow: 0 -8px 28px rgba(28, 22, 16, 0.24);
   }
 
-  .map-overlay-tr {
-    top: calc(var(--hud-top-offset, calc(var(--safe-top) + 72px)) + 40px);
-    right: max(8px, var(--safe-right));
-    max-width: min(220px, 58vw);
+  /* March-mode pill -> top-center below top card (never collides with bottom Dock!) */
+  #march-mode-pill {
+    position: fixed !important;
+    top: calc(var(--hud-top-offset, calc(var(--safe-top) + 66px)) + 4px) !important;
+    bottom: auto !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    max-width: calc(100vw - 16px);
+    z-index: 44 !important;
   }
 
-  #pause-pill {
-    top: calc(var(--hud-top-offset, calc(var(--safe-top) + 72px)) + 38px);
+  /* Monarch/minister toast -> cleanly above the merged bottom toolbar */
+  #monarch-toast {
+    position: fixed !important;
+    bottom: calc(max(8px, var(--safe-bottom)) + 96px) !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: min(358px, calc(100vw - 16px));
+    max-width: calc(100vw - 16px);
+    z-index: 42 !important;
+  }
+
+  /* Music mixer & Lens selector -> pop cleanly above the merged bottom toolbar */
+  #music-popover {
+    position: fixed !important;
+    top: auto !important;
+    right: auto !important;
+    left: 50% !important;
+    bottom: calc(max(8px, var(--safe-bottom)) + 96px) !important;
+    transform: translateX(-50%) !important;
+    width: min(320px, calc(100vw - 16px));
+    z-index: 52 !important;
+    box-shadow: 0 -8px 26px rgba(28, 22, 16, 0.22);
+  }
+  #lens-popover {
+    position: fixed !important;
+    top: auto !important;
+    right: auto !important;
+    left: 50% !important;
+    bottom: calc(max(8px, var(--safe-bottom)) + 96px) !important;
+    transform: translateX(-50%) !important;
+    z-index: 52 !important;
+    box-shadow: 0 -8px 26px rgba(28, 22, 16, 0.22);
+  }
+
+  /* Lens legend -> top-right below top card */
+  #lens-legend {
+    position: fixed !important;
+    top: calc(var(--hud-top-offset, calc(var(--safe-top) + 66px)) + 4px) !important;
+    bottom: auto !important;
+    right: max(8px, var(--safe-right)) !important;
     z-index: 34;
+  }
+
+  /* Top-bar resource detail card -> centered right below top card */
+  #topbar-hover-card {
+    top: calc(var(--hud-top-offset, calc(var(--safe-top) + 66px)) + 4px) !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    width: min(358px, calc(100vw - 16px)) !important;
+    z-index: 56 !important;
+  }
+
+  /* 紀事/史記 -> full-width floating modal right below top card */
+  #event-history-panel {
+    position: fixed !important;
+    top: calc(var(--hud-top-offset, calc(var(--safe-top) + 66px)) + 4px) !important;
+    left: max(8px, var(--safe-left)) !important;
+    right: max(8px, var(--safe-right)) !important;
+    width: auto !important;
+    max-height: 62dvh !important;
+    z-index: 55 !important;
+    border-radius: 14px;
+    box-shadow: 0 12px 34px rgba(28, 22, 16, 0.26);
+  }
+
+  /* Compact live event feed (max 2 cards on phone so map stays clear) */
+  .map-overlay-tr {
+    top: calc(var(--hud-top-offset, calc(var(--safe-top) + 66px)) + 34px);
+    right: max(8px, var(--safe-right));
+    max-width: min(215px, 56vw);
+    z-index: 33;
+  }
+  #event-feed > .ev-card:nth-child(n+3) {
+    display: none;
   }
 
   .modal-card {

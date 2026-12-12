@@ -3,20 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="app-version" content="1.5.2">
+<meta name="app-version" content="1.5.3">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="列國輿圖">
 <meta name="theme-color" content="#e9e4d9">
 <title>列國輿圖</title>
-<link rel="manifest" href="manifest.webmanifest?v=1.5.2">
-<link rel="icon" href="favicon.ico?v=1.5.2" sizes="32x32">
-<link rel="icon" href="assets/favicon.svg?v=1.5.2" type="image/svg+xml">
-<link rel="apple-touch-icon" href="assets/icon-180.png?v=1.5.2">
-<link rel="stylesheet" href="css/tokens.css?v=1.5.2">
-<link rel="stylesheet" href="css/main.css?v=1.5.2">
-<link rel="stylesheet" href="css/mobile.css?v=1.5.2">
+<link rel="manifest" href="manifest.webmanifest?v=1.5.3">
+<link rel="icon" href="favicon.ico?v=1.5.3" sizes="32x32">
+<link rel="icon" href="assets/favicon.svg?v=1.5.3" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png?v=1.5.3">
+<link rel="stylesheet" href="css/tokens.css?v=1.5.3">
+<link rel="stylesheet" href="css/main.css?v=1.5.3">
+<link rel="stylesheet" href="css/mobile.css?v=1.5.3">
 </head>
 <body>
 
@@ -28,7 +28,7 @@
   <div id="launch-hero">
     <div class="hero-seal">列國<br>輿圖</div>
     <h1 class="hero-title">列 國 輿 圖</h1>
-    <div class="hero-en">禮法之治 <span class="hero-ver">v1.5.2</span></div>
+    <div class="hero-en">禮法之治 <span class="hero-ver">v1.5.3</span></div>
     <p class="hero-tagline">禮樂興替，列國爭衡——於水墨輿圖間運籌天下大勢</p>
     <div class="hero-actions">
       <button class="hero-btn primary" id="btn-hero-new">展開新局</button>
@@ -45,7 +45,7 @@
         <div class="seal-mark">列國<br>輿圖</div>
         <div class="brand-title">
           <h1>列 國 輿 圖</h1>
-          <p>禮法之治 · v1.5.2</p>
+          <p>禮法之治 · v1.5.3</p>
         </div>
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
@@ -697,38 +697,74 @@
   </div>
 </div>
 
-<script src="js/tokens.js?v=1.5.2"></script>
-<script src="js/names.js?v=1.5.2"></script>
-<script src="js/portraits.js?v=1.5.2"></script>
-<script src="js/talents.js?v=1.5.2"></script>
-<script src="js/summit_texts.js?v=1.5.2"></script>
-<script src="js/audio.js?v=1.5.2"></script>
-<script src="js/terrain.js?v=1.5.2"></script>
-<script src="js/economy.js?v=1.5.2"></script>
-<script src="js/diplomacy.js?v=1.5.2"></script>
-<script src="js/military.js?v=1.5.2"></script>
-<script src="js/renderer.js?v=1.5.2"></script>
-<script src="js/main.js?v=1.5.2"></script>
+<script src="js/tokens.js?v=1.5.3"></script>
+<script src="js/names.js?v=1.5.3"></script>
+<script src="js/portraits.js?v=1.5.3"></script>
+<script src="js/talents.js?v=1.5.3"></script>
+<script src="js/summit_texts.js?v=1.5.3"></script>
+<script src="js/audio.js?v=1.5.3"></script>
+<script src="js/terrain.js?v=1.5.3"></script>
+<script src="js/economy.js?v=1.5.3"></script>
+<script src="js/diplomacy.js?v=1.5.3"></script>
+<script src="js/military.js?v=1.5.3"></script>
+<script src="js/renderer.js?v=1.5.3"></script>
+<script src="js/main.js?v=1.5.3"></script>
 <script>
 (function () {
   if (!/^https?:/.test(location.protocol)) return;
   var meta = document.querySelector('meta[name="app-version"]');
   var cur = meta ? meta.getAttribute('content') : '';
   if (!cur) return;
-  fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
-    .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (d) {
-      if (!d || !d.v || d.v === cur) return;
-      var bar = document.createElement('button');
-      bar.type = 'button';
-      bar.textContent = '發現新版本 v' + d.v + ' · 點擊立即更新';
-      bar.style.cssText = 'position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:9999;padding:7px 16px;border-radius:999px;border:1px solid rgba(154,118,50,0.65);background:rgba(250,245,235,0.96);color:#5c3d0e;font:600 12.5px/1.2 "Noto Serif TC",serif;box-shadow:0 6px 20px rgba(32,26,20,0.22);cursor:pointer;';
-      bar.addEventListener('click', function () {
-        location.replace(location.pathname + '?v=' + encodeURIComponent(d.v));
-      });
-      document.body.appendChild(bar);
-    })
-    .catch(function () {});
+  var COOLDOWN_MS = 10 * 60 * 1000;
+  var lastCheck = 0;
+  var checking = false;
+  var shownVer = '';
+  function showUpdateBar(newVer) {
+    if (shownVer === newVer) return;
+    shownVer = newVer;
+    var old = document.getElementById('ver-update-bar');
+    if (old) old.remove();
+    var wrap = document.createElement('div');
+    wrap.id = 'ver-update-bar';
+    wrap.style.cssText = 'position:fixed;top:max(66px,calc(env(safe-area-inset-top) + 64px));left:50%;transform:translateX(-50%);z-index:9999;display:inline-flex;align-items:center;gap:6px;padding:5px 8px 5px 14px;border-radius:999px;border:1px solid rgba(154,118,50,0.68);background:rgba(250,245,235,0.97);color:#5c3d0e;font:600 12px/1.2 "Noto Serif TC",serif;box-shadow:0 6px 20px rgba(32,26,20,0.22);white-space:nowrap;';
+    var btnGo = document.createElement('button');
+    btnGo.type = 'button';
+    btnGo.textContent = '發現新版本 v' + newVer + ' · 立即更新';
+    btnGo.style.cssText = 'border:none;background:none;color:inherit;font:inherit;cursor:pointer;padding:2px 2px;';
+    btnGo.addEventListener('click', function () {
+      location.replace(location.pathname + '?v=' + encodeURIComponent(newVer));
+    });
+    var btnX = document.createElement('button');
+    btnX.type = 'button';
+    btnX.textContent = '×';
+    btnX.setAttribute('aria-label', '暫時關閉');
+    btnX.style.cssText = 'border:none;background:rgba(120,106,86,0.14);color:#5c3d0e;width:20px;height:20px;border-radius:999px;font-size:13px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;';
+    btnX.addEventListener('click', function () { wrap.remove(); });
+    wrap.appendChild(btnGo);
+    wrap.appendChild(btnX);
+    document.body.appendChild(wrap);
+  }
+  function checkVersion(force) {
+    if (checking || navigator.onLine === false) return;
+    var now = Date.now();
+    if (!force && now - lastCheck < COOLDOWN_MS) return;
+    checking = true;
+    lastCheck = now;
+    fetch('version.json?t=' + now, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (d && d.v && d.v !== cur) showUpdateBar(d.v);
+      })
+      .catch(function () {})
+      .finally(function () { checking = false; });
+  }
+  checkVersion(true);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') checkVersion(false);
+  });
+  window.addEventListener('pageshow', function (e) {
+    if (e && e.persisted) checkVersion(false);
+  });
 })();
 </script>
 </body>
