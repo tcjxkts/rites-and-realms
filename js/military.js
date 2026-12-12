@@ -393,7 +393,22 @@ window.LGZ = window.LGZ || {};
   }
 
   /* ==================== LEGION CREATION, EXPANSION & COMMANDS ==================== */
-  function createLegion(state, nationId, cityId, ratios, customName, onEvent, onToast) {
+  function pickAiLegionTrait(state, nationId, comp) {
+    const traits = LGZ.LEGION_TRAITS || [];
+    if (!traits.length) return null;
+    const byId = (id) => traits.find(t => t.id === id) || traits[0];
+    const nat = state.nations[nationId];
+    if (!nat) return traits[0];
+    const c = comp || {};
+    const p = nat.personality || '';
+    if ((c.siege || 0) > 0 || (c.elite || 0) > 0 || p === 'hegemon' || p === 'raider') return byId('breaker');
+    if ((c.cav || 0) >= 250 || p === 'opportunist') return byId('swift');
+    if (p === 'virtuous' || (!nat.nomadic && (nat.grain || 0) < (nat.grainCap || 1000) * 0.45)) return byId('frugal');
+    if (p === 'guardian' || ((c.inf || 0) + (c.arc || 0) > 0 && !(c.cav || 0) && !(c.siege || 0))) return byId('steadfast');
+    return traits[(nextLegionId + nationId) % traits.length];
+  }
+
+  function createLegion(state, nationId, cityId, ratios, customName, onEvent, onToast, traitId) {
     const nat = state.nations[nationId];
     if (!nat) return null;
     if (nat.gold < 0) { if (onToast) onToast('國庫虧空，暫停徵召新軍！'); return null; }
@@ -440,7 +455,8 @@ window.LGZ = window.LGZ || {};
     const namePool = isRoyal ? (LGZ.ROYAL_LEGION_NAMES || ['天子六師', '陪畿八師', '巡狩御師']) : LGZ.LEGION_NAMES;
     const pickedBase = namePool.find(nm => !usedNames.has(`${nat.char}・${nm}`) && !usedNames.has(nm));
     const name = cleanName || (pickedBase ? `${nat.char}・${pickedBase}` : `${nat.char}・第${activeCount + 1}師`);
-    const trait = LGZ.LEGION_TRAITS[(nextLegionId + nationId) % LGZ.LEGION_TRAITS.length];
+    const pickedTrait = traitId ? LGZ.LEGION_TRAITS.find(t => t.id === traitId) : null;
+    const trait = pickedTrait || (!nat.isPlayer ? pickAiLegionTrait(state, nationId, initComp) : LGZ.LEGION_TRAITS[0]);
     const initSize = isRoyal ? 1500 : requestedSize;
     const maxG = getLegionMaxGrain(initComp, null);
     const grainFill = Math.min(nat.grain || 0, maxG);
@@ -2666,7 +2682,7 @@ window.LGZ = window.LGZ || {};
     totalTroops, getLegionCombatPower, getLegionCap, getLegionMaxGrain, getLegionUpkeepPerSec, getLegionMonthlyUpkeep, getLegionSpeed, getCompGoldCost,
     campsToComp, ratiosToComp, getAvailableDraftPop, deductPopulation, getReplenishStatus, returnPopulation,
     findNodePath, estimatePathDays,
-    createLegion, expandLegion, shrinkLegion, getReorgPreview, reorgLegion, renameLegion, disbandLegion, recallLegion,
+    pickAiLegionTrait, createLegion, expandLegion, shrinkLegion, getReorgPreview, reorgLegion, renameLegion, disbandLegion, recallLegion,
     canStationAt, canLegionMarch, orderMarchPath, orderGroupMarchPath, canRetreatLegion, triggerRetreat,
     isPassSupplied, getCityWallLevel, getCityGarrisonParts, getCityGarrisonPower, getSackPreview, sackCity, razeCity,
     initMinorGarrisons, spawnBarbarianInvasion, tickBarbarianInvasions, tickMilitary, tickAI

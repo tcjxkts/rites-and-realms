@@ -524,6 +524,45 @@ window.LGZ = window.LGZ || {};
     return true;
   }
 
+  function cancelActiveTask(state, node, nationId, onEvent) {
+    const nat = state.nations[nationId];
+    if (!nat || !node || !node.task || node.task.kind === 'reclaim') return false;
+    const cancelled = node.task;
+    let goldRef = 0, grainRef = 0, popRef = 0;
+    const refundOne = (t) => {
+      if (!t) return;
+      if (t.cost) { nat.gold += t.cost; goldRef += t.cost; }
+      if (t.grainCost) {
+        const cap = nat.grainCap || 2000;
+        nat.grain = Math.min(cap, (nat.grain || 0) + t.grainCost);
+        grainRef += t.grainCost;
+      }
+      if (t.corveePop) {
+        const pCap = getCityPopCap(state, node);
+        node.pop = Math.min(pCap, (node.pop || 0) + t.corveePop);
+        popRef += t.corveePop;
+      }
+    };
+    refundOne(cancelled);
+    if ((cancelled.kind === 'promote_city' || cancelled.kind === 'promote_pass') && node.queue && node.queue.length) {
+      while (node.queue.length) refundOne(node.queue.pop());
+    }
+    node.task = (node.queue && node.queue.length) ? node.queue.shift() : null;
+    if (onEvent && nationId === state.playerNationId) {
+      const parts = [];
+      if (goldRef > 0) parts.push(`${goldRef} 金`);
+      if (grainRef > 0) parts.push(`${grainRef} 糧`);
+      if (popRef > 0) parts.push(`${popRef} 民夫`);
+      const refTxt = parts.length ? `（全額退還 ${parts.join('、')}）` : '';
+      const bName = cancelled.buildingType && LGZ.BUILDINGS[cancelled.buildingType] ? LGZ.BUILDINGS[cancelled.buildingType].name : '';
+      const lbl = cancelled.kind === 'build' ? `興建${bName}`
+        : cancelled.kind === 'upgrade_bldg' ? `擴建${bName}`
+        : cancelled.kind === 'promote_pass' ? '築為關隘' : '晉升城邑';
+      onEvent({ title: `${LGZ.getDisplayName(node)}取消「${lbl}」${refTxt}`, severity: 'world', nodeId: node.id, nationId });
+    }
+    return true;
+  }
+
   function demolishBuilding(state, node, nationId, slotIdx, onEvent) {
     const b = node.buildings[slotIdx];
     const nat = state.nations[nationId];
@@ -1370,7 +1409,7 @@ window.LGZ = window.LGZ || {};
     const yearText = `${dynChar}${absYear}年 ${LGZ.SEASONS[totalMonths % 12]}`;
     const cleanName = typeof customName === 'string' ? customName.trim().slice(0, 24) : '';
     const payload = {
-      v: '1.5.1',
+      v: '1.5.2',
       repScaleV2: true,
       saveName: cleanName,
       savedTs: Date.now(),
@@ -1437,7 +1476,7 @@ window.LGZ = window.LGZ || {};
     getTaskGrainCost, getTaskCorveePop,
     computeNationEconomy, getCityYields, getLocalGrainCap, getBuildingCost, getBuildingTime,
     getPassConvertPreview,
-    enqueueCityTask, cancelQueuedTask, demolishBuilding,
+    enqueueCityTask, cancelQueuedTask, cancelActiveTask, demolishBuilding,
     tickEconomy, promoteMinorToNation, listSaveSlots, getAutoSaveMeta, getNewestSaveSlot, saveToSlot, loadFromSlot, deleteSlot
   };
 })();

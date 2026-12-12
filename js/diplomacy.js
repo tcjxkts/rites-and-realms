@@ -246,6 +246,16 @@ window.LGZ = window.LGZ || {};
     p.rel = Math.max(-100, Math.min(100, p.rel + delta));
   }
 
+  function isOrthodoxRitualPair(state, aId, bId) {
+    const nA = state.nations[aId];
+    const nB = state.nations[bId];
+    if (!nA || !nB || nA.eliminated || nB.eliminated || nA.isBarbarian || nB.isBarbarian || nA.nomadic || nB.nomadic) return false;
+    const suz = state.nations.find(n => n.isSuzerain && !n.eliminated);
+    if (!suz) return false;
+    const inOrder = (id) => id === suz.id || isVassal(state, id, suz.id);
+    return inOrder(aId) && inOrder(bId);
+  }
+
   function adjustRitualLaw(state, delta, onEvent, reason) {
     let raw = delta || 0;
     if (raw < 0) {
@@ -674,7 +684,9 @@ window.LGZ = window.LGZ || {};
         otherNat.royalPardonUntil = (state.elapsedSec || 0) + 900 * daySec;
         otherNat.royalUltimatumRem = 0;
       }
-      adjustRitualLaw(state, 1, onEvent, `${fromNat.name}與${toNat.name}停戰議和`);
+      if (isOrthodoxRitualPair(state, fromId, toId)) {
+        adjustRitualLaw(state, 1, onEvent, `${fromNat.name}與${toNat.name}停戰議和`);
+      }
       adjustRelation(state, fromId, toId, 18);
       for (const ev of state.envoys) {
         if (((ev.nationId === fromId && ev.targetNationId === toId) || (ev.nationId === toId && ev.targetNationId === fromId)) && ev.mission === 'peace') {
@@ -767,7 +779,7 @@ window.LGZ = window.LGZ || {};
         const huaxiaId = fromNat.isBarbarian ? toId : fromId;
         adjustReputation(state, huaxiaId, -6);
         adjustRitualLaw(state, -3.0, onEvent, `${state.nations[huaxiaId].name}與蠻族結盟，天下非議`);
-      } else {
+      } else if (isOrthodoxRitualPair(state, fromId, toId)) {
         adjustRitualLaw(state, 1, onEvent, `${fromNat.name}與${toNat.name}歃血結盟`);
       }
       const evL = getStationedEnvoy(state, fromId, toId); if (evL) addEnvoyLog(state, fromId, evL.personId, `於${toNat.name}歃血締盟`);
@@ -1546,7 +1558,9 @@ window.LGZ = window.LGZ || {};
         if (p.truceRem === 0) {
           adjustReputation(state, p.a, 2);
           adjustReputation(state, p.b, 2);
-          adjustRitualLaw(state, 1, onEvent, '停戰期滿信守盟約');
+          if (isOrthodoxRitualPair(state, p.a, p.b)) {
+            adjustRitualLaw(state, 1, onEvent, '停戰期滿信守盟約');
+          }
         }
       }
       if (p.accessAtoB > 0) {
@@ -3055,7 +3069,7 @@ window.LGZ = window.LGZ || {};
     getSuzerainDynChar, getVassalLabel, hasDiplomaticChannel, getDiplomaticChannelEnvoy,
     getRelationRepMod, getEffectiveReputation,
     getAccessRem, getAccessCool, canTraverseCity, ensureEnvoyRoster, addEnvoyLog, getEnvoyCap,
-    getStationedEnvoy, getActiveEnvoyTo, adjustRelation, adjustReputation, adjustRitualLaw, resolveMediation,
+    getStationedEnvoy, getActiveEnvoyTo, adjustRelation, adjustReputation, isOrthodoxRitualPair, adjustRitualLaw, resolveMediation,
     resolveAiAccessRequest, syncIds, dispatchEnvoy, reassignEnvoy, recallEnvoy, getSpyDepth,
     getNationFarmLevelSum, estimateEnvoyYield, switchEnvoyMission,
     getGiftOptions, sendGift, canBanquetForeignEnvoy, banquetForeignEnvoy,

@@ -3213,16 +3213,30 @@ window.LGZ = window.LGZ || {};
       : tk.kind === 'upgrade_bldg' ? `升級 ${LGZ.BUILDINGS[tk.buildingType || n.buildings[tk.slotIdx]?.type]?.name || ''}`
       : tk.kind === 'promote_pass' ? '築為關隘' : '晉升城邑';
 
-    const isCityPromoTask = n.task && (n.task.kind === 'promote_city' || n.task.kind === 'promote_pass');
-    if (isCityPromoTask || (isMine && n.queue && n.queue.length)) {
+    const hasActiveCityTask = n.task && n.task.kind !== 'reclaim';
+    if (hasActiveCityTask || (isMine && n.queue && n.queue.length)) {
       const tb = document.createElement('div');
-      if (isCityPromoTask) {
+      if (hasActiveCityTask) {
         const pct = Math.min(100, Math.round(n.task.elapsed / Math.max(1, n.task.duration) * 100));
         const rem = LGZ.secToDays(n.task.duration - n.task.elapsed);
         tb.innerHTML = `
-          <div class="ctx-sec-lbl"><span>${fmtTaskLbl(n.task)}</span><span data-live="task-rem" style="font-family:var(--mono);color:var(--gold);">${rem} 日</span></div>
+          <div class="ctx-sec-lbl">
+            <span>${fmtTaskLbl(n.task)}</span>
+            <span style="display:inline-flex;align-items:center;gap:6px;">
+              <span data-live="task-rem" style="font-family:var(--mono);color:var(--gold);">${rem} 日</span>
+              ${isMine ? '<button class="queue-cancel" id="btn-cancel-active-task" title="取消進行中工程（全額退還金、糧與民夫）">×</button>' : ''}
+            </span>
+          </div>
           <div class="mini-prog"><div class="mini-prog-fill" data-live="task-bar" style="width:${pct}%"></div></div>
         `;
+        const cancelActBtn = tb.querySelector('#btn-cancel-active-task');
+        if (cancelActBtn) {
+          cancelActBtn.addEventListener('click', () => {
+            Sound.click();
+            Eco.cancelActiveTask(state, n, pid, pushEvent);
+            renderPopover(); updateTopBar(); renderRoster();
+          });
+        }
       }
       if (isMine && n.queue && n.queue.length) {
         const qs = document.createElement('div');
@@ -3447,17 +3461,63 @@ window.LGZ = window.LGZ || {};
         pop.appendChild(bWarn);
       }
 
+      const isUpgradingThis = !!(n.task && n.task.kind === 'upgrade_bldg' && (n.task.buildingType === b.type || n.buildings[n.task.slotIdx]?.type === b.type));
+      if (isUpgradingThis) {
+        const remDays = LGZ.secToDays(n.task.duration - n.task.elapsed);
+        const upBar = document.createElement('div');
+        upBar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;background:rgba(181,128,36,0.10);border:1px solid rgba(181,128,36,0.28);font-size:11.5px;';
+        upBar.innerHTML = `
+          <span>擴建施工中（剩 <strong>${remDays} 日</strong>）</span>
+          <button class="preset-btn" id="btn-cancel-this-up" style="flex:0 0 auto;padding:3px 9px;color:var(--cinnabar);border-color:rgba(168,56,46,0.38);">取消擴建（全額退費）</button>
+        `;
+        pop.appendChild(upBar);
+        upBar.querySelector('#btn-cancel-this-up').addEventListener('click', () => {
+          Sound.click();
+          Eco.cancelActiveTask(state, n, pid, pushEvent);
+          spec.sub.confirmDemolish = false;
+          renderPopover(); updateTopBar(); renderRoster();
+        });
+      }
+
+      let demSpent = 0;
+      for (let lv = 1; lv <= b.level; lv++) demSpent += Eco.getBuildingCost(b.type, lv);
+      const demRefund = Math.round(demSpent * 0.30);
+      const hasMobHere = b.type === 'barracks' && state.legions.some(l => !l.disbanded && l.nationId === pid && l.nodeId === n.id && l.mobilizeRem > 0);
+      const demBlock = depCaps.length
+        ? `請先拆除依賴此設施的「${depCaps.map(d => LGZ.BUILDINGS[d.type || d]?.name || (d.type || d)).join('、')}」`
+        : (hasMobHere ? '軍團整訓中，暫不可拆除軍營' : '');
+      const demTip = demBlock || `拆除並退還 ${demRefund} 金（建費 30%）`;
+
+      if (spec.sub.confirmDemolish && !demBlock) {
+        const cBox = document.createElement('div');
+        cBox.style.cssText = 'padding:8px 10px;border-radius:9px;background:rgba(168,56,46,0.08);border:1px solid rgba(168,56,46,0.34);display:flex;flex-direction:column;gap:7px;';
+        cBox.innerHTML = `
+          <div style="font-size:11.5px;color:var(--cinnabar);font-weight:600;line-height:1.45;">確定拆除「${bm.name}（${b.level} 級）」？此操作無法復原，將退還 <strong>${demRefund} 金</strong>並空出 1 個建築格。</div>
+          <div class="ctx-btn-row">
+            <button class="act-btn danger" id="btn-demolish-confirm">確認拆除（退 ${demRefund} 金）</button>
+            <button class="act-btn" id="btn-demolish-cancel" style="flex:0 0 auto;min-width:64px;">取消</button>
+          </div>
+        `;
+        pop.appendChild(cBox);
+        cBox.querySelector('#btn-demolish-confirm').addEventListener('click', () => {
+          const res = Eco.demolishBuilding(state, n, pid, spec.sub.slotIdx, pushEvent);
+          if (!res.ok) return;
+          Sound.click();
+          spec.sub = null; renderPopover(); updateTopBar(); renderRoster();
+        });
+        cBox.querySelector('#btn-demolish-cancel').addEventListener('click', () => {
+          Sound.click();
+          spec.sub.confirmDemolish = false; renderPopover();
+        });
+        return;
+      }
+
       const row = document.createElement('div');
       row.className = 'ctx-btn-row';
       const lackUpGold = nat.gold < upCost;
       const lackUpGrain = nat.grain < upGrain;
       const upDisabled = !canUp || lackUpGold || lackUpGrain;
       const upTitle = !buildChk.ok ? (buildChk.reason || '') : (lackUpGold && canUp ? `國庫不足（需 ${upCost} 金）` : (lackUpGrain && canUp ? `存糧不足（需 ${upGrain} 糧）` : ''));
-      const hasMobHere = b.type === 'barracks' && state.legions.some(l => !l.disbanded && l.nationId === pid && l.nodeId === n.id && l.mobilizeRem > 0);
-      const demBlock = depCaps.length
-        ? `請先拆除依賴此設施的「${depCaps.map(d => LGZ.BUILDINGS[d.type || d]?.name || (d.type || d)).join('、')}」`
-        : (hasMobHere ? '軍團整訓中，暫不可拆除軍營' : '');
-      const demTip = demBlock || '拆除並退還部分建費';
       const upBtnHtml = effLvl >= maxL
         ? `<span class="pb-main">${pendingUps > 0 ? '已排至上限' : '已達上限'}</span>`
         : `<span class="pb-main">擴建至 ${effLvl + 1} 級</span><span class="pb-cost">${upCost}金 ${upGrain}糧 · ${LGZ.secToDays(upDur)}日</span>`;
@@ -3472,10 +3532,9 @@ window.LGZ = window.LGZ || {};
         spec.sub = null; renderPopover(); updateTopBar(); renderRoster();
       });
       row.querySelector('#btn-demolish').addEventListener('click', () => {
-        const res = Eco.demolishBuilding(state, n, pid, spec.sub.slotIdx, pushEvent);
-        if (!res.ok) return;
+        if (demBlock) return;
         Sound.click();
-        spec.sub = null; renderPopover(); updateTopBar(); renderRoster();
+        spec.sub.confirmDemolish = true; renderPopover();
       });
       return;
     }
@@ -3676,6 +3735,7 @@ window.LGZ = window.LGZ || {};
     const minCamps = Math.round(baseSize / stepSz);
     const maxCamps = Math.floor((LGZ.LEGION_RULES.maxSize || 2000) / stepSz);
     if (!spec.camps) spec.camps = { inf: 1, arc: 1, cav: 0, siege: 0, elite: 0 };
+    if (!spec.traitId && LGZ.LEGION_TRAITS && LGZ.LEGION_TRAITS.length) spec.traitId = LGZ.LEGION_TRAITS[0].id;
     const camps = spec.camps;
     const uKeys = (Mil.UNIT_KEYS || ['inf', 'arc', 'siege', 'cav', 'elite']);
     const sumCamps = () => uKeys.reduce((s, k) => s + (camps[k] || 0), 0);
@@ -3801,6 +3861,30 @@ window.LGZ = window.LGZ || {};
     else if (grainCrisis) recBlock = '糧儲告急';
     else if (nat.gold < goldCost) recBlock = `國庫不足（需 ${goldCost} 金）`;
     else if (draftInfo.safePool < totTroops) recBlock = `人口不足（需 ${totTroops} 人）`;
+    if (LGZ.LEGION_TRAITS && LGZ.LEGION_TRAITS.length) {
+      const trLbl = document.createElement('div');
+      trLbl.className = 'ctx-sec-lbl';
+      trLbl.innerHTML = '<span>軍團特質（Lv.0 成軍擇一）</span>';
+      pop.appendChild(trLbl);
+      const trGrid = document.createElement('div');
+      trGrid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:4px;';
+      for (const tr of LGZ.LEGION_TRAITS) {
+        const active = spec.traitId === tr.id;
+        const tb = document.createElement('button');
+        tb.type = 'button';
+        tb.className = `preset-btn${active ? ' active' : ''}`;
+        tb.style.cssText = 'display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:5px 7px;text-align:left;line-height:1.25;';
+        tb.innerHTML = `<span style="font-size:11.5px;font-weight:700;">${tr.name}</span><span style="font-size:10px;opacity:0.82;font-weight:400;">${tr.desc}</span>`;
+        tb.addEventListener('click', () => {
+          Sound.click();
+          spec.traitId = tr.id;
+          renderPopover();
+        });
+        trGrid.appendChild(tb);
+      }
+      pop.appendChild(trGrid);
+    }
+
     const foot = document.createElement('div');
     foot.style.cssText = 'font-size:11px;color:var(--ink-secondary);display:flex;justify-content:space-between;gap:6px;';
     foot.innerHTML = `<span>成軍：<strong>${totCamps} 營（${totTroops} 人）</strong>${tooFew ? ' <small style="color:var(--cinnabar);">至少 2 營</small>' : ''}</span><span>軍費：<strong style="color:${nat.gold < goldCost ? 'var(--cinnabar)' : 'inherit'};">${goldCost} 金</strong> · 月耗 ${grainMo} 糧</span>`;
@@ -3817,7 +3901,7 @@ window.LGZ = window.LGZ || {};
       openPopover({ kind: 'node', id: n.id, sx: spec.sx, sy: spec.sy });
     });
     btns.querySelector('#btn-rec-go').addEventListener('click', () => {
-      const leg = Mil.createLegion(state, pid, n.id, camps, spec.customName, pushEvent, null);
+      const leg = Mil.createLegion(state, pid, n.id, camps, spec.customName, pushEvent, null, spec.traitId);
       if (leg) {
         Sound.gong();
         pushEvent({ title: `開始整訓「${leg.name}」（${LGZ.secToDays(60)} 日後成軍）`, severity: 'important', nodeId: n.id, nationId: pid });
@@ -4579,7 +4663,10 @@ window.LGZ = window.LGZ || {};
       pushPill('王師 +18%', 'gold', '天子王師', '天子禁軍戰力加成 +18%，且無斷糧折損。');
     }
     if (sideLegs.some(l => l.trait && l.trait.id === 'breaker')) {
-      pushPill('破城營', 'gold', '破城營', '攻城器械與破陣傷害額外提升 +15%。');
+      pushPill('軍制·破陣', 'gold', '軍團特質 · 破陣', '攻城與衝鋒傷害額外提升 +15%。');
+    }
+    if (sideLegs.some(l => l.trait && l.trait.id === 'steadfast')) {
+      pushPill('軍制·善守', 'gold', '軍團特質 · 善守', '防守戰損 -12%。');
     }
     if (sideLegs.some(l => l.skills && l.skills.atk >= 3)) {
       pushPill('摧枯拉朽', 'buff', '軍團技藝 · 摧枯拉朽', '追加城垣重擊，勝戰回氣奪糧。');
@@ -8246,6 +8333,8 @@ window.LGZ = window.LGZ || {};
       if (cap) panToWorld(cap.x, cap.y);
     });
     document.getElementById('btn-sys-menu').addEventListener('click', () => { Sound.click(); openSysModal(false); });
+    const btnMobileMenu = document.getElementById('btn-mobile-menu');
+    if (btnMobileMenu) btnMobileMenu.addEventListener('click', () => { Sound.click(); openSysModal(false); });
     document.getElementById('btn-sys-close').addEventListener('click', () => { closeModalById('sys-modal'); });
     document.getElementById('chk-autopause').addEventListener('change', (e) => { state.autoPause = e.target.checked; });
     const btnReorgClose = document.getElementById('btn-reorg-close');
