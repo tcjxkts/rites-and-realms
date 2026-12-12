@@ -678,12 +678,15 @@ window.LGZ = window.LGZ || {};
       const autoTierKey = LGZ.getAutoCourtTier ? LGZ.getAutoCourtTier(eco.myCities.length, nat) : 'nan';
       const courtTier = (LGZ.COURT_TIERS && LGZ.COURT_TIERS[autoTierKey]) || (LGZ.COURT_TIERS && LGZ.COURT_TIERS.nan);
       if (!nat.isSuzerain && !nat.nomadic && !nat.isBarbarian) {
+        const hadTier = !!nat.courtTier;
         nat.courtTier = autoTierKey;
         if (nat.monarch && LGZ.getMonarchTitle) nat.monarch.title = LGZ.getMonarchTitle(state, nat);
         const rankOrd = { nan: 1, zi: 2, bo: 3, hou: 4, gong: 5, wang: 6 };
         const newOrd = rankOrd[autoTierKey] || 1;
         const prevOrd = rankOrd[prevTierKey] || 1;
-        if (newOrd > prevOrd && !(nat.selfKing || nat.isSelfKing)) {
+        if (!hadTier) {
+          nat.peakCourtTierIdx = Math.max(nat.peakCourtTierIdx || 1, newOrd);
+        } else if (newOrd > prevOrd && !(nat.selfKing || nat.isSelfKing)) {
           const peak = nat.peakCourtTierIdx || 1;
           let grantedRep = 0;
           if (newOrd > peak) {
@@ -1409,7 +1412,7 @@ window.LGZ = window.LGZ || {};
     const yearText = `${dynChar}${absYear}年 ${LGZ.SEASONS[totalMonths % 12]}`;
     const cleanName = typeof customName === 'string' ? customName.trim().slice(0, 24) : '';
     const payload = {
-      v: '1.5.4',
+      v: '1.5.5',
       repScaleV2: true,
       saveName: cleanName,
       savedTs: Date.now(),

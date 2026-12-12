@@ -358,7 +358,7 @@ window.LGZ = window.LGZ || {};
     if (nationId === state.playerNationId && onEvent) {
       const mLbl = envoy.mission === 'spy' ? '暗樁諜報' : (envoy.mission === 'grain' ? '糴糧' : (envoy.mission === 'peace' ? '議和特使' : (envoy.mission === 'summit' ? '赴朝饗' : '通商')));
       onEvent({
-        title: `派遣使節前往${targetNat.name}都城（${mLbl}）`,
+        title: `派遣使節前往${targetNat.name}都城`,
         severity: 'world', nodeId: nat.capitalId, nationId
       });
     }
@@ -799,7 +799,7 @@ window.LGZ = window.LGZ || {};
     if (!p || p.atWar) return { ok: false, reason: '已在交戰中' };
     const targNat = state.nations[toId];
     if (targNat && targNat.isSuzerain && isVassal(state, fromId, toId)) {
-      return { ok: false, reason: `${getVassalLabel(state)}須先「稱王自立」方可與王室兵戎相見` };
+      return { ok: false, reason: `${getVassalLabel(state)}須先「僭號稱王」方可與王室兵戎相見` };
     }
     if (getAccessCool(state, fromId, toId) > 0) {
       return { ok: false, reason: `借道撤軍休整期內（餘 ${LGZ.secToDays(getAccessCool(state, fromId, toId))} 日）` };
@@ -858,14 +858,14 @@ window.LGZ = window.LGZ || {};
       return { ok: false, reason: '不符合條件' };
     }
     if (!isVassal(state, nationId, suz.id)) {
-      return { ok: false, reason: `僅${getVassalLabel(state)}可宣告稱王自立` };
+      return { ok: false, reason: `僅${getVassalLabel(state)}可宣告僭號稱王` };
     }
     if (nat.courtTier === 'wang' || nat.selfKing) {
       return { ok: false, reason: '已然稱王' };
     }
     const cities = state.nodes.filter(n => n.ownerId === nationId && n.level > 0).length;
     if (cities < 4) {
-      return { ok: false, reason: `須達伯爵以上（至少 4 城，目前 ${cities} 城）方可稱王自立` };
+      return { ok: false, reason: `須達伯爵以上（至少 4 城，目前 ${cities} 城）方可僭號稱王` };
     }
     return { ok: true };
   }
@@ -1015,8 +1015,9 @@ window.LGZ = window.LGZ || {};
     nat.selfKing = true;
     nat.courtTier = 'wang';
     nat.peakCourtTier = 'wang';
+    nat.peakCourtTierIdx = 6;
     adjustRelation(state, nationId, suz.id, -50);
-    const res = triggerSuzerainReaction(state, nationId, suz.id, '稱王自立', onEvent);
+    const res = triggerSuzerainReaction(state, nationId, suz.id, '僭號稱王', onEvent);
     return { ok: true, calledCoalition: res.called, joinedCount: res.joinedCount };
   }
 

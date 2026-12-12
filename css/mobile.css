@@ -1,5 +1,5 @@
 /* ==========================================================================
-   《列國輿圖》v1.5.4 Mobile, iPad & iOS PWA Adaptation
+   《列國輿圖》v1.5.5 Mobile, iPad & iOS PWA Adaptation
    - Top HUD Scheme 2: full-width status-bar header (#island-ritual) blended
      into iOS safe-top + standalone floating rice-paper resource pill (#island-res)
    - Live event feed (#event-feed) redesigned as centered wide iOS notification
@@ -531,8 +531,9 @@ html, body {
     top: auto;
     width: auto;
     max-width: calc(100vw - 16px);
-    height: min(60dvh, 460px);
-    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 128px);
+    height: auto;
+    min-height: 210px;
+    max-height: min(66dvh, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 128px));
     border-radius: 16px;
     padding-bottom: 10px;
     z-index: 48;

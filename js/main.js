@@ -2248,8 +2248,8 @@ window.LGZ = window.LGZ || {};
           card.className = 'dip-card suz-card';
           const suzMt = (tNat.monarch && tNat.monarch.talentId && LGZ.Talents) ? LGZ.Talents.getTalentById(state, tNat.monarch.talentId) : null;
           const suzSvg = suzMt
-            ? renderPortraitBtn(suzMt, 'suzerain', tNat.color.fill, 54)
-            : (tNat.monarch ? LGZ.Portraits.renderSvg(tNat.monarch.seed, 'suzerain', tNat.color.fill, 54) : '');
+            ? renderPortraitBtn(suzMt, 'suzerain', tNat.color.fill, 48)
+            : (tNat.monarch ? LGZ.Portraits.renderSvg(tNat.monarch.seed, 'suzerain', tNat.color.fill, 48) : '');
           const suzPersKey = (tNat.monarch && tNat.monarch.suzPersonality) || 'ritual';
           const suzPers = (LGZ.SUZERAIN_PERSONALITIES && LGZ.SUZERAIN_PERSONALITIES[suzPersKey]) || { name: '重禮守成', desc: '好雅頌禮樂' };
           const ritMeta = LGZ.getRitualEraMeta ? LGZ.getRitualEraMeta(state.ritualLaw) : { title: '王綱尚存' };
@@ -2268,26 +2268,44 @@ window.LGZ = window.LGZ || {};
                     <span style="font-size:11.5px;font-weight:700;color:${tier.color};" title="王廷好感 ${p.rel}">${tier.name}</span>${statusHtml}
                   </div>
                 </div>
-                <div class="suz-meta-line">${monFull} ｜ 天下禮法：<strong>${ritMeta.title}</strong>${env ? ` ｜ 駐王都使節：${env.name || '特使'}` : ''}</div>
-                <div class="dip-actions" data-nrow="1"></div>
+                <div class="dip-nat-bottom">
+                  <div class="suz-meta-line">${monFull} ｜ 天下禮法：<strong>${ritMeta.title}</strong>${env ? ` ｜ 駐使：${env.name || '特使'}` : ''}</div>
+                  <div class="dip-actions dip-actions-right" data-nrow="1"></div>
+                </div>
               </div>
             </div>
           `;
         } else {
           card.className = 'dip-card';
+          const tMt = LGZ.Talents ? LGZ.Talents.getMonarchTalent(state, tNat.id) : null;
+          const tSvg = tMt
+            ? renderPortraitBtn(tMt, 'monarch', tNat.color.fill, 44)
+            : (tNat.monarch ? LGZ.Portraits.renderSvg(tNat.monarch.seed, 'monarch', tNat.color.fill, 44, tNat.culture) : '');
+          const tRankBadge = tMt ? renderRankBadge(tMt, tNat) : '';
+          const tMonTitle = LGZ.getMonarchTitle ? LGZ.getMonarchTitle(state, tNat) : (tNat.monarch ? tNat.monarch.title : '國君');
+          const tMonName = (tNat.monarch && tNat.monarch.name) || (tMt && tMt.name) || '';
+          const tMonFull = tMonName ? `${tMonTitle} · ${tMonName}` : tMonTitle;
           card.innerHTML = `
-            <div class="dip-card-head">
-              <div class="dip-nat-id">
-                <span class="dip-dot" style="background:${tNat.color.fill};"></span>
-                <span>${tNat.name}</span>
-                ${tNat.isBarbarian ? `<span class="barb-badge" data-tname="${tNat.nomadic ? '塞外遊牧' : '塞外定居'}" data-tcat="蠻族態勢" data-tdesc="${tNat.nomadic ? '尚無固定城池，免除軍餉與公室常費，可快速墾荒或奪城立國。' : '已入主中原定都，納入列國邦交並適用城邑內政規則。'}" data-tstate="塞外部族">${tNat.nomadic ? '塞外遊牧' : '塞外定居'}</span>` : `<span class="ctx-badge" data-tname="${pers.name}" data-tcat="國君傾向" data-tdesc="${pers.desc}" data-tstate="影響該國擴張與外交決策">${pers.name}</span>`}
-                ${env ? `<span style="font-size:10.5px;color:var(--ink-muted);">駐使：${env.name || '特使'}</span>` : ''}
-              </div>
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                ${tNat.nomadic ? '<span class="status-chip battle">遊牧劫掠</span>' : `<span style="font-size:11px;font-weight:700;color:${tier.color};" title="邦交指數 ${p.rel}">${tier.name}</span>${statusHtml}`}
+            <div class="dip-nat-body">
+              ${tSvg ? `<div class="dip-nat-portrait">${tSvg}</div>` : ''}
+              <div class="dip-nat-info">
+                <div class="dip-card-head">
+                  <div class="dip-nat-id">
+                    <span class="dip-dot" style="background:${tNat.color.fill};"></span>
+                    <span class="dip-nat-name">${tNat.name}</span>
+                    ${tRankBadge}
+                    ${tNat.isBarbarian ? `<span class="barb-badge" data-tname="${tNat.nomadic ? '塞外遊牧' : '塞外定居'}" data-tcat="蠻族態勢" data-tdesc="${tNat.nomadic ? '尚無固定城池，免除軍餉與公室常費，可快速墾荒或奪城立國。' : '已入主中原定都，納入列國邦交並適用城邑內政規則。'}" data-tstate="塞外部族">${tNat.nomadic ? '塞外遊牧' : '塞外定居'}</span>` : `<span class="ctx-badge" data-tname="${pers.name}" data-tcat="國君傾向" data-tdesc="${pers.desc}" data-tstate="影響該國擴張與外交決策">${pers.name}</span>`}
+                  </div>
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    ${tNat.nomadic ? '<span class="status-chip battle">遊牧劫掠</span>' : `<span style="font-size:11px;font-weight:700;color:${tier.color};" title="邦交指數 ${p.rel}">${tier.name}</span>${statusHtml}`}
+                  </div>
+                </div>
+                <div class="dip-nat-bottom">
+                  <div class="dip-nat-meta">${tMonFull}${env ? ` ｜ 駐使：${env.name || '特使'}` : ''}</div>
+                  <div class="dip-actions dip-actions-right" data-nrow="1"></div>
+                </div>
               </div>
             </div>
-            <div class="dip-actions" data-nrow="1"></div>
           `;
         }
         const row = card.querySelector('[data-nrow="1"]');
@@ -2299,7 +2317,7 @@ window.LGZ = window.LGZ || {};
         if (env && (env.state === 'stationed' || env.state === 'audience')) {
           const bAud = document.createElement('button');
           bAud.className = 'dip-btn active'; bAud.textContent = tNat.isSuzerain ? '殿前朝議' : '殿前議約';
-          bAud.addEventListener('click', () => { Sound.click(); closeModalById('ledger-modal'); openAudienceModal(env.id); });
+          bAud.addEventListener('click', () => { Sound.click(); openAudienceModal(env.id); closeModalById('ledger-modal'); });
           row.appendChild(bAud);
         } else if (!env) {
           const bSend = document.createElement('button');
@@ -2363,10 +2381,10 @@ window.LGZ = window.LGZ || {};
             const skChk = Dip.canDeclareSelfKing(state, pid);
             const bKing = document.createElement('button');
             bKing.className = 'dip-btn war';
-            bKing.textContent = '稱王自立';
+            bKing.textContent = '僭號稱王';
             bKing.disabled = !skChk.ok;
             if (!skChk.ok) bKing.title = skChk.reason || '條件未足';
-            bKing.dataset.actTitle = '稱王自立';
+            bKing.dataset.actTitle = '僭號稱王';
             bKing.dataset.actBody = `宣告不再奉${tNat.name}為主，脫離${vassalLbl}自稱國王！天下禮法偏高時將引發天子頒詔勤王。`;
             bKing.dataset.actMeta = skChk.ok ? '脫離封邦 · 可能觸發勤王討逆' : (skChk.reason || '條件未足');
             bKing.addEventListener('click', () => {
@@ -2375,6 +2393,56 @@ window.LGZ = window.LGZ || {};
             });
             row.appendChild(bKing);
           }
+        }
+
+        // My Stationed Envoy Quick-Control Strip (職司切換 / 贈禮 / 召回 一站完成)
+        if (env && env.state === 'stationed' && env.mission !== 'summit' && !p.atWar) {
+          const myETal = (LGZ.Talents && env.talentId) ? LGZ.Talents.getTalentById(state, env.talentId) : null;
+          const myESvg = myETal ? renderPortraitBtn(myETal, 'envoy', nat.color.fill, 26) : LGZ.Portraits.renderSvg(env.seed || 101, 'envoy', nat.color.fill, 26);
+          const estCur = Dip.estimateEnvoyYield ? Dip.estimateEnvoyYield(state, env) : { isTriMode: false, depth: env.networkDepth || 1 };
+          const isTri = !!estCur.isTriMode;
+          const mStrip = document.createElement('div');
+          mStrip.className = 'my-envoy-strip';
+          mStrip.innerHTML = `
+            <span class="ctx-badge" style="background:rgba(47,125,91,0.14);color:#1d593e;">我方駐使</span>
+            ${myESvg}
+            <span style="font-size:11.5px;font-weight:600;color:var(--ink-primary);">${env.name || (myETal && myETal.name) || '特使'}</span>
+          `;
+          const ctrlWrap = document.createElement('div');
+          ctrlWrap.style.cssText = 'display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto;';
+          for (const [mKey, mLbl] of [['trade', '通商'], ['grain', '糴糧'], ['spy', '諜報']]) {
+            const act = isTri || env.mission === mKey;
+            const bm = document.createElement('button');
+            bm.className = `dip-btn${act ? ' active' : ''}`;
+            bm.textContent = mLbl;
+            bm.addEventListener('click', () => {
+              if (isTri || env.mission === mKey) return;
+              Sound.click();
+              Dip.switchEnvoyMission(state, env, mKey);
+              openLedgerModal('rep');
+              renderDipModal();
+            });
+            ctrlWrap.appendChild(bm);
+          }
+          const bGift = document.createElement('button');
+          bGift.className = 'dip-btn'; bGift.textContent = '贈禮';
+          bGift.addEventListener('click', () => {
+            Sound.click();
+            openGiftModal(tNat.id, env);
+          });
+          ctrlWrap.appendChild(bGift);
+          const bRec = document.createElement('button');
+          bRec.className = 'dip-btn'; bRec.textContent = '召回';
+          bRec.addEventListener('click', () => {
+            Sound.click();
+            Dip.recallEnvoy(state, env, true);
+            openLedgerModal('rep');
+            renderDipModal();
+            updateTopBar();
+          });
+          ctrlWrap.appendChild(bRec);
+          mStrip.appendChild(ctrlWrap);
+          card.appendChild(mStrip);
         }
 
         // Interactive Foreign Envoy in Player Capital (彼使在朝 → 召見外使; spies still disguised)
@@ -2398,15 +2466,15 @@ window.LGZ = window.LGZ || {};
           bSummon.addEventListener('click', (e) => {
             e.stopPropagation();
             Sound.click();
-            closeModalById('ledger-modal');
             openForeignAudienceModal(foreignEnv.id);
+            closeModalById('ledger-modal');
           });
           fStrip.appendChild(bSummon);
           fStrip.addEventListener('click', (e) => {
             if (e.target.closest('.portrait-btn')) return;
             Sound.click();
-            closeModalById('ledger-modal');
             openForeignAudienceModal(foreignEnv.id);
+            closeModalById('ledger-modal');
           });
           card.appendChild(fStrip);
         }
@@ -2746,11 +2814,6 @@ window.LGZ = window.LGZ || {};
         });
         list.appendChild(bar);
       } else {
-        const hintBar = document.createElement('div');
-        hintBar.className = 'tal-action-bar';
-        hintBar.innerHTML = `<span>境內城邑與駐軍荒地之在野賢士 · 付費一鍵延攬入朝</span>`;
-        list.appendChild(hintBar);
-
         if (!idleVis.length) {
           const emp = document.createElement('div');
           emp.style.cssText = 'font-size:11.5px;color:var(--ink-muted);padding:12px 8px;text-align:center;line-height:1.6;';
@@ -2760,7 +2823,7 @@ window.LGZ = window.LGZ || {};
           for (const t of idleVis) {
             const nd = state.nodes[t.nodeId];
             const cost = LGZ.Talents.getRecruitCost(t);
-            const rm = LGZ.Talents.getRankMeta(t.rankIdx);
+            const hasDiscount = (t.idleYears || 0) >= 3;
             const ageTier = LGZ.Talents.getAgeTier ? LGZ.Talents.getAgeTier(state, t) : { label: '壯年' };
             const ageStr = ageTier.label;
             const willDeficit = (pNat.gold || 0) - cost < 0;
@@ -2773,7 +2836,7 @@ window.LGZ = window.LGZ || {};
                 <div class="tal-card-body">
                   <div class="tal-card-head">
                     <div class="tal-left-col">
-                      <div class="tal-name-line"><span>${t.name}</span></div>
+                      <div class="tal-name-line"><span>${t.name}</span>${hasDiscount ? '<span class="ctx-badge" style="background:rgba(47,125,91,0.16);color:#1d593e;margin-left:4px;">折價</span>' : ''}</div>
                       <div class="tal-meta-line">${ageStr} · ${locTxt}</div>
                     </div>
                     <div class="tal-right-col">
@@ -2781,7 +2844,7 @@ window.LGZ = window.LGZ || {};
                         ${renderRankBadge(t, null)}
                         <button class="act-btn primary" data-recruit="1" style="flex:0 0 auto;padding:3px 8px;font-size:11px;min-width:66px;">延攬 ${cost}金</button>
                       </div>
-                      <div class="tal-right-sub"><span>月俸 ${rm.retainerSalary}～${rm.salary}金</span>${willDeficit ? '<strong style="color:var(--cinnabar);">赤字</strong>' : ''}</div>
+                      ${willDeficit ? '<div class="tal-right-sub"><strong style="color:var(--cinnabar);">延攬後將赤字</strong></div>' : ''}
                     </div>
                   </div>
                   ${renderTraitPills(t.traits, 'idle', false, t.hobby)}
@@ -2798,6 +2861,12 @@ window.LGZ = window.LGZ || {};
             el.addEventListener('click', () => { Sound.click(); openBioModal(t.id); });
             list.appendChild(el);
           }
+          const hintBar = document.createElement('div');
+          hintBar.className = 'tal-action-bar';
+          hintBar.style.marginTop = '8px';
+          hintBar.style.marginBottom = '0';
+          hintBar.innerHTML = `<span>境內城邑與駐軍荒地之在野賢士 · 付費一鍵延攬入朝</span>`;
+          list.appendChild(hintBar);
         }
       }
     }
@@ -5270,7 +5339,8 @@ window.LGZ = window.LGZ || {};
         : (active ? `trait-pill active ${tr.cat === 'national' ? 'national' : (tr.cat === 'flaw' ? 'flaw' : '')}` : 'trait-pill inactive');
       const catTag = LGZ.Talents.CAT_LABELS[tr.cat] || '';
       const stateNote = role === 'idle' ? '在野尚未入朝' : (role === 'retainer' ? '在朝門客（尚未授職）' : (active ? '當前職務生效中' : '目前職務未生效'));
-      const prefix = (isUnassigned && dm.ch) ? `<i class="tp-dom">${dm.ch}</i>` : '';
+      const domChar = dm.prefix || dm.ch || '';
+      const prefix = (isUnassigned && domChar) ? `<i class="tp-dom">${domChar}</i>` : '';
       parts.push(`<span class="${cls}" data-tname="${tr.name}" data-tcat="${catTag}" data-tdesc="${tr.desc}" data-tstate="${stateNote}">${prefix}${tr.name}</span>`);
     }
     if (hobby && hobby.name) {
@@ -5424,7 +5494,7 @@ window.LGZ = window.LGZ || {};
       ${hobbyBox}
       ${(locTarget || isMySubject) ? `<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
         ${locateBtnHtml}
-        ${isMySubject ? `<button class="act-btn danger" id="btn-bio-dismiss" style="flex:0 0 auto;padding:5px 12px;font-size:11.5px;white-space:nowrap;">罷黜下野（聲譽 -${dismissCost}）</button>` : ''}
+        ${isMySubject ? `<button class="act-btn danger" id="btn-bio-dismiss" style="flex:0 0 auto;padding:5px 12px;font-size:11.5px;white-space:nowrap;">罷黜下野</button>` : ''}
       </div>` : ''}
       <div class="ctx-sec-lbl"><span>生平大事記（${logs.length}）</span></div>
       <div class="bio-logs">${logs.map(lg => `<div>• ${lg}</div>`).join('')}</div>
@@ -5545,7 +5615,10 @@ window.LGZ = window.LGZ || {};
     if (!btn) return;
     const myCities = state.nodes.filter(n => n.ownerId === state.playerNationId && n.level > 0);
     const onCount = myCities.filter(n => n.autoGov).length;
-    btn.classList.toggle('active', onCount > 0);
+    const isAll = myCities.length > 0 && onCount === myCities.length;
+    const isPartial = onCount > 0 && onCount < myCities.length;
+    btn.classList.toggle('active', isAll);
+    btn.classList.toggle('partial', isPartial);
   }
 
   function openAiAccessModal(ev) {
@@ -6048,15 +6121,10 @@ window.LGZ = window.LGZ || {};
     const popHint = LGZ.getWorldRankHint ? LGZ.getWorldRankHint(rankOf('pop'), totalAlive, 'pop') : '';
     const milHint = LGZ.getWorldRankHint ? LGZ.getWorldRankHint(rankOf('troops'), totalAlive, 'mil') : '';
 
-    const curTierKey = LGZ.getAutoCourtTier ? LGZ.getAutoCourtTier(myM.cities) : (nat.courtTier || 'nan');
+    const curTierKey = LGZ.getAutoCourtTier ? LGZ.getAutoCourtTier(myM.cities, nat) : (nat.courtTier || 'nan');
     const curTierMeta = (LGZ.COURT_TIERS && LGZ.COURT_TIERS[curTierKey]) || { rankChar: '男', name: '男爵之制', short: '男' };
     const monTitle = LGZ.getMonarchTitle ? LGZ.getMonarchTitle(state, nat) : m.title;
-    const tierOrder = ['nan', 'zi', 'bo', 'hou', 'gong'];
-    const nextIdx = tierOrder.indexOf(curTierKey) + 1;
-    const nextMeta = (nextIdx > 0 && nextIdx < tierOrder.length && LGZ.COURT_TIERS) ? LGZ.COURT_TIERS[tierOrder[nextIdx]] : null;
-    const nextHint = nextMeta
-      ? `領邑達 ${nextMeta.minCities} 城將自動晉升「${nextMeta.name}」（尚差 ${Math.max(1, nextMeta.minCities - myM.cities)} 城）`
-      : '已居上公尊爵（朝饗威望 +5 · 晉爵聲譽 +8）';
+    const eraStr = `${cal.eraNm}${cal.eraYr === 1 ? '元' : cal.eraYr}年`;
 
     const courtAll = LGZ.Talents ? LGZ.Talents.getCourtTalents(state, pid) : [];
     const retAll = LGZ.Talents ? LGZ.Talents.getCourtRetainers(state, pid) : [];
@@ -6066,8 +6134,7 @@ window.LGZ = window.LGZ || {};
         ${svg}
         <div class="envoy-main">
           <div style="font-size:18px;font-weight:700;letter-spacing:2px;color:var(--ink-primary);">${monTitle} · ${m.name} ${mt ? renderRankBadge(mt, nat) : ''}</div>
-          <div style="font-size:12px;color:var(--ink-secondary);">在位第 <strong>${reignYears}</strong> 年 ｜ 都城：<strong>${cap ? LGZ.getDisplayName(cap) : '—'}</strong></div>
-          <div style="font-size:11.5px;color:var(--ink-muted);">${cal.dyn}曆 ${cal.absYear} 年（${cal.eraNm}${cal.eraYr === 1 ? '元' : cal.eraYr}年） · 在朝 ${courtAll.length} 人（門客 ${retAll.length}） · 聲譽 ${Math.round(nat.reputation || 0)} · 文教 ${cs.score}</div>
+          <div style="font-size:12px;color:var(--ink-secondary);">在位第 <strong>${reignYears}</strong> 年（${eraStr}） ｜ 都城：<strong>${cap ? LGZ.getDisplayName(cap) : '—'}</strong></div>
           ${mt ? renderTraitPills(mt.traits, 'monarch', true, mt.hobby) : ''}
         </div>
       </div>
@@ -6077,11 +6144,10 @@ window.LGZ = window.LGZ || {};
         <div class="ctx-stat-box"><div class="k">常備軍力</div><div class="v">${Math.floor(myM.troops)} 人</div><div class="rank-hint-tag">${milHint}</div></div>
       </div>
       <div class="ctx-stats-row">
-        <div class="ctx-stat-box"><div class="k">百官俸祿</div><div class="v">-${payrollMo} 金/月</div><div class="rank-hint-tag">在朝 ${courtAll.length} 人</div></div>
+        <div class="ctx-stat-box"><div class="k">百官俸祿</div><div class="v">-${payrollMo} 金/月</div><div class="rank-hint-tag">在朝 ${courtAll.length} · 門客 ${retAll.length}</div></div>
         <div class="ctx-stat-box"><div class="k">公室常費</div><div class="v">-${courtCur.goldPerMonth}金 · -${courtCur.grainPerMonth}糧</div><div class="rank-hint-tag">${curTierMeta.name}</div></div>
-        <div class="ctx-stat-box"><div class="k">每月淨稅</div><div class="v">${goldMo >= 0 ? '+' : ''}${goldMo} 金</div></div>
+        <div class="ctx-stat-box"><div class="k">文教禮儀</div><div class="v">${cs.score}</div><div class="rank-hint-tag">學宮 ${cs.maxAc} · 禮賓 ${cs.embLvl}</div></div>
       </div>
-      <div style="font-size:11px;color:var(--ink-muted);padding:4px 6px;background:rgba(120,106,86,0.08);border-radius:8px;">${nextHint}</div>
     `;
   }
 
@@ -7118,7 +7184,7 @@ window.LGZ = window.LGZ || {};
       intro.innerHTML = `
         ${tMt ? renderPortraitBtn(tMt, tNat.isSuzerain ? 'suzerain' : 'monarch', tNat.color.fill, 54) : LGZ.Portraits.renderSvg(tMon.seed, tNat.isSuzerain ? 'suzerain' : 'monarch', tNat.color.fill, 54, tNat.culture)}
         <div class="speech-bubble">
-          <div class="speech-who">${tMon.title} · ${tMon.name}（${tNat.name}）</div>
+          <div class="speech-who">${tMon.title} · ${tMon.name}</div>
           <div>我方使節 <strong>${evDisplayName}</strong> 已抵都城覲見，${inTreaty ? '請擇一議題當殿商議：' : '請定奪使事：'}</div>
         </div>
         ${evTal ? renderPortraitBtn(evTal, 'envoy', pNat.color.fill, 48) : LGZ.Portraits.renderSvg(ev.seed || 101, 'envoy', pNat.color.fill, 48)}
@@ -7458,70 +7524,43 @@ window.LGZ = window.LGZ || {};
     if (!list) return;
     list.innerHTML = '';
 
-    // ENVOYS (Person-Centric Cards with Direct SVG Portrait & Two-Zone Actions)
-    const targets = state.nations.filter(n => n.id !== pid && !n.eliminated && !n.nomadic).sort((a, b) => (b.isSuzerain ? 1 : 0) - (a.isSuzerain ? 1 : 0));
+    // ENVOYS (Compact Quick-Control Cards; cross-nation dispatch routed cleanly to 列國邦交)
+      const jumpToRepLedger = () => {
+        Sound.click();
+        state.repPickerFor = null;
+        closeGovDrawer();
+        openLedgerModal('rep');
+      };
       for (const person of roster.slice(0, envCap)) {
         const ev = activeEnvs.find(e => e.personId === person.id) || null;
         const card = document.createElement('div');
-        card.className = 'dip-card';
+        card.className = 'dip-card envoy-compact-card';
         const eTal = (LGZ.Talents && person.talentId) ? LGZ.Talents.getTalentById(state, person.talentId) : null;
-        const svg = eTal ? renderPortraitBtn(eTal, 'envoy', pNat.color.fill, 64) : LGZ.Portraits.renderSvg(person.seed, 'envoy', pNat.color.fill, 64);
-        const logsHtml = '';
+        const svg = eTal ? renderPortraitBtn(eTal, 'envoy', pNat.color.fill, 42) : LGZ.Portraits.renderSvg(person.seed, 'envoy', pNat.color.fill, 42);
         const eTraitsHtml = eTal ? renderTraitPills(eTal.traits, 'envoy', false, eTal.hobby) : '';
-        const eSalTxt = eTal ? ` · 俸 ${LGZ.Talents.getTalentSalary(eTal)}金/月` : '';
+        const eSalTxt = eTal ? ` · ${LGZ.Talents.getTalentSalary(eTal)}金/月` : '';
         if (!ev) {
           card.innerHTML = `
-            <div class="envoy-profile">
+            <div class="envoy-profile" style="align-items:flex-start;gap:9px;">
               ${svg}
-              <div class="envoy-main">
+              <div class="envoy-main" style="gap:4px;">
                 <div class="dip-card-head">
-                  <div class="dip-nat-id"><span>${person.name}</span><span class="ctx-badge">${person.temperament || '溫雅端方'}${eSalTxt}</span><span class="status-chip ready">都城待命</span></div>
+                  <div class="dip-nat-id"><span>${person.name}</span><span class="ctx-badge">${person.temperament || '溫雅端方'}${eSalTxt}</span></div>
+                  <span class="status-chip ready">都城待命</span>
                 </div>
                 ${eTraitsHtml}
-                <div class="envoy-zone">
-                  <span class="zone-lbl">調遣</span>
-                  <button class="dip-btn" data-pick="1">出使他國</button>
+                <div class="envoy-compact-bar">
+                  <button class="dip-btn active" data-jump-rep="1">列國調遣 ›</button>
                   <button class="dip-btn" data-swap-envoy="1" data-act-title="撤換使節" data-act-body="原使節 ${person.name} 卸任後將退回都城為在朝門客，自在朝門客授節接任免另支聘金。" data-act-meta="僅都城待命時可撤換">撤換</button>
                 </div>
               </div>
             </div>
-            ${logsHtml}
           `;
-          card.querySelector('[data-pick="1"]').addEventListener('click', () => {
-            Sound.click();
-            state.dipPickerFor = (state.dipPickerFor === person.id) ? null : person.id;
-            renderDipModal();
-          });
+          card.querySelector('[data-jump-rep="1"]').addEventListener('click', jumpToRepLedger);
           card.querySelector('[data-swap-envoy="1"]').addEventListener('click', () => {
             Sound.click();
             openTalentPicker('envoy_replace', person.id);
           });
-
-          if (state.dipPickerFor === person.id) {
-            const pkWrap = document.createElement('div');
-            pkWrap.style.cssText = 'padding-top:6px;border-top:1px solid var(--glass-border-subtle);';
-            const headLbl = document.createElement('div');
-            headLbl.className = 'envoy-dispatch-head';
-            headLbl.textContent = '自都城出發 · 擇國出使';
-            pkWrap.appendChild(headLbl);
-            const grid = document.createElement('div');
-            grid.className = 'envoy-target-grid';
-            for (const tn of targets) {
-              if (Dip.getActiveEnvoyTo(state, pid, tn.id)) continue;
-              const atW = Dip.isAtWar(state, pid, tn.id);
-              const b = document.createElement('button');
-              b.className = `envoy-target-pill${atW ? ' war' : ''}`;
-              b.textContent = `${tn.name}${atW ? '·議和' : ''}`;
-              b.addEventListener('click', () => {
-                if (Dip.dispatchEnvoy(state, pid, tn.id, atW ? 'peace' : 'trade', pushEvent, person)) {
-                  Sound.chime(); state.dipPickerFor = null; renderDipModal(); updateTopBar();
-                }
-              });
-              grid.appendChild(b);
-            }
-            pkWrap.appendChild(grid);
-            card.appendChild(pkWrap);
-          }
         } else {
           const tNat = state.nations[ev.targetNationId];
           const p = tNat ? Dip.getPair(state, pid, tNat.id) : null;
@@ -7533,32 +7572,23 @@ window.LGZ = window.LGZ || {};
           else if (ev.state === 'traveling') stTxt = `赴${tNat?.name || ''}都城`;
           else if (ev.mission === 'summit') stTxt = '赴王都朝饗';
           else if (ev.state === 'audience') stTxt = `抵${tNat?.name || ''}·待議約`;
-          else if (isTri) stTxt = `駐${tNat?.name || ''}·三策並行 ${ev.networkDepth} 級`;
+          else if (isTri) stTxt = `駐${tNat?.name || ''}·三策 ${ev.networkDepth} 級`;
           else stTxt = `駐${tNat?.name || ''}·${ev.mission === 'spy' ? `諜報 ${ev.networkDepth} 級` : (ev.mission === 'grain' ? `糴糧 ${ev.networkDepth} 級` : `通商 ${ev.networkDepth} 級`)}`;
 
           card.innerHTML = `
-            <div class="envoy-profile">
+            <div class="envoy-profile" style="align-items:flex-start;gap:9px;">
               ${svg}
-              <div class="envoy-main">
+              <div class="envoy-main" style="gap:4px;">
                 <div class="dip-card-head">
-                  <div class="dip-nat-id">
-                    <span>${ev.name || person.name}</span>
-                    <span class="ctx-badge">${person.temperament || '溫雅端方'}${eSalTxt}</span>
-                    <span class="status-chip ${ev.state === 'stationed' ? 'ready' : 'march'}">${stTxt}</span>
-                  </div>
+                  <div class="dip-nat-id"><span>${ev.name || person.name}</span><span class="ctx-badge">${person.temperament || '溫雅端方'}${eSalTxt}</span></div>
+                  <span class="status-chip ${ev.state === 'stationed' ? 'ready' : 'march'}">${stTxt}</span>
                 </div>
                 ${eTraitsHtml}
-                <div class="envoy-zone" data-z-duty="1"><span class="zone-lbl">駐館職司</span></div>
-                <div class="envoy-zone" data-z-act="1"><span class="zone-lbl">即時交涉</span></div>
-                <div class="envoy-zone" data-z-move="1"><span class="zone-lbl">調遣動向</span></div>
+                <div class="envoy-compact-bar" data-cbar="1"></div>
               </div>
             </div>
-            ${logsHtml}
           `;
-          const zDuty = card.querySelector('[data-z-duty="1"]');
-          const zAct = card.querySelector('[data-z-act="1"]');
-          const zMove = card.querySelector('[data-z-move="1"]');
-
+          const cbar = card.querySelector('[data-cbar="1"]');
           if (ev.state === 'stationed' && ev.mission !== 'summit' && p && !p.atWar) {
             const trdActive = isTri || ev.mission === 'trade';
             const grnActive = isTri || ev.mission === 'grain';
@@ -7579,7 +7609,7 @@ window.LGZ = window.LGZ || {};
               Dip.switchEnvoyMission(state, ev, 'trade');
               renderDipModal();
             });
-            zDuty.appendChild(bTrd);
+            cbar.appendChild(bTrd);
 
             const bGrn = document.createElement('button');
             bGrn.className = `dip-btn ${grnActive ? 'active' : ''}`;
@@ -7596,7 +7626,7 @@ window.LGZ = window.LGZ || {};
               Dip.switchEnvoyMission(state, ev, 'grain');
               renderDipModal();
             });
-            zDuty.appendChild(bGrn);
+            cbar.appendChild(bGrn);
 
             const bSpy = document.createElement('button');
             bSpy.className = `dip-btn ${spyActive ? 'active' : ''}`;
@@ -7613,10 +7643,14 @@ window.LGZ = window.LGZ || {};
               Dip.switchEnvoyMission(state, ev, 'spy');
               renderDipModal();
             });
-            zDuty.appendChild(bSpy);
+            cbar.appendChild(bSpy);
+
+            const sep = document.createElement('span');
+            sep.className = 'envoy-compact-sep';
+            cbar.appendChild(sep);
 
             const bGift = document.createElement('button');
-            bGift.className = 'dip-btn'; bGift.textContent = '遣使贈禮';
+            bGift.className = 'dip-btn'; bGift.textContent = '贈禮';
             bGift.dataset.actTitle = '遣使贈禮';
             bGift.dataset.actBody = `開啟贈禮視窗，向 ${tNat.name} 致贈金幣或撥運糧草救荒；可連續贈禮但效果遞減。`;
             bGift.dataset.actMeta = '三檔贈金 ＋ 贈糧救荒';
@@ -7624,71 +7658,31 @@ window.LGZ = window.LGZ || {};
               Sound.click();
               openGiftModal(tNat.id, ev);
             });
-            zAct.appendChild(bGift);
-          } else {
-            zDuty.style.display = 'none';
+            cbar.appendChild(bGift);
           }
 
           if ((ev.state === 'stationed' || ev.state === 'audience') && ev.mission !== 'summit') {
             const bAud = document.createElement('button');
-            bAud.className = 'dip-btn'; bAud.textContent = '殿前議約';
+            bAud.className = 'dip-btn'; bAud.textContent = '議約';
             bAud.addEventListener('click', () => { Sound.click(); openAudienceModal(ev.id); });
-            zAct.appendChild(bAud);
-
-            const bTrans = document.createElement('button');
-            bTrans.className = 'dip-btn'; bTrans.textContent = '轉調他國';
-            bTrans.dataset.actTitle = '轉調他國';
-            bTrans.dataset.actBody = '就地轉赴他國任職，於原駐國累積的通商、糴糧或諜報深度將歸零。';
-            bTrans.dataset.actMeta = '無須先返歸都城';
-            bTrans.addEventListener('click', () => {
-              Sound.click();
-              state.dipPickerFor = (state.dipPickerFor === ev.id) ? null : ev.id;
-              renderDipModal();
-            });
-            zMove.appendChild(bTrans);
+            cbar.appendChild(bAud);
 
             const bHome = document.createElement('button');
-            bHome.className = 'dip-btn'; bHome.textContent = '召回都城';
+            bHome.className = 'dip-btn'; bHome.textContent = '召回';
             bHome.dataset.actTitle = '召回都城';
             bHome.dataset.actBody = '撤回使節返國待命，將中斷原駐國之通商、糴糧或諜報網路。';
             bHome.dataset.actMeta = '返抵都城後可重派或撤換';
-            bHome.addEventListener('click', () => { Sound.click(); Dip.recallEnvoy(state, ev, true); state.dipPickerFor = null; renderDipModal(); updateTopBar(); });
-            zMove.appendChild(bHome);
+            bHome.addEventListener('click', () => { Sound.click(); Dip.recallEnvoy(state, ev, true); renderDipModal(); updateTopBar(); });
+            cbar.appendChild(bHome);
 
-            const bSwDis = document.createElement('button');
-            bSwDis.className = 'dip-btn'; bSwDis.textContent = '撤換'; bSwDis.disabled = true;
-            bSwDis.title = '須先召回都城後方可撤換使節';
-            zMove.appendChild(bSwDis);
-          } else {
-            zAct.style.display = 'none';
-            zMove.style.display = 'none';
+            const bJump = document.createElement('button');
+            bJump.className = 'dip-btn'; bJump.textContent = '轉調 ›';
+            bJump.dataset.actTitle = '前往列國邦交轉調';
+            bJump.dataset.actBody = '開啟列國邦交一覽各國關係，再擇國派駐或轉調使節。';
+            bJump.addEventListener('click', jumpToRepLedger);
+            cbar.appendChild(bJump);
           }
-
-          if (state.dipPickerFor === ev.id) {
-            const pkWrap = document.createElement('div');
-            pkWrap.style.cssText = 'padding-top:6px;border-top:1px solid var(--glass-border-subtle);';
-            const headLbl = document.createElement('div');
-            headLbl.className = 'envoy-dispatch-head';
-            headLbl.textContent = `自${tNat ? tNat.name : '駐地'}轉調 · 擇國出使`;
-            pkWrap.appendChild(headLbl);
-            const grid = document.createElement('div');
-            grid.className = 'envoy-target-grid';
-            for (const tn of targets) {
-              if (tn.id === ev.targetNationId || Dip.getActiveEnvoyTo(state, pid, tn.id)) continue;
-              const atW = Dip.isAtWar(state, pid, tn.id);
-              const b = document.createElement('button');
-              b.className = `envoy-target-pill${atW ? ' war' : ''}`;
-              b.textContent = `${tn.name}${atW ? '·議和' : ''}`;
-              b.addEventListener('click', () => {
-                if (Dip.reassignEnvoy(state, ev, tn.id, atW ? 'peace' : 'trade', pushEvent)) {
-                  Sound.chime(); state.dipPickerFor = null; renderDipModal(); updateTopBar();
-                }
-              });
-              grid.appendChild(b);
-            }
-            pkWrap.appendChild(grid);
-            card.appendChild(pkWrap);
-          }
+          if (!cbar.children.length) cbar.style.display = 'none';
         }
         list.appendChild(card);
       }
@@ -8396,7 +8390,14 @@ window.LGZ = window.LGZ || {};
     const btnLvlClose = document.getElementById('btn-levelup-close');
     if (btnLvlClose) btnLvlClose.addEventListener('click', () => { closeModalById('legion-levelup-modal'); });
     const btnLedClose = document.getElementById('btn-ledger-close');
-    if (btnLedClose) btnLedClose.addEventListener('click', () => { closeModalById('ledger-modal'); });
+    if (btnLedClose) btnLedClose.addEventListener('click', () => { state.repPickerFor = null; closeModalById('ledger-modal'); });
+    const btnOpenRepLedger = document.getElementById('btn-open-rep-ledger');
+    if (btnOpenRepLedger) btnOpenRepLedger.addEventListener('click', () => {
+      Sound.click();
+      state.repPickerFor = null;
+      closeGovDrawer();
+      openLedgerModal('rep');
+    });
     const btnGiftClose = document.getElementById('btn-gift-close');
     if (btnGiftClose) btnGiftClose.addEventListener('click', () => { closeModalById('gift-modal'); });
 

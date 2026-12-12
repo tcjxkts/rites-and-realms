@@ -275,7 +275,7 @@ LGZ.COURT_TIERS = {
     id: 'bo', rankChar: '伯', name: '伯爵之制', short: '伯', minCities: 4, maxCities: 6,
     goldFlat: 14, goldPct: 0, grainFlat: 16, grainPct: 0,
     summitBonus: 2, repPerMonth: 0, promoteRep: 4,
-    desc: '4～6 城。方鎮有聲，晉階增聲譽、具備稱王自立門檻。'
+    desc: '4～6 城。方鎮有聲，晉階增聲譽、具備僭號稱王門檻。'
   },
   hou: {
     id: 'hou', rankChar: '侯', name: '侯爵之制', short: '侯', minCities: 7, maxCities: 9,
@@ -314,11 +314,24 @@ LGZ.getSubjectRankMeta = function(idx, isBarbarian) {
 LGZ.COMMONER_PROMOTE_COST = 18;
 LGZ.getAutoCourtTier = function(cityCount, nat) {
   if (nat && (nat.selfKing || nat.isSelfKing)) return 'wang';
-  if (cityCount >= 10) return 'gong';
-  if (cityCount >= 7) return 'hou';
-  if (cityCount >= 4) return 'bo';
-  if (cityCount >= 2) return 'zi';
-  return 'nan';
+  const order = LGZ.COURT_TIER_ORDER || ['nan', 'zi', 'bo', 'hou', 'gong'];
+  let cityIdx = 0;
+  if (cityCount >= 10) cityIdx = 4;
+  else if (cityCount >= 7) cityIdx = 3;
+  else if (cityCount >= 4) cityIdx = 2;
+  else if (cityCount >= 2) cityIdx = 1;
+  let floorIdx = 0;
+  if (nat) {
+    if (nat.courtTier) {
+      const curIdx = order.indexOf(nat.courtTier);
+      if (curIdx > floorIdx) floorIdx = curIdx;
+    }
+    if (nat.peakCourtTierIdx && nat.peakCourtTierIdx >= 1) {
+      const pkIdx = Math.min(order.length - 1, nat.peakCourtTierIdx - 1);
+      if (pkIdx > floorIdx) floorIdx = pkIdx;
+    }
+  }
+  return order[Math.max(cityIdx, floorIdx)];
 };
 LGZ.getMonarchTitle = function(state, nat) {
   if (!nat) return '國君';
